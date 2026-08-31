@@ -1,0 +1,131 @@
+player_name,gender,event_name,event_level,aai_id,evidence,corrected_name
+Rahul,Male,Recurve,Senior,AAI-3508,named with this id in the same document's brackets; only Delhi/Haryana Male Recurve pair and brackets pick Delhi
+Naveen,Male,Compound,Senior,AAI-3120,named with this id in the same document's brackets; sole Male Compound Naveen in the roster
+Gurwinder Singh,Male,Compound,Senior,AAI-4017,named with this id in the same document's brackets; sole Male Compound Gurwinder Singh
+Atharva Sharma,Male,Recurve,Senior,AAI-8256,sole Male Recurve Atharva Sharma in the roster
+Kiran,Female,Recurve,Senior,AAI-5518,sole Female Recurve Kiran in the roster; the other Kirans shoot Indian Round
+Chetan,Male,Recurve,Sub Junior,AAI-011517,named with this id in the same document's brackets
+Kodandapani TharuneeshJathya,Male,Recurve,Senior,AAI-5371,name repaired to Kodandapani Tharuneesh Jathya; sole Male Recurve match in the roster
+Thirumuru Ganesh ManiRatnam,Male,Compound,Senior,AAI-4523,name repaired to Thirumuru Ganesh Mani Ratnam; sole Male Compound match in the roster
+SiddharthDudhwal,Male,Compound,Senior,AAI-3564,name repaired to Siddharth Dudhwal; sole Male Compound match in the roster
+S h e kh er Vai d wan,Male,Compound,Senior,AAI-4022,name repaired to Shekher Vai d wan; sole Male Compound match in the roster
+Avneet Kaur,Female,Compound,Senior,AAI-4768,sole Female Compound match of this name in the roster
+Shiwani,Female,Recurve,Senior,AAI-3503,sole Female Recurve match of this name in the roster
+Mukul Sharma,Male,Compound,Senior,AAI-1633,sole Male Compound match of this name in the roster
+Somanshi Medatwal,Female,Compound,Senior,AAI-3518,sole Female Compound match of this name in the roster
+Ambika Bhattacharya,Female,Compound,Senior,AAI-3709,sole Female Compound match of this name in the roster
+Surbhi Mina,Female,Compound,Junior,AAI-014407,sole Female Compound match of this name in the roster
+Khushi Kumari,Female,Recurve,Sub Junior,AAI-9196,named with this id in the same document's brackets; supersedes a roster-narrowed guess of AAI-016076
+Harsh kumar,Male,Compound,Sub Junior,AAI-3118,named with this id in the same competition's Sub Junior brackets; AAI-3118 also shoots Junior and Senior
+VIKRAM KUMAR,Female,Compound,Sub Junior,AAI-012102,named with this id in the same competition's Compound Sub Junior brackets; the row's Gender of Female is a section misread - the archer is male
+AAA-7105,Female,Compound,Junior,AAI-7105,"source prints ""AAA-7105 Samiksha Manaktala ... Delhi""; AAA is a misread of AAI and AAI-7105 is Samiksha Manaktala, Female Compound, Delhi",Samiksha Manaktala
+AAI-55.8,Male,Recurve,Junior,AAI-5508,"source prints ""AAI-55.8 Aman ... Haryana""; the 0 was read as a decimal point and AAI-5508 is Aman, Male Recurve, Haryana",Aman
+C AAI-55.8,Male,Recurve,Junior,AAI-5508,same row reprinted with the target letter C attached; identical 314+314=628,Aman
+AAI010392 A-,Female,Compound,Junior,AAI-010392,"the AAI id was read into the Name column; AAI-010392 is Shranya Arya, Female Compound, Delhi",Shranya Arya
+AAI2991 -,Male,Recurve,Junior,AAI-2991,"the AAI id was read into the Name column; AAI-2991 is Kapil Raghuvanshi, Male Recurve, Uttar Pradesh",Kapil Raghuvanshi
+AAI4445 A-,Female,Compound,Junior,AAI-4445,"the AAI id was read into the Name column; AAI-4445 is Taniparthi Chikitha, Female Compound, Telangana",Taniparthi Chikitha
+Aditya Jadhav,Male,Recurve,Senior,PROV-0006,no archer of this name in the roster; provisional id pending the real one (KID ARAA306M04 says born 2004),
+Aishwarya Sharama,Female,Compound,Sub Junior,AAI-0527,named with this id in the same competition brackets; supersedes a provisional id,
+Akhilesh Rajesh Bhosale,Male,Compound,Senior,PROV-0008,no archer of this name in the roster; provisional id pending the real one (KID ARAA040M01 says born 2001),
+Ansh Singh Tanwar,Male,Recurve,Senior,PROV-0009,no archer of this name in the roster; provisional id pending the real one,
+Ayushi,Female,Recurve,Senior,PROV-0010,no archer of this name in the roster; provisional id pending the real one,
+"Bhagora Bhargavi Vargishkumar Hemchandracharya North University, Gujarat",Female,Recurve,Senior,AAI-4003,name ran into her institution; the roster holds her as AAI-4003,
+Bhagora Bhargaviben Vargishkuma22.09.2004 Gujarat,Female,Recurve,Senior,AAI-4003,same archer as Bhagora Bhargavi Vargishkumar; the roster holds her as AAI-4003,
+Bharti Rai,Female,Compound,Senior,PROV-0013,no archer of this name in the roster; provisional id pending the real one,
+Chesta Deol,Female,Recurve,Senior,PROV-0014,no archer of this name in the roster; provisional id pending the real one,
+Chi rag Vidh yart hi,Male,Compound,Senior,PROV-0015,no archer of this name in the roster; provisional id pending the real one,
+Deeps D,Female,Compound,Senior,PROV-0016,no archer of this name in the roster; provisional id pending the real one,
+Dhron T Gupta,Male,Compound,Sub Junior,PROV-0018,no archer of this name in the roster; provisional id pending the real one (KID ARAA265M10 says born 2010),
+dnyanesh cherale,Male,Recurve,Sub Junior,AAI-011383,named with this id in the same competition brackets; supersedes a provisional id,
+"dnyaneshwari dnyandev gadadhe Savitribai Phule Pune University, MS",Female,Compound,Senior,PROV-0020,no archer of this name in the roster; provisional id pending the real one (KID ARAA282F06 says born 2006),
+Harinder partap Singh Sodhi,Male,Compound,Senior,PROV-0021,no archer of this name in the roster; provisional id pending the real one (KID ARAA383M05 says born 2005),
+Harshwardh Ramesh Ingle,Male,Compound,Senior,PROV-0022,no archer of this name in the roster; provisional id pending the real one (KID ARAA399M06 says born 2006),
+Kshetrimayum Manglemsana Devi,Female,Compound,Senior,PROV-0023,no archer of this name in the roster; provisional id pending the real one,
+Madhura Shailendra Dhamangaonkar,Female,Compound,Senior,PROV-0024,no archer of this name in the roster; provisional id pending the real one,
+Madhuravarshini .M,Female,Compound,Senior,PROV-0025,no archer of this name in the roster; provisional id pending the real one (KID ARAA130F07 says born 2007),
+MadhuravarshiniMuruganantham,Female,Compound,Senior,PROV-0026,no archer of this name in the roster; provisional id pending the real one,
+Mahek Pathan,Female,Compound,Senior,PROV-0027,no archer of this name in the roster; provisional id pending the real one (KID ARAA113F01 says born 2001),
+Manv M,Female,Compound,Senior,PROV-0028,no archer of this name in the roster; provisional id pending the real one,
+Mudit Sharma,Male,Recurve,Senior,PROV-0029,no archer of this name in the roster; provisional id pending the real one (KID ARAA267M06 says born 2006),
+P S Sharvika,Female,Recurve,Sub Junior,PROV-0030,no archer of this name in the roster; provisional id pending the real one (KID ARAA294F07 says born 2007),
+P u r v ashaS u dhirShende e,Female,Compound,Senior,PROV-0031,no archer of this name in the roster; provisional id pending the real one,
+"Prathamesh Bhalchandra Fuge Savitribai Phule Pune University, MS",Male,Compound,Senior,AAI-0053,name ran into Savitribai Phule university; the brackets of his own competition name him AAI-0053,
+Prathit R Rasulia,Male,Recurve,Sub Junior,AAI-8560,named with this id in the same competition brackets; supersedes a provisional id,
+Prathmesh Bhalchandra Fuge,Male,Compound,Senior,AAI-0053,named with this id in the same competition brackets; supersedes a provisional id,
+Prithika,Female,Compound,Senior,AAI-1917,named with this id in the same competition brackets; supersedes a provisional id,
+Prithika,Female,Compound,Sub Junior,AAI-1917,named with this id in the same competition brackets; supersedes a provisional id,
+Production Borgoyari,Male,Recurve,Senior,PROV-0036,no archer of this name in the roster; provisional id pending the real one,
+Pruthviraj,Male,Recurve,Senior,PROV-0037,no archer of this name in the roster; provisional id pending the real one (KID ARAA400M06 says born 2006),
+Raginee Markoo,Female,Compound,Senior,AAI-0157,named with this id in the same competition brackets; supersedes a provisional id,
+Rairoth Saimourya,Male,Recurve,Senior,PROV-0039,no archer of this name in the roster; provisional id pending the real one,
+RAKESH KUMAR,Male,Recurve,Senior,PROV-0041,no archer of this name in the roster; provisional id pending the real one (KID ARAA059M99 says born 1999),
+Rathod Parthivraj,Male,Recurve,Senior,PROV-0042,no archer of this name in the roster; provisional id pending the real one (KID ARAA401M06 says born 2006),
+Riddhi Vinodrao Pote,Female,Recurve,Senior,PROV-0043,no archer of this name in the roster; provisional id pending the real one (KID ARAA191F05 says born 2005),
+Rutuja vinayak pawar,Female,Recurve,Senior,PROV-0044,no archer of this name in the roster; provisional id pending the real one (KID ARAA308F07 says born 2007),
+SAKSHEE SUNIL EDAKE,Female,Recurve,Senior,PROV-0045,no archer of this name in the roster; provisional id pending the real one (KID ARAA163F05 says born 2005),
+Samarth,Male,Recurve,Sub Junior,AAI-9234,named with this id in the same competition brackets; supersedes a provisional id,
+Sharanya Shailesh Ambre,Female,Recurve,Senior,PROV-0047,no archer of this name in the roster; provisional id pending the real one,
+Shivam chikhale,Male,Recurve,Sub Junior,AAI-5997,named with this id in the same competition brackets; supersedes a provisional id,
+Shukmani Gajanan Babrekar,Male,Recurve,Senior,PROV-0049,no archer of this name in the roster; provisional id pending the real one,
+Subbiksha Venkataraman Krishnan,Female,Compound,Senior,PROV-0050,no archer of this name in the roster; provisional id pending the real one,
+"SUSMITABEN SANJAYBHAI PATELHemchandracharya North University, Gujarat",Female,Recurve,Senior,PROV-0051,no archer of this name in the roster; provisional id pending the real one (KID ARAA121F00 says born 2000),
+Suvera Pina lb en Ajit bh ai,Female,Compound,Senior,PROV-0052,no archer of this name in the roster; provisional id pending the real one,
+T Chikitha,Female,Compound,Senior,AAI-4445,"initial and surname of Taniparthi Chikitha, AAI-4445; the same archer the misread id above resolves to",
+Taviya Nitinbhai Bhanabhai,Male,Compound,Senior,PROV-0054,no archer of this name in the roster; provisional id pending the real one,
+Tejbeersingh Singh Jahagirdar,Male,Compound,Senior,PROV-0055,no archer of this name in the roster; provisional id pending the real one (KID ARAA059M04 says born 2004),
+TejbeersinghCharankamaljeetsinghJ 17.06.2004 Maharashtra,Male,Compound,Senior,PROV-0056,no archer of this name in the roster; provisional id pending the real one,
+Unnati Patel,Female,Compound,Sub Junior,PROV-0057,no archer of this name in the roster; provisional id pending the real one (KID ARAA107F12 says born 2012),
+V Sharada,Female,Recurve,Senior,PROV-0058,no archer of this name in the roster; provisional id pending the real one,
+"Vaishnavee Vishwambhar UbaleSavitribai Phule Pune University, MS",Female,Compound,Senior,PROV-0059,no archer of this name in the roster; provisional id pending the real one (KID ARAA137F02 says born 2002),
+YADAV PREETI PARASNATH,Female,Recurve,Senior,PROV-0060,no archer of this name in the roster; provisional id pending the real one (KID ARAA124F01 says born 2001),
+ZALA RAJPALSINH DEVENDRAASINH,Male,Recurve,Senior,PROV-0061,no archer of this name in the roster; provisional id pending the real one (KID ARAA402M06 says born 2006),
+HarpreetSingh Maan,Male,Compound,Senior,AAI-4766,"sole roster archer of this name, gender and bow style; the document spells it 'HarpreetSingh Maan', the roster 'Harpreet Singh Maan'",
+Premilaben Baria,Female,Recurve,Senior,AAI-5687,"sole roster archer of this name, gender and bow style; the document spells it 'Premilaben Baria', the roster 'Baria premilaben'",
+Shanmukhi Naga Sai Budde,Female,Compound,Senior,AAI-2781,"sole roster archer of this name, gender and bow style; the document spells it 'Shanmukhi Naga Sai Budde', the roster 'BUDDE SHANMUKHI NAGA SAI'",
+Tarun Deep Rai,Male,Recurve,Senior,AAI-7464,"sole roster archer of this name, gender and bow style; the document spells it 'Tarun Deep Rai', the roster 'Tarundeep Rai'",
+Kirti,Female,Recurve,Senior,AAI-010209,"operator decision: the Haryana Kirti (b.2003), not the Uttarakhand one",
+ParneetKaur,Female,Compound,Senior,AAI-2068,"operator decision: AAI-2068 is Parneet Kaur, as already recorded in id_corrections.csv",
+Maitriben Arvindbhai Padhiyar,Female,Recurve,Senior,AAI-8506,"operator decision: same name reordered, same state; the registered bow style is unreliable",
+Rakesh Kumar,Male,Recurve,Junior,AAI-2206,"operator decision: the West Bengal Rakesh Kumar (b.2005), a comfortable fit for a Junior event",
+Kiran,Female,Compound,Senior,PROV-0062,operator decision: none of the four roster Kirans is registered for compound; provisional id,
+Shukmani Gajanan Babrekar,Male,Recurve,Senior,AAI-2227,matched to roster archer 'Shukmani Babrekar' on two or more name parts plus the birth year or spelling; replaces PROV-0049,
+Ansh Singh Tanwar,Male,Recurve,Senior,AAI-8979,matched to roster archer 'ANSH TANWAR' on two or more name parts plus the birth year or spelling; replaces PROV-0009,
+Sharanya Shailesh Ambre,Female,Recurve,Senior,AAI-3768,matched to roster archer 'Sharanya ambre' on two or more name parts plus the birth year or spelling; replaces PROV-0047,
+Taviya Nitinbhai Bhanabhai,Male,Compound,Senior,AAI-012342,matched to roster archer 'TAVIYA NITIN' on two or more name parts plus the birth year or spelling; replaces PROV-0054,
+Madhura Shailendra Dhamangaonkar,Female,Compound,Senior,AAI-0051,matched to roster archer 'Madhura Dhamangaonkar' on two or more name parts plus the birth year or spelling; replaces PROV-0024,
+Kshetrimayum Manglemsana Devi,Female,Compound,Senior,AAI-1134,matched to roster archer 'Kshetrimayum Manglemsana' on two or more name parts plus the birth year or spelling; replaces PROV-0023,
+Aditya Jadhav,Male,Recurve,Senior,AAI-0265,matched to roster archer 'ADITYA MAHADEV JADHAV' on two or more name parts plus the birth year or spelling; replaces PROV-0006,
+Rathod Parthivraj,Male,Recurve,Senior,AAI-3788,matched to roster archer 'Rathod parthivrajsinh hardevsinh' on two or more name parts plus the birth year or spelling; replaces PROV-0042,
+YADAV PREETI PARASNATH,Female,Recurve,Senior,AAI-3734,matched to roster archer 'YADAV PREETI' on two or more name parts plus the birth year or spelling; replaces PROV-0060,
+Akhilesh Rajesh Bhosale,Male,Compound,Senior,AAI-7057,matched to roster archer 'Akhilesh Bhosale' on two or more name parts plus the birth year or spelling; replaces PROV-0008,
+Mahek Pathan,Female,Compound,Senior,AAI-0339,matched to roster archer 'PATHAN MAHEK JAKIRKHAN' on two or more name parts plus the birth year or spelling; replaces PROV-0027,
+"dnyaneshwari dnyandev gadadhe Savitribai Phule Pune University, MS",Female,Compound,Senior,AAI-0331,matched to roster archer 'Dnyaneshwari Dnyandev Gadadhe' on two or more name parts plus the birth year or spelling; replaces PROV-0020,
+"Vaishnavee Vishwambhar UbaleSavitribai Phule Pune University, MS",Female,Compound,Senior,AAI-5998,matched to roster archer 'UBALE VAISHNAVEE VISHWAMBHAR' on two or more name parts plus the birth year or spelling; replaces PROV-0059,
+Dhron T Gupta,Male,Compound,Sub Junior,AAI-014667,matched to roster archer 'Dhron gupta' on two or more name parts plus the birth year or spelling; replaces PROV-0018,
+Unnati Patel,Female,Compound,Sub Junior,AAI-014666,matched to roster archer 'Unnati Jagdish Patel' on two or more name parts plus the birth year or spelling; replaces PROV-0057,
+ZALA RAJPALSINH DEVENDRAASINH,Male,Recurve,Senior,AAI-3746,matched to roster archer 'Zala Rajpalsinh  devendrasinh' on two or more name parts plus the birth year or spelling; replaces PROV-0061,
+SAKSHEE SUNIL EDAKE,Female,Recurve,Senior,AAI-8783,matched to roster archer 'Sakshee sunil edakde' on two or more name parts plus the birth year or spelling; replaces PROV-0045,
+Harshwardh Ramesh Ingle,Male,Compound,Senior,AAI-8614,matched to roster archer 'Harshawardhan Ramesh Ingle' on two or more name parts plus the birth year or spelling; replaces PROV-0022,
+Riddhi Vinodrao Pote,Female,Recurve,Senior,AAI-1840,matched to roster archer 'Riddhi vinod pote' on two or more name parts plus the birth year or spelling; replaces PROV-0043,
+Tejbeersingh Singh Jahagirdar,Male,Compound,Senior,AAI-5219,matched to roster archer 'Tejbeer Singh Jahagirdar' on two or more name parts plus the birth year or spelling; replaces PROV-0055,
+Rairoth Saimourya,Male,Recurve,Senior,AAI-3889,matched to roster archer 'RAIROOTH SAIMOURYA' on two or more name parts plus the birth year or spelling; replaces PROV-0039,
+Production Borgoyari,Male,Recurve,Senior,AAI-4166,matched to roster archer 'Production Borgoyary' on two or more name parts plus the birth year or spelling; replaces PROV-0036,
+MadhuravarshiniMuruganantham,Female,Compound,Senior,AAI-4226,"operator decision: the same archer as PROV-0025, written with her father name Muruganantham spelled out",
+Pruthviraj,Male,Recurve,Senior,AAI-3789,operator decision: Rathod pruthviraj Hardevsinh; the KID birth year 2006 matches the roster exactly,
+Mudit Sharma,Male,Recurve,Senior,AAI-6159,"operator decision: MUDIT, Haryana, Recurve; the KID birth year 2006 matches and the roster records no surname",
+Rutuja vinayak pawar,Female,Recurve,Senior,AAI-5683,"operator decision: rutuja, Maharashtra; the KID birth year 2007 matches the roster exactly",
+Madhuravarshini .M,Female,Compound,Senior,AAI-4226,"operator decision: Madhuravarshini, Tamilnadu; the KID birth year 2007 matches",
+P u r v ashaS u dhirShende e,Female,Compound,Senior,AAI-1386,"operator decision: Purvasha Shende, Compound, Maharashtra; first name and surname both match once the spaced-letter damage is repaired",
+V Sharada,Female,Recurve,Senior,AAI-4420,"operator decision: Vemunuri sharada, Recurve, Telangana; the V reads as the initial of Vemunuri and she is the only Sharada shooting recurve",
+AAI2042 I-,Female,Compound,Senior,AAI-2042,"the AAI id was read into the Name column; AAI-2042 is Bhavana singh, Female Compound",Bhavana singh
+AAI4768 I-,Female,Compound,Senior,AAI-4768,"the AAI id was read into the Name column; AAI-4768 is Avneet Kaur, Female Compound",Avneet Kaur
+AAI6361 I-,Female,Compound,Senior,AAI-6361,"the AAI id was read into the Name column; AAI-6361 is Mainaw Narzary, Female Compound",Mainaw Narzary
+AAI7105 I-,Female,Compound,Senior,AAI-7105,"the AAI id was read into the Name column; AAI-7105 is Samiksha Manaktala, Female Compound",Samiksha Manaktala
+AAI9867 I-,Female,Compound,Senior,AAI-9867,"the AAI id was read into the Name column; AAI-9867 is Khushi Sharma, Female Compound",Khushi Sharma
+Atul Verma,Male,Recurve,Senior,AAI-7448,sole Male Recurve archer of this name in the roster,
+Gunjan Kumari,Female,Recurve,Senior,AAI-012553,sole Female Recurve archer of this name in the roster,
+Madhvi Chauhan,Female,Recurve,Senior,AAI-011271,sole Female Recurve archer of this name in the roster,
+Daleep D Rager,Male,Recurve,Senior,PROV-0063,no archer of this name in the roster; provisional id pending the real one,
+Maniri Alone,Female,Recurve,Senior,PROV-0064,no archer of this name in the roster; provisional id pending the real one,
+Mohona Dey,Female,Recurve,Sub Junior,AAI-017315,"sole Female Recurve Mohona Dey in the roster; West Bengal, dob matches within the usual one-day offset",
+Nitesh,Male,Recurve,Junior,PROV-0065,"the roster Nitesh is Compound/Haryana/2000 and this archer is Recurve/West Bengal/2004 - a different person, so a provisional id",

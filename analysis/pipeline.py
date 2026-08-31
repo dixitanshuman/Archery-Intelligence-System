@@ -1,0 +1,262 @@
+"""Building one athlete row per workbook.
+
+Each output workbook covers one distance. Within it, an athlete's history is
+every score they shot at that distance, newest competition first, and their
+metrics are computed from exactly those scores. An athlete who shoots two
+distances therefore appears in two workbooks with two independent histories,
+which is the only way the numbers stay comparable.
+"""
+
+from __future__ import annotations
+
+from collections import Counter, defaultdict
+from dataclasses import dataclass, field
+from datetime import date
+from typing import Any, Sequence
+
+from analysis.categories import (
+    DISTANCE_GROUPS,
+    DistanceGroup,
+    age_category,
+    benchmark_category,
+    benchmark_label,
+    compute_age,
+    display_gender,
+)
+from analysis.merge import MergeResult, merge_qualifications
+from analysis.profiles import PlayerProfile, ProfileIndex
+from analysis.records import AthleteScore, Competition
+from analysis.scoring import (
+    BenchmarkRow,
+    PerformanceMetrics,
+    compute_metrics,
+    score_to_points,
+)
+from utils.logger import get_logger
+
+logger = get_logger(__name__)
+
+__all__ = ["AthleteRow", "PipelineOutput", "PerformancePipeline"]
+
+
+@dataclass(slots=True)
+class AthleteRow:
+    """One athlete's row in one workbook."""
+
+    aai_id: str
+    name: str
+    profile: PlayerProfile | None
+    dob: date | None
+    age: int | None
+    category: str | None
+    gender: str
+    state: str
+    event: str
+    metrics: PerformanceMetrics
+    benchmark_label: str | None
+    #: competition key -> the athlete's score there.
+    scores_by_competition: dict[Any, float]
+    #: How category and profile were arrived at, for the report sheet.
+    notes: tuple[str, ...] = ()
+
+
+@dataclass(slots=True)
+class WorkbookData:
+    """Everything one output workbook needs."""
+
+    group: DistanceGroup
+    competitions: list[Competition]
+    athletes: list[AthleteRow]
+
+    @property
+    def athlete_count(self) -> int:
+        return len(self.athletes)
+
+
+@dataclass(slots=True)
+class PipelineOutput:
+    """What one run produced."""
+
+    workbooks: list[WorkbookData] = field(default_factory=list)
+    merge: MergeResult | None = None
+    unmatched_profiles: list[tuple[str, str]] = field(default_factory=list)
+    missing_benchmarks: list[str] = field(default_factory=list)
+    name_matched: int = 0
+
+
+class PerformancePipeline:
+    """Turns merged qualification data into per-distance athlete rows."""
+
+    def __init__(
+        self,
+        *,
+        profiles: ProfileIndex,
+        benchmarks: dict[str, BenchmarkRow],
+        today: date | None = None,
+        min_score: float | None = None,
+        split_conflicts: bool = False,
+        excluded_names: frozenset[str] = frozenset(),
+        confirmed_aliases: frozenset[tuple[str, str]] = frozenset(),
+    ) -> None:
+        self._profiles = profiles
+        self._benchmarks = benchmarks
+        self._today = today or date.today()
+        self._min_score = min_score
+        self._split_conflicts = split_conflicts
+        self._excluded_names = excluded_names
+        self._confirmed_aliases = confirmed_aliases
+
+    def run(self, national: Sequence[dict], international: Sequence[dict]) -> PipelineOutput:
+        output = PipelineOutput()
+        kwargs: dict[str, Any] = {
+            "split_conflicts": self._split_conflicts,
+            "excluded_names": self._excluded_names,
+            "confirmed_aliases": self._confirmed_aliases,
+        }
+        if self._min_score is not None:
+            kwargs["min_score"] = self._min_score
+        output.merge = merge_qualifications(national, international, **kwargs)
+
+        by_distance: dict[str, list[AthleteScore]] = defaultdict(list)
+        for score in output.merge.scores:
+            by_distance[score.distance].append(score)
+
+        for group in DISTANCE_GROUPS:
+            scores = by_distance.get(group.distance, [])
+            output.workbooks.append(self._build_workbook(group, scores, output))
+
+        return output
+
+    # -- one workbook ------------------------------------------------------
+
+    def _build_workbook(
+        self, group: DistanceGroup, scores: Sequence[AthleteScore], output: PipelineOutput
+    ) -> WorkbookData:
+        by_athlete: dict[str, list[AthleteScore]] = defaultdict(list)
+        for score in scores:
+            by_athlete[score.aai_id].append(score)
+
+        used_keys = {score.competition for score in scores}
+        competitions = sorted(
+            (c for k, c in (output.merge.competitions.items() if output.merge else ()) if k in used_keys),
+            key=lambda c: c.key,
+            reverse=True,
+        )
+
+        athletes = [
+            self._build_athlete(aai_id, athlete_scores, group, output)
+            for aai_id, athlete_scores in by_athlete.items()
+        ]
+        # Strongest first makes the workbook readable without sorting it.
+        athletes.sort(
+            key=lambda a: (a.metrics.final_points is None, -(a.metrics.final_points or 0), a.name)
+        )
+        logger.info(
+            "%s: %d athletes across %d competitions", group.distance, len(athletes), len(competitions)
+        )
+        return WorkbookData(group, competitions, athletes)
+
+    def _build_athlete(
+        self,
+        aai_id: str,
+        scores: Sequence[AthleteScore],
+        group: DistanceGroup,
+        output: PipelineOutput,
+    ) -> AthleteRow:
+        # Newest competition first; the competition key breaks ties on the same
+        # day so the ordering is deterministic across runs.
+        ordered = sorted(scores, key=lambda s: s.competition, reverse=True)
+        notes: list[str] = []
+
+        display_name = _most_common(s.name for s in ordered if s.name)
+        profile = self._profiles.lookup(aai_id, display_name)
+        if profile is None:
+            output.unmatched_profiles.append((aai_id, display_name))
+            notes.append("no profile match; details taken from results only")
+        elif profile.matched_by == "name":
+            output.name_matched += 1
+            notes.append("profile matched by name, not AAI id")
+
+        dob = profile.dob if profile else None
+        age = compute_age(dob, self._today)
+        level_fallback = _most_common(s.level for s in ordered)
+        category = age_category(age, level_fallback)
+        if age is None and category is not None:
+            notes.append(f"no date of birth; category inferred from {level_fallback} entries")
+
+        gender = (profile.gender if profile and profile.gender else "") or _most_common(
+            s.gender for s in ordered if s.gender
+        )
+
+        bench_category = benchmark_category(category, group)
+        label = (
+            benchmark_label(group.event, gender, bench_category)
+            if bench_category and display_gender(gender)
+            else None
+        )
+        if bench_category and category and bench_category != category:
+            notes.append(f"benchmarked as {bench_category} ({group.distance} has no {category} row)")
+
+        row = self._benchmark_rows(label)
+        if label and row is None:
+            output.missing_benchmarks.append(label)
+            notes.append(f"no benchmark row named {label!r}")
+
+        metrics = _metrics_for(ordered, row)
+
+        return AthleteRow(
+            aai_id=aai_id,
+            name=(profile.name if profile and profile.name else display_name),
+            profile=profile,
+            dob=dob,
+            age=age,
+            category=category,
+            gender=gender,
+            state=(profile.state if profile else ""),
+            event=group.event,
+            metrics=metrics,
+            benchmark_label=label,
+            scores_by_competition={s.competition: s.score for s in ordered},
+            notes=tuple(notes),
+        )
+
+    def _benchmark_rows(self, label: str | None) -> dict[str, BenchmarkRow] | None:
+        """The three measure rows for *label*, or ``None`` when unknown."""
+        if not label:
+            return None
+        rows = {
+            code: self._benchmarks[key]
+            for code in ("P", "A", "F")
+            if (key := f"{label}|{code}") in self._benchmarks
+        }
+        return rows or None
+
+
+def _metrics_for(
+    ordered: Sequence[AthleteScore], rows: dict[str, BenchmarkRow] | None
+) -> PerformanceMetrics:
+    """Metrics using each measure's own benchmark row.
+
+    Potential, Average and Form each have their own anchors in the benchmark
+    table, so each is converted against its own row rather than a shared one.
+    """
+    values = [s.score for s in ordered]
+    base = compute_metrics(values, None)
+    if not rows:
+        return base
+
+    return PerformanceMetrics(
+        potential=base.potential,
+        average=base.average,
+        form=base.form,
+        potential_points=score_to_points(base.potential, rows["P"]) if "P" in rows else None,
+        average_points=score_to_points(base.average, rows["A"]) if "A" in rows else None,
+        form_points=score_to_points(base.form, rows["F"]) if "F" in rows else None,
+        competition_count=base.competition_count,
+    )
+
+
+def _most_common(values) -> str:
+    """The most frequent non-empty value, stable across runs."""
+    counted = Counter(v for v in values if v)
+    return counted.most_common(1)[0][0] if counted else ""

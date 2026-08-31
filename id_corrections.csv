@@ -1,0 +1,27 @@
+wrong_aai_id,player_name,correct_aai_id,note
+AAI-2068,Avneet Kaur,AAI-4768,AAI-2068 is Parneet Kaur; Avneet Kaur is AAI-4768
+AAI-3118,Prabal Pratap,AAI-012984,AAI-3118 is Harsh Kumar; Prabal Pratap is AAI-012984
+AAI-3707,Ambika Bhattacharya,AAI-3709,AAI-3707 is Muskan Arya per the profile file
+AAI-3528,Maya Bishnoi,AAI-3391,AAI-3528 is Supyar
+AAI-5521,Nidhi,AAI-012104,AAI-5521 is Nadhi per the profile file
+AAI-5268,Ganesh Sharma,AAI-1681,AAI-5268 is Anuj Kumar
+AAI-2629,Somanshi Medatwal,AAI-3518,AAI-2629 is Shailendra Kumar
+AAI-1848,Himanshi Malik,AAI-2249,AAI-1848 is Kriti Tewatia
+AAI-9561,Sayan Samanta,AAI-013651,AAI-9561 is Anjali Kumari
+AAI-4833,Rampal Choudhary,AAI-3220,AAI-4833 is Mohit Vaishnav
+AAI-017248,Rajni Kant Rajbhar,AAI-4369,AAI-017248 is Padam Singh
+AAI-017267,Jonny,AAI-017262,AAI-017267 is Kaustubh Rakesh Akare per the profile file
+AAI-014849,Ramdev Bishnoi,AAI-014839,AAI-014849 is Shivam Meena per the profile file
+AAI-013848,Yuvraj,AAI-011228,AAI-013848 is Yugraj; Yuvraj is AAI-011228
+AAI-012333,Shivani,AAI-012233,AAI-012333 is Deisngidasuk Hoojon; Shivani is AAI-012233
+AAI-3243,Parth Sushant Salunkhe,AAI-1615,AAI-3243 is Sunny Kumar; profile spells him Parth Sushant Saunkhe
+AAI-4833,Rampal choudhary,AAI-3220,AAI-4833 is Mohit Vaishnav; Rampal choudhary is AAI-3220 (36 other results)
+AAI-017248,Rajni kant rajbhar,AAI-4369,AAI-017248 is Padam Singh; Rajni kant rajbhar is AAI-4369 (11 other results)
+AAI-016076,Khushi Kumari,AAI-9196,the Youth Games brackets name her AAI-9196; AAI-016076 appears nowhere else and the roster's playing_category is unreliable
+AAI-012993,Jannat,AAI-012933,"AAI-012993 is Premansh Damahe; one digit misread. Brackets in the same competition print Jannat as AAI-012933"
+AAI-011577,Ritika Sahani,AAI-012577,"AAI-011577 is Satla Adithya Nandan; one digit misread. Brackets confirm Ritika Sahani as AAI-012577"
+AAI-2924,Khushboo,AAI-012924,"AAI-2924 is Nallamall Vivin Chowdary; the 01 prefix was dropped. Sole Female Compound Khushboo in the roster"
+AAI-6251,Krishna,AAI-6255,"AAI-6251 is Rahul Banerjee; one digit misread. Brackets confirm Krishna as AAI-6255, the only Female Krishna"
+AAI-0809,Narendra Jat,AAI-1623,"AAI-0809 is Abesana Irom; not a digit misread but an id from an adjacent row. Brackets confirm Narendra Jat as AAI-1623"
+AAI-012458,Zirwal Snehaben,PROV-0001,"the document prints AAI-012458, but that id is Pasumarthi Surya Teja, a boy of 11 from Telangana. She is not in the roster under any spelling, so a provisional id holds her results until the real one is known"
+AAI-011108,Aishwarya Shrikrishna Mahadik,PROV-0002,"the document prints AAI-011108, but that id is Arjun Mahesh Kadam, a boy of 10 from Maharashtra. Provisional id until the real one is known"

@@ -1,0 +1,425 @@
+"""Tests for the competition report generator.
+
+These pin the rules that would otherwise fail silently: an athlete credited with
+somebody else's scores, a result compared against a baseline containing itself,
+two age sections collapsed into one, or a rating that quietly treats a missing
+component as average. Each of those produces a plausible-looking report that is
+wrong, which is the failure mode worth testing for.
+"""
+
+from __future__ import annotations
+
+from datetime import date
+
+import pytest
+
+from analysis.records import AthleteScore, CompetitionKey
+from analysis.scoring import BenchmarkRow
+from processors.clarification import (
+    ClarificationService,
+    ClarificationStore,
+    DeferredProvider,
+)
+from reporting import rules
+from reporting.history import build_history
+from reporting.metrics import Season, analyse_entry, season_of
+from reporting.ranking import RankKey, rank_competitions
+from reporting.squad import MatchOutcome, find_squad_entries, load_squad
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+
+def _score(aai_id, name, day, score, *, level="Senior", distance="70m",
+           event="Recurve", gender="Male", competition="Trial", rounds=1):
+    key = CompetitionKey(competition, day, level)
+    return AthleteScore(
+        aai_id=aai_id, name=name, gender=gender, distance=distance, event=event,
+        level=level, competition=key, score=score, rounds=rounds,
+    )
+
+
+def _master_row(aai_id, name, day, total, *, level="Senior", distance="70m",
+                event="Recurve", competition="Trial", gender="Male", rnd=1):
+    return {
+        "record_type": "Results",
+        "AAI_ID": aai_id,
+        "Name": name,
+        "Gender": gender,
+        "Comp_Name": competition,
+        "Comp_Date": day.strftime("%d-%m-%Y"),
+        "Event Level": level,
+        "Event Name": event,
+        "Event Distance": distance,
+        "Round": rnd,
+        "Total": total,
+    }
+
+
+def _squad_rows():
+    return [
+        {"aai_member_id": "AAI-1387", "player_name": "SAHIL", "dob": "2004-01-01",
+         "gender": "Male", "state_association": "Haryana"},
+        {"aai_member_id": "AAI-0300", "player_name": "Akshita", "dob": "2003-12-23",
+         "gender": "Female", "state_association": "Delhi"},
+    ]
+
+
+def _service(tmp_path):
+    return ClarificationService(
+        ClarificationStore(tmp_path / "answers.json"), DeferredProvider()
+    )
+
+
+def _benchmarks():
+    anchors = {100: 689.2, 95: 685.5, 90: 682.9, 50: 661.45}
+    return {
+        f"Recurve Men(21 or above)|{code}": BenchmarkRow.from_mapping(
+            f"Recurve Men(21 or above) {code}", anchors
+        )
+        for code in ("P", "A", "F")
+    }
+
+
+# ---------------------------------------------------------------------------
+# Ranking
+# ---------------------------------------------------------------------------
+
+
+def test_rank_is_by_total_score_descending():
+    day = date(2026, 7, 23)
+    scores = [
+        _score("A", "A", day, 660.0),
+        _score("B", "B", day, 675.0),
+        _score("C", "C", day, 668.0),
+    ]
+    table = rank_competitions(scores)
+    key = scores[0].competition
+    assert table[RankKey("B", key, "70m")].rank == 1
+    assert table[RankKey("C", key, "70m")].rank == 2
+    assert table[RankKey("A", key, "70m")].rank == 3
+    assert table[RankKey("B", key, "70m")].field_size == 3
+
+
+def test_ties_share_a_position_and_consume_the_ones_below():
+    """675, 671, 671, 668 ranks 1, =2, =2, 4 - never 1, 2, 2, 3."""
+    day = date(2026, 7, 23)
+    scores = [
+        _score("A", "A", day, 675.0),
+        _score("B", "B", day, 671.0),
+        _score("C", "C", day, 671.0),
+        _score("D", "D", day, 668.0),
+    ]
+    table = rank_competitions(scores)
+    key = scores[0].competition
+    assert table[RankKey("B", key, "70m")].rank == 2
+    assert table[RankKey("C", key, "70m")].rank == 2
+    assert table[RankKey("B", key, "70m")].shared is True
+    assert table[RankKey("D", key, "70m")].rank == 4
+    assert table[RankKey("A", key, "70m")].shared is False
+
+
+def test_men_and_women_are_ranked_separately():
+    day = date(2026, 7, 23)
+    scores = [
+        _score("M1", "M1", day, 660.0, gender="Male"),
+        _score("W1", "W1", day, 640.0, gender="Female"),
+    ]
+    table = rank_competitions(scores)
+    key = scores[0].competition
+    # Each is first in their own field of one... which carries no information,
+    # so the field size must reflect the gendered field, not the combined one.
+    assert table[RankKey("M1", key, "70m")].field_size == 1
+    assert table[RankKey("W1", key, "70m")].field_size == 1
+
+
+def test_the_same_athlete_is_ranked_once_per_age_section():
+    """An archer entering Senior and Junior is ranked in each, not against self."""
+    day = date(2026, 7, 23)
+    scores = [
+        _score("A", "A", day, 660.0, level="Senior"),
+        _score("A", "A", day, 655.0, level="Junior"),
+        _score("B", "B", day, 670.0, level="Senior"),
+    ]
+    table = rank_competitions(scores)
+    senior = CompetitionKey("Trial", day, "Senior")
+    junior = CompetitionKey("Trial", day, "Junior")
+    assert table[RankKey("A", senior, "70m")].rank == 2
+    assert table[RankKey("A", junior, "70m")].rank == 1
+    assert table[RankKey("A", junior, "70m")].field_size == 1
+
+
+# ---------------------------------------------------------------------------
+# Squad identification
+# ---------------------------------------------------------------------------
+
+
+def test_squad_member_is_matched_on_aai_id(tmp_path):
+    roster = load_squad(_squad_rows())
+    day = date(2026, 7, 23)
+    scores = [_score("AAI-0300", "Akshita", day, 685.0, gender="Female")]
+
+    matches = find_squad_entries(
+        roster, scores, clarifications=_service(tmp_path),
+        source_file="c.pdf", source_sha256="hash",
+    )
+    akshita = next(m for m in matches if m.member.aai_id == "AAI-0300")
+    assert akshita.outcome == MatchOutcome.BY_ID
+    assert akshita.competed is True
+
+
+def test_a_name_match_under_a_different_id_never_auto_resolves(tmp_path):
+    """The real SAHIL case.
+
+    The squad holds SAHIL (AAI-1387). The competition holds a different archer
+    also called Sahil, carrying AAI-9677. Accepting that on the shared name put
+    another athlete's scores into a squad member's report for someone who did not
+    shoot the competition at all.
+    """
+    roster = load_squad(_squad_rows())
+    day = date(2026, 7, 23)
+    scores = [_score("AAI-9677", "Sahil", day, 683.0)]
+
+    matches = find_squad_entries(
+        roster, scores, clarifications=_service(tmp_path),
+        source_file="c.pdf", source_sha256="hash",
+    )
+    sahil = next(m for m in matches if m.member.aai_id == "AAI-1387")
+    assert sahil.outcome == MatchOutcome.AMBIGUOUS
+    assert sahil.competed is False, "an unanswered identity clash must not count as competing"
+    assert not sahil.scores
+
+
+def test_a_squad_member_who_did_not_enter_is_absent_not_ambiguous(tmp_path):
+    roster = load_squad(_squad_rows())
+    day = date(2026, 7, 23)
+    scores = [_score("AAI-7777", "Someone Else Entirely", day, 660.0)]
+
+    matches = find_squad_entries(
+        roster, scores, clarifications=_service(tmp_path),
+        source_file="c.pdf", source_sha256="hash",
+    )
+    assert all(m.outcome == MatchOutcome.ABSENT for m in matches)
+
+
+def test_squad_rows_without_an_id_are_skipped():
+    roster = load_squad([{"aai_member_id": "", "player_name": "Nobody"}])
+    assert len(roster) == 0
+
+
+# ---------------------------------------------------------------------------
+# History
+# ---------------------------------------------------------------------------
+
+
+def test_the_reported_competition_is_excluded_from_its_own_history():
+    """Without this every result is compared against a baseline containing itself."""
+    current_day = date(2026, 7, 23)
+    rows = [
+        _master_row("AAI-1", "A", current_day, 670, competition="Trial"),
+        _master_row("AAI-1", "A", date(2026, 1, 5), 650, competition="Older"),
+    ]
+    current_key = CompetitionKey("trial", current_day, "Senior")
+
+    history = build_history(rows, [], exclude=[current_key])
+    prior = history.for_athlete("AAI-1", "70m")
+    assert len(prior) == 1
+    assert prior[0].competition.day == date(2026, 1, 5)
+
+
+def test_history_is_matched_on_distance_but_not_on_age_section():
+    """A 70m round is the same round whether shot as a Senior or a Junior."""
+    rows = [
+        _master_row("AAI-1", "A", date(2026, 1, 5), 650, level="Senior", distance="70m"),
+        _master_row("AAI-1", "A", date(2025, 9, 5), 645, level="Junior", distance="70m"),
+        _master_row("AAI-1", "A", date(2025, 6, 5), 600, level="Sub Junior", distance="60m"),
+    ]
+    history = build_history(rows, [], exclude=[])
+    assert len(history.for_athlete("AAI-1", "70m")) == 2, "both 70m rounds count"
+    assert len(history.for_athlete("AAI-1", "60m")) == 1, "the 60m round is separate"
+
+
+# ---------------------------------------------------------------------------
+# Seasons
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "day, expected",
+    [
+        (date(2026, 4, 1), 2026),
+        (date(2026, 7, 23), 2026),
+        (date(2026, 3, 31), 2025),
+        (date(2026, 1, 15), 2025),
+        (date(2025, 12, 31), 2025),
+    ],
+)
+def test_season_runs_april_to_march(day, expected):
+    assert season_of(day).start_year == expected
+
+
+def test_season_label_and_previous():
+    season = Season(2026)
+    assert season.label == "2026-27"
+    assert season.previous().label == "2025-26"
+    assert season.contains(date(2027, 3, 31))
+    assert not season.contains(date(2027, 4, 1))
+
+
+# ---------------------------------------------------------------------------
+# Metrics and the rating
+# ---------------------------------------------------------------------------
+
+
+def _analyse(prior_scores, current=670.0, today=date(2026, 8, 6), rivals=()):
+    """Analyse one synthetic entry.
+
+    *rivals* are other athletes in the same current competition. Without at least
+    one, the athlete stands alone in the derived field and has no usable
+    finishing position - which is correct behaviour, but not what most of these
+    tests are about.
+    """
+    member = load_squad(
+        [{"aai_member_id": "AAI-1", "player_name": "A", "dob": "1998-01-01",
+          "gender": "Male", "state_association": "X"}]
+    ).members[0]
+    entry = _score("AAI-1", "A", date(2026, 7, 23), current)
+    history = [
+        _score("AAI-1", "A", day, value, competition=f"C{i}")
+        for i, (day, value) in enumerate(prior_scores)
+    ]
+    field = [
+        _score(f"AAI-R{i}", f"R{i}", date(2026, 7, 23), value)
+        for i, value in enumerate(rivals)
+    ]
+    ranks = rank_competitions([entry] + history + field)
+    from analysis.categories import DISTANCE_GROUPS
+
+    return analyse_entry(
+        member, entry, history,
+        group=DISTANCE_GROUPS[0], benchmarks=_benchmarks(), ranks=ranks, today=today,
+    )
+
+
+def test_potential_form_and_average_match_the_project_definitions():
+    prior = [
+        (date(2026, 6, 1), 660.0),
+        (date(2026, 5, 1), 650.0),
+        (date(2026, 4, 1), 640.0),
+        (date(2026, 3, 1), 630.0),
+        (date(2026, 2, 1), 620.0),
+    ]
+    analysis = _analyse(prior)
+    metrics = analysis.metrics
+    assert metrics.potential == pytest.approx((660 + 650 + 640 + 630) / 4)
+    assert metrics.form == pytest.approx((660 + 650 + 640 + 630) / 4)
+    assert metrics.average == pytest.approx(640.0)
+    assert metrics.competition_count == 5
+
+
+def test_personal_best_is_detected_and_excludes_the_current_result():
+    analysis = _analyse([(date(2026, 6, 1), 660.0)], current=670.0)
+    assert analysis.personal_best == 660.0
+    assert analysis.is_personal_best is True
+
+    analysis = _analyse([(date(2026, 6, 1), 680.0)], current=670.0)
+    assert analysis.personal_best == 680.0
+    assert analysis.is_personal_best is False
+
+
+def test_one_year_window_is_anchored_on_the_competition_not_today():
+    """Anchoring on today would change the number every time it is regenerated."""
+    prior = [
+        (date(2026, 6, 1), 660.0),   # inside the year before 23 Jul 2026
+        (date(2024, 6, 1), 600.0),   # outside it
+    ]
+    analysis = _analyse(prior, today=date(2030, 1, 1))
+    assert analysis.one_year.count == 1
+    assert analysis.one_year.mean == pytest.approx(660.0)
+
+
+def test_trend_needs_both_a_slope_and_a_correlation():
+    """A steep line through scattered scores is not a trend."""
+    rising = [
+        (date(2025, 8, 1), 600.0),
+        (date(2025, 11, 1), 620.0),
+        (date(2026, 2, 1), 640.0),
+        (date(2026, 5, 1), 660.0),
+    ]
+    assert _analyse(rising).trend.verdict == rules.TREND_IMPROVING
+
+    flat = [
+        (date(2025, 8, 1), 650.0),
+        (date(2025, 11, 1), 651.0),
+        (date(2026, 2, 1), 649.0),
+        (date(2026, 5, 1), 650.0),
+    ]
+    assert _analyse(flat).trend.verdict == rules.TREND_STABLE
+
+
+def test_trend_is_not_claimed_on_too_few_competitions():
+    analysis = _analyse([(date(2026, 6, 1), 660.0), (date(2026, 5, 1), 600.0)])
+    assert analysis.trend.verdict == rules.TREND_UNKNOWN
+    assert analysis.trend.decided is False
+
+
+def test_rating_renormalises_rather_than_defaulting_a_missing_component():
+    """A first-timer has no form, potential or season; they must not score 50 there.
+
+    Alone in the analysed field they also have no usable finishing position, so
+    only the benchmark component survives - and the rating says so through
+    ``coverage`` rather than quietly presenting a whole-model number.
+    """
+    analysis = _analyse([], current=670.0)
+    rating = analysis.rating
+    assert rating.available
+    assert rating.partial is True
+    assert rating.coverage == pytest.approx(rules.RATING_WEIGHTS["benchmark"])
+
+    unavailable = {c.key for c in rating.components if not c.available}
+    assert unavailable == {"potential", "form", "season", "rank"}
+
+
+def test_a_field_of_one_is_not_a_finishing_position():
+    """Ranking first out of one says nothing, so it must not score a free 100."""
+    from reporting.rating import _rank_percentile
+
+    assert _rank_percentile(1, 1) is None
+    assert _rank_percentile(1, 2) == pytest.approx(100.0)
+    assert _rank_percentile(2, 2) == pytest.approx(0.0)
+
+
+def test_rating_uses_the_whole_model_when_every_component_is_present():
+    prior = [
+        (date(2026, 6, 1), 660.0),
+        (date(2026, 5, 1), 650.0),
+        (date(2025, 6, 1), 640.0),   # previous season, so the season component exists
+        (date(2025, 5, 1), 630.0),
+    ]
+    rating = _analyse(prior, current=670.0, rivals=(680.0, 650.0)).rating
+    assert rating.coverage == pytest.approx(1.0)
+    assert rating.partial is False
+    assert all(c.available for c in rating.components)
+
+
+def test_rating_weights_form_a_distribution():
+    assert sum(rules.RATING_WEIGHTS.values()) == pytest.approx(1.0)
+
+
+def test_rating_rises_when_the_same_score_beats_a_weaker_record():
+    """The rating is a performance measure, not just a score measure."""
+    strong_record = [(date(2026, 5, 1), 685.0), (date(2026, 4, 1), 683.0),
+                     (date(2026, 3, 1), 684.0), (date(2026, 2, 1), 686.0)]
+    weak_record = [(date(2026, 5, 1), 640.0), (date(2026, 4, 1), 638.0),
+                   (date(2026, 3, 1), 642.0), (date(2026, 2, 1), 639.0)]
+    beating = _analyse(weak_record, current=670.0).rating.value
+    falling_short = _analyse(strong_record, current=670.0).rating.value
+    assert beating > falling_short
+
+
+def test_entry_title_always_states_the_age_section():
+    analysis = _analyse([(date(2026, 6, 1), 660.0)])
+    assert "Senior" in analysis.entry_title
+    assert "70m" in analysis.entry_title

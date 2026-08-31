@@ -1,0 +1,533 @@
+"""Athlete row parsing: names, and the score groups that become rounds.
+
+Score columns are identified in two passes, which is what makes the parser
+robust to both layout differences and unusual data.
+
+**Pass one - arithmetic.** A score group is a run of three integers where the
+first two sum to the third (``341 341 682``). Scanning a row's integers left to
+right and consuming each group greedily yields the rounds in order. This needs
+no knowledge of column names or positions, so it survives the rotated and
+interleaved headers that defeat text-based parsing::
+
+    341 341 682   332 345 677   1359 1   342 334 676   2035 1   6 6
+    \\__round 1___/ \\__round 2___/  A+B rank \\__round 3___/ tot rank bonus
+
+Greedy consumption keeps this honest: having consumed ``332 345 677``, the scan
+never reaches back to form the arithmetically valid but meaningless group
+``676 + 1359 = 2035``.
+
+**Pass two - position.** Arithmetic alone cannot separate a genuine low score
+from coincidence. A row reading ``93 0 93 1 0`` is a real archer who shot one
+distance and withdrew, while ``30 10 40`` may be a tens count, an X count and a
+rank. Both are arithmetically valid. So the confident rows on a page contribute
+the *x-positions* of their score columns, and those positions are then used to
+read the rows that pass one could not resolve. The page teaches the parser its
+own layout.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from statistics import median
+from typing import Final, Sequence
+
+from extractors.archery.layout import (
+    ATHLETE_ID_PATTERN,
+    Cell,
+    Line,
+    aai_id_or_blank,
+    kid_or_blank,
+)
+from extractors.loaders.base import Word
+
+__all__ = [
+    "ScoreGroup",
+    "AthleteRow",
+    "RowIssue",
+    "ColumnTemplate",
+    "parse_row",
+    "find_score_groups",
+    "build_template",
+]
+
+#: In pass one, at least one component must reach this to be believed a score.
+#: The test is on the larger component because a zero is a legitimate score.
+MIN_COMPONENT_SCORE = 150
+
+#: Upper bound for a single score column, allowing for 72-arrow columns.
+MAX_COMPONENT_SCORE = 720
+
+#: How alike the two halves of a score group must be. An archer's two distances
+#: rarely differ by more than a few percent, so half is a generous floor that
+#: still excludes a rank or an arrow count paired with a real score.
+_COMPONENT_BALANCE = 0.5
+
+#: A row carrying at least this many integers is treated as a score row, and is
+#: expected to yield at least one group. Fewer means an entry-list or podium row.
+MIN_INTEGERS_FOR_SCORE_ROW = 3
+
+#: How far a word may sit from a learned column position and still count as it.
+_POSITION_TOLERANCE = 6.0
+
+#: A template is only trusted once this many rows agree on it.
+#:
+#: Two is enough. The rows must already agree on the x-position of all three
+#: score columns, which is a strong constraint. Requiring three blocked short
+#: tables entirely: a page holding only three archers, one of whom withdrew,
+#: could never build a template and so could never resolve that archer's row.
+_MIN_ROWS_FOR_TEMPLATE = 2
+
+#: Largest column spacing tried when looking for a score group. Covers the
+#: layouts that interleave a tens count and an X count after each distance.
+_MAX_STRIDE = 4
+
+_INTEGER = re.compile(r"^\d{1,4}$")
+_DATE_LIKE = re.compile(r"^\d{1,2}[.\-/]\d{1,2}[.\-/]\d{2,4}$")
+
+#: A target-and-lane number such as ``8B``, ``13C``, ``4`` or ``2277AA`` - the
+#: last being a target number and lane run together, which some sheets do.
+_TARGET_NUMBER = re.compile(r"^\d{1,4}[A-Za-z]{0,2}$")
+
+#: A registration prefix with no number behind it. A few rows print a bare
+#: ``AAI-`` where the archer simply has no registration recorded. The id pattern
+#: needs digits so it does not match, and the prefix was left standing as the
+#: name - burying the real one, which is printed right beside it.
+_BARE_ID_PREFIX: Final[re.Pattern[str]] = re.compile(r"^AAI\s*-\s*(?!\d)", re.IGNORECASE)
+
+#: Words that appear in a table's column headings but not in athlete rows.
+_HEADER_WORDS = re.compile(
+    r"\b(T\.?\s?No\.?|AAI\s*No|Name|DOB|Father|State\s*/\s*Unit|State/Ut|Total|Rank|"
+    r"Score|Mtrs|Bonus|Grand|Points?)\b",
+    re.IGNORECASE,
+)
+
+#: Two or more heading words on one line means it is a heading, not an athlete.
+_MIN_HEADER_WORDS = 2
+
+
+@dataclass(frozen=True, slots=True)
+class ScoreGroup:
+    """One round's scores: two components and their computed total."""
+
+    score_1: int
+    score_2: int
+    #: Right edges of the three source words. Right edges, not left: these
+    #: columns are right-aligned, so a one-digit "0" shares its right edge with
+    #: a three-digit score but starts ~7pt further along.
+    positions: tuple[float, float, float] = (0.0, 0.0, 0.0)
+    #: What the document printed, when that disagrees with the computed total.
+    printed_total: int | None = None
+
+    @property
+    def total(self) -> int:
+        """Always computed, never read from the printed total column."""
+        return self.score_1 + self.score_2
+
+    @property
+    def disagrees_with_source(self) -> bool:
+        """True when the document's printed total is not the sum of its parts."""
+        return self.printed_total is not None and self.printed_total != self.total
+
+
+@dataclass(frozen=True, slots=True)
+class AthleteRow:
+    """A parsed athlete row."""
+
+    aai_id: str
+    name: str
+    groups: tuple[ScoreGroup, ...]
+    page: int
+    raw: str
+    from_template: bool = False
+    #: The Khelo India code, where the document used one instead of an AAI
+    #: number. Both are kept: a row can only ever carry one, and which one it
+    #: carries is itself worth knowing.
+    kid: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class RowIssue:
+    """A row that looks like results but could not be parsed in pass one."""
+
+    page: int
+    raw: str
+    reason: str
+    aai_id: str = ""
+    name: str = ""
+    #: Carried so a row recovered by the column template keeps the identifier
+    #: the document gave it, whichever scheme that was.
+    kid: str = ""
+    integer_words: tuple[Word, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class ColumnTemplate:
+    """Learned x-positions of the score columns on one page."""
+
+    groups: tuple[tuple[float, float, float], ...]
+    sample_size: int
+
+    def __bool__(self) -> bool:
+        return bool(self.groups)
+
+
+def find_score_groups(words: Sequence[Word]) -> tuple[ScoreGroup, ...]:
+    """Return the score groups among *words*, scanning left to right.
+
+    The three values of a group are not always adjacent. Some layouts place a
+    tens count and an X count after *each* distance, so the group is spread out::
+
+        319  12 5   324  14 3   643  26 8   1
+        S1  10s X   S2  10s X   Total       Rank
+
+    Each stride is therefore tried in turn and the one explaining the most
+    groups wins - stride 1 for the compact layouts, stride 3 for this one.
+    """
+    best: tuple[ScoreGroup, ...] = ()
+    for stride in range(1, _MAX_STRIDE + 1):
+        found = _groups_for_stride(words, stride)
+        if len(found) > len(best):
+            best = found
+    return best
+
+
+def _groups_for_stride(words: Sequence[Word], stride: int) -> tuple[ScoreGroup, ...]:
+    """Score groups whose three values sit *stride* columns apart."""
+    values = [int(word.text) for word in words]
+    groups: list[ScoreGroup] = []
+    index = 0
+
+    while index + 2 * stride < len(values):
+        first = values[index]
+        second = values[index + stride]
+        third = values[index + 2 * stride]
+        if (
+            # Both components must be non-zero here. "0 + X = X" holds for any
+            # X, so a zero would match trivially and turn round-robin match
+            # sheets into score groups. Genuine zero scores - a withdrawn
+            # archer's "269 0 269" - are recovered by the position pass instead,
+            # where the column layout confirms them.
+            0 < first <= MAX_COMPONENT_SCORE
+            and 0 < second <= MAX_COMPONENT_SCORE
+            and max(first, second) >= MIN_COMPONENT_SCORE
+            # The two halves are the same archer shooting the same distance
+            # twice, so they are comparable. Without this, a rank sitting beside
+            # a score forms a valid-looking group: "… 1339 2 333 335 668 …"
+            # yields 2 + 333 = 335, quietly replacing the real 333 + 335 = 668.
+            and min(first, second) >= _COMPONENT_BALANCE * max(first, second)
+            and first + second == third
+        ):
+            groups.append(
+                ScoreGroup(
+                    first,
+                    second,
+                    (
+                        words[index].x1,
+                        words[index + stride].x1,
+                        words[index + 2 * stride].x1,
+                    ),
+                    printed_total=third,
+                )
+            )
+            # Consume the whole span, including the counts interleaved in it,
+            # so no value can be re-used by a later group.
+            index += 2 * stride + 1
+        else:
+            index += 1
+
+    return tuple(groups)
+
+
+def build_template(rows: Sequence[AthleteRow]) -> ColumnTemplate:
+    """Learn the score-column positions that a page's confident rows agree on.
+
+    Only rows resolved by arithmetic contribute, and only the group count that
+    the majority of them share, so a handful of odd rows cannot skew the layout.
+    """
+    confident = [row for row in rows if not row.from_template and row.groups]
+    if len(confident) < _MIN_ROWS_FOR_TEMPLATE:
+        return ColumnTemplate((), 0)
+
+    counts: dict[int, int] = {}
+    for row in confident:
+        counts[len(row.groups)] = counts.get(len(row.groups), 0) + 1
+    common = max(counts, key=lambda n: (counts[n], n))
+
+    matching = [row for row in confident if len(row.groups) == common]
+    if len(matching) < _MIN_ROWS_FOR_TEMPLATE:
+        return ColumnTemplate((), 0)
+
+    positions = tuple(
+        (
+            median(row.groups[index].positions[0] for row in matching),
+            median(row.groups[index].positions[1] for row in matching),
+            median(row.groups[index].positions[2] for row in matching),
+        )
+        for index in range(common)
+    )
+    return ColumnTemplate(positions, len(matching))
+
+
+def has_data_at_score_columns(issue: RowIssue, template: ColumnTemplate) -> bool:
+    """Whether *issue* holds any number where the page's score columns sit.
+
+    This separates the two reasons a row fails: an archer with no recorded
+    scores (blank score columns - nothing to extract, and nothing to ask about)
+    versus a row whose score columns hold values the parser could not read
+    (a real misread worth stopping for).
+    """
+    if not template:
+        return True  # Without a template, assume the worst and ask.
+
+    return any(
+        _word_at(issue.integer_words, x) is not None
+        for group in template.groups
+        for x in group[:2]
+    )
+
+
+def apply_template(issue: RowIssue, template: ColumnTemplate) -> AthleteRow | RowIssue:
+    """Re-read a failed row using the page's learned column positions.
+
+    A group is accepted only when all three values are found at their expected
+    positions *and* the arithmetic still holds, so the template resolves
+    ambiguity without ever inventing a score.
+    """
+    if not template or not issue.integer_words:
+        return issue
+
+    groups: list[ScoreGroup] = []
+    for expected in template.groups:
+        first_word, second_word, total_word = (
+            _word_at(issue.integer_words, x) for x in expected
+        )
+        if first_word is None or second_word is None:
+            continue
+
+        first, second = int(first_word.text), int(second_word.text)
+
+        # The printed total is deliberately not required to agree. It is absent
+        # on some withdrawn archers' rows and simply wrong on others - one row
+        # here prints 638 against components of 324 and 317. The rule is to
+        # compute the total, so a disagreement is recorded and the computed
+        # value wins rather than the row being dropped.
+        printed = int(total_word.text) if total_word is not None else None
+        groups.append(
+            ScoreGroup(first, second, expected, printed_total=printed)
+        )
+
+    if not groups or not _looks_like_name(issue.name):
+        # Without a usable name there is nothing to attribute the scores to,
+        # and two such rows would collide as though they were one archer.
+        return issue
+
+    return AthleteRow(
+        aai_id=issue.aai_id,
+        kid=issue.kid,
+        name=issue.name,
+        groups=tuple(groups),
+        page=issue.page,
+        raw=issue.raw,
+        from_template=True,
+    )
+
+
+def _word_at(words: Sequence[Word], x: float) -> Word | None:
+    """The integer word whose right edge sits at column position *x*."""
+    best, best_distance = None, _POSITION_TOLERANCE
+    for word in words:
+        distance = abs(word.x1 - x)
+        if distance <= best_distance:
+            best, best_distance = word, distance
+    return best
+
+
+def parse_row(line: Line, *, column_gap: float) -> AthleteRow | RowIssue | None:
+    """Interpret one visual row.
+
+    Returns:
+        An :class:`AthleteRow` when the row holds an athlete and scores; a
+        :class:`RowIssue` when it looks like a score row but pass one could not
+        resolve it; or ``None`` when it is not a score row at all (a heading, a
+        column header, an entry-list row or a podium row).
+    """
+    text = line.text
+    ids = ATHLETE_ID_PATTERN.findall(text)
+
+    # Entry lists place four athletes side by side on one line. Those rows are
+    # not results, and parsing them would mix up athletes.
+    if len(ids) > 1:
+        return None
+
+    # A column-heading row must never be read as an athlete. It matters because
+    # the headings carry the distance as a number - "70 70 Total 70 70 Total" -
+    # sitting exactly where the scores sit, so the position pass will otherwise
+    # match them and invent an archer called "T.No." scoring 70+70.
+    if len(_HEADER_WORDS.findall(text)) >= _MIN_HEADER_WORDS:
+        return None
+
+    cells = line.cells(column_gap)
+
+    # Some documents carry no registration number at all - the 38th National
+    # Games sheets run "T.NO. NAME DOB STATE/UT TOTAL X+10 X RANK". Those rows
+    # are still results and are extracted with AAI_ID left blank.
+    aai_cell_index = _cell_containing_aai(cells) if ids else None
+    if ids and aai_cell_index is None:
+        return None
+
+    integer_words = _integer_words(cells, aai_cell_index)
+    if len(integer_words) < MIN_INTEGERS_FOR_SCORE_ROW:
+        # Podium tables ("7 - 3") and entry lists legitimately have no scores.
+        return None
+
+    aai_id = aai_id_or_blank(text)
+    kid = kid_or_blank(text)
+    name = (
+        _athlete_name(cells, aai_cell_index)
+        if aai_cell_index is not None
+        else _athlete_name_without_id(cells)
+    )
+    raw = " ".join(text.split())[:200]
+
+    groups = find_score_groups(integer_words)
+    if not groups:
+        return RowIssue(
+            page=line.page,
+            raw=raw,
+            reason=(
+                f"the row carries the numbers "
+                f"{[int(w.text) for w in integer_words][:8]} but none form a score "
+                "pair whose two components sum to their total"
+            ),
+            aai_id=aai_id,
+            kid=kid,
+            name=name,
+            integer_words=integer_words,
+        )
+
+    if not name:
+        return RowIssue(
+            page=line.page,
+            raw=raw,
+            reason="no athlete name could be located between the AAI number and the scores",
+            aai_id=aai_id,
+            kid=kid,
+            integer_words=integer_words,
+        )
+
+    return AthleteRow(
+        aai_id=aai_id, kid=kid, name=name, groups=groups, page=line.page, raw=raw
+    )
+
+
+def _cell_containing_aai(cells: Sequence[Cell]) -> int | None:
+    for index, cell in enumerate(cells):
+        if ATHLETE_ID_PATTERN.search(cell.text):
+            return index
+    return None
+
+
+def _looks_like_name(text: str) -> bool:
+    """Whether *text* could be an athlete's name.
+
+    A name starts with a letter and has at least two of them. That rules out the
+    stray fragments these tables put beside a name - a target number, a lane
+    letter like "B", a date - which would otherwise be taken as the name and
+    make two different archers look like the same person.
+    """
+    stripped = text.strip()
+    if not stripped or not stripped[0].isalpha():
+        return False
+    return sum(1 for char in stripped if char.isalpha()) >= 2
+
+
+def _athlete_name_without_id(cells: Sequence[Cell]) -> str:
+    """The athlete name on a row that carries no registration number.
+
+    Such rows read ``8B  Bommadevara Dhiraj  04.09.2001  Services …``, so the
+    name is the first cell holding real words once the target number is set
+    aside - whether it sits in its own cell or is joined to the name.
+    """
+    for cell in cells:
+        words = list(cell.words)
+        while words and _TARGET_NUMBER.match(words[0].text.strip()):
+            words.pop(0)
+        if not words:
+            continue
+
+        text = " ".join(w.text for w in words).strip()
+        # A few rows print the prefix with no number behind it - a bare "AAI-"
+        # where the registration is simply missing. The id pattern needs digits
+        # so it does not match, and the prefix was left standing as the archer's
+        # name, burying the real one: "AAI- Mohona Dey 17.10.2008 …" reached the
+        # master with a Name of "AAI-".
+        text = _BARE_ID_PREFIX.sub("", text, count=1).strip()
+        if _DATE_LIKE.match(text) or not _looks_like_name(text):
+            continue
+        return text
+    return ""
+
+
+def _athlete_name(cells: Sequence[Cell], aai_index: int) -> str:
+    """The athlete name, which is the first cell content after the AAI id.
+
+    Two layouts occur. Where a target number and the id merge into one cell the
+    name follows in that same cell (``AAI-5624 Atanu Das``); otherwise the name
+    is the next cell along (``AAI-4674 | RUMA BISWAS | 22-08-2003 | ...``).
+    """
+    cell = cells[aai_index]
+    tail: list[str] = []
+    seen_id = False
+    for word in cell.words:
+        if not seen_id:
+            match = ATHLETE_ID_PATTERN.search(word.text)
+            if match:
+                seen_id = True
+                # The name may be joined to the id in a single token
+                # ("AAI-012963Harinderpartap"); keep what follows it.
+                remainder = word.text[match.end() :].strip()
+                if remainder:
+                    tail.append(remainder)
+            continue
+        tail.append(word.text)
+
+    candidate = " ".join(tail).strip()
+    if _looks_like_name(candidate):
+        return candidate
+
+    for following in cells[aai_index + 1 :]:
+        text = following.text.strip()
+        if _DATE_LIKE.match(text) or not _looks_like_name(text):
+            continue
+        return text
+
+    return candidate
+
+
+def _integer_words(cells: Sequence[Cell], aai_index: int | None) -> tuple[Word, ...]:
+    """Every standalone integer word that could be a score, in order.
+
+    Where the row carries a registration number, collection starts after it.
+    Where it does not, the whole row is scanned - target numbers such as ``8B``
+    are not plain integers, so they do not intrude.
+
+    Dates are excluded explicitly: ``22-08-2003`` is a single token that never
+    parses as an integer, but the guard makes that intent visible.
+    """
+    found: list[Word] = []
+    seen_id = aai_index is None  # No id to wait for: start collecting at once.
+
+    for cell in cells[aai_index or 0 :]:
+        for word in cell.words:
+            token = word.text.strip()
+            if not seen_id:
+                if ATHLETE_ID_PATTERN.search(token):
+                    seen_id = True
+                continue
+            if _DATE_LIKE.match(token):
+                continue
+            if _INTEGER.match(token):
+                found.append(word)
+
+    return tuple(found)

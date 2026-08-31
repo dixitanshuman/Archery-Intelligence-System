@@ -1,0 +1,52 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ------------------------------------------------------------------
+# Data, not code.
+#
+# The archive is athlete data - names, federation ids, dates of birth -
+# and it is large (Results/ is ~570 MB, Logs/ ~220 MB). It is rebuilt by
+# the agents: National Hero ingests the Drive PDFs, International
+# Superstar harvests World Archery, and build_database.py projects the
+# workbooks into Postgres. Remove these lines only for a private mirror
+# that is meant to carry the corpus.
+# ------------------------------------------------------------------
+Results/
+Logs/
+*.xlsx.bak
+~$*.xlsx
+
+# Framework state
+.*.lock
+.*.tmp
+
+# Session scratch files - working notes from extraction runs, referenced
+# by nothing in the codebase.
+.worklist.json
+.wl.json
+.match.json
+.solid.json
+.tier1.json
+.group*.json
+.retired.txt
+.retire2.txt
+survey.json
+
+# Editors / OS
+.idea/
+.vscode/
+Thumbs.db
+desktop.ini
+.claude/settings.local.json
+
+# Local credentials - never committed
+.env
+
+# OAuth client secret and cached token - never committed
+credentials/

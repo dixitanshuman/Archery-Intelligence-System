@@ -1,0 +1,31 @@
+# Core runtime dependencies (Python 3.12+)
+pdfplumber>=0.11.4        # PDF text + word/table geometry extraction
+openpyxl>=3.1.5           # Excel read/write (individual + master workbooks)
+python-dateutil>=2.9.0    # Tolerant date parsing for validators
+
+# OCR for scanned PDFs, used as a fallback when a document has no text layer.
+# Both install as wheels - no Tesseract, Poppler or ImageMagick needed.
+pypdfium2>=4.30.0         # Render PDF pages to images
+rapidocr-onnxruntime>=1.3 # Recognise text, with bounding boxes for the parser
+
+# ---------------------------------------------------------------------------
+# Optional extras. Install only when the matching extractor/loader is enabled.
+# Each is isolated behind a registry entry, so the core pipeline never imports
+# them unless the corresponding component is registered (see extractors/).
+# ---------------------------------------------------------------------------
+# python-docx>=1.1.2      # DOCX loader
+# pytesseract>=0.3.13     # Image OCR loader (also requires the Tesseract binary)
+# pdf2image>=1.17.0       # Rasterise PDF pages for OCR fallback
+# Pillow>=10.4.0          # Image handling for OCR
+# anthropic>=0.40.0       # LLM-backed extraction strategy
+
+# --- database (PostgreSQL storage + webapp backend) ---
+psycopg[binary]>=3.2      # PostgreSQL driver; binary wheel, no libpq to install
+python-dotenv>=1.0        # Reads DATABASE_URL from .env
+
+# --- google drive (national result intake) ---
+google-api-python-client>=2.150  # Drive v3 client
+google-auth-oauthlib>=1.2        # One-time browser authorisation, cached token
+
+# Development / testing
+pytest>=8.3.0

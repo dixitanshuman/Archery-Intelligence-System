@@ -1,0 +1,276 @@
+"""Performance metrics, and converting a score into benchmark points.
+
+Metrics
+-------
+``Potential`` mean of the best four scores, ``Average`` mean of all of them,
+``Form`` mean of the latest four by competition date. With fewer than four
+competitions each falls back to every score available, so a new athlete gets
+real numbers rather than blanks.
+
+The scoring model
+-----------------
+The benchmark table gives four (score, points) anchors per category: the score
+that earns 100, 95, 90 and 50. The brief asks for a continuous model through
+them rather than four buckets.
+
+**Piecewise-linear interpolation** is used, and deliberately not a spline.
+
+*It hits every anchor exactly*, which is a stated requirement.
+
+*It is monotone by construction.* Points can never fall as a score rises, which
+a cubic through these anchors cannot guarantee to the same degree.
+
+*It does not invent shape.* Three of the four anchors sit within about ten
+points of each other while the fourth is thirty or more away. A cubic fitted
+through that spacing would bend the long 90-to-50 stretch to satisfy the three
+clustered points at the top - so the points awarded to a mid-field archer would
+depend on the gap between first and third place at a World Championship, which
+is not a real relationship. Straight segments keep each stretch governed only by
+the anchors that bracket it.
+
+*It is auditable.* Anyone can verify a number with a ruler, which matters for a
+figure that ranks athletes.
+
+Outside the anchors:
+
+*Above the 100 anchor* points are capped at 100, as specified.
+
+*Below the 50 anchor* the brief asks for points to "continue decreasing smoothly
+toward 0", which admits two readings. Both are implemented and selectable,
+because on this data they give very different answers:
+
+``to-zero`` (default)
+    a straight line from the 50 anchor down to (0 score, 0 points). Points reach
+    zero only at a zero score, so the whole sub-benchmark field stays ranked.
+``extend``
+    the 50-to-90 gradient continues downward, floored at zero. The literal
+    reading of "continue", and it leaves no kink at the 50 anchor.
+
+The default is ``to-zero`` because the 50 anchor is a world top-32 score. Under
+``extend`` that gradient - around three points of rating per point of score -
+runs out within twenty or thirty points of the anchor, which on the current data
+puts about forty per cent of 70m athletes at exactly zero and makes the output
+unable to distinguish between them. ``to-zero`` instead spreads everyone below
+world top-32 across the 0-50 band, which is the range this engine exists to
+measure. The cost is a change of gradient at the 50 anchor; the benefit is that
+the bottom half of the field remains ranked at all.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from statistics import fmean
+from typing import Iterable, Sequence
+
+from utils.logger import get_logger
+
+logger = get_logger(__name__)
+
+__all__ = [
+    "BenchmarkRow",
+    "PerformanceMetrics",
+    "score_to_points",
+    "compute_metrics",
+    "BEST_N",
+    "LATEST_N",
+    "MEASURES",
+]
+
+#: Potential averages the best N, Form the latest N.
+BEST_N = 4
+LATEST_N = 4
+
+#: Measure code -> readable name, in the order the output columns use.
+MEASURES: tuple[tuple[str, str], ...] = (
+    ("P", "Potential"),
+    ("A", "Average"),
+    ("F", "Form"),
+)
+
+
+#: How points behave below the lowest anchor. See the module docstring.
+TAIL_TO_ZERO = "to-zero"
+TAIL_EXTEND = "extend"
+TAIL_MODELS = (TAIL_TO_ZERO, TAIL_EXTEND)
+
+
+@dataclass(frozen=True, slots=True)
+class BenchmarkRow:
+    """One category's anchors: points -> the score that earns them.
+
+    Held as a sorted sequence rather than four named fields so that changing the
+    anchor set in Phase 1 needs no change here.
+    """
+
+    label: str
+    #: (score, points) ascending by score.
+    anchors: tuple[tuple[float, float], ...]
+    tail: str = TAIL_TO_ZERO
+
+    @classmethod
+    def from_mapping(
+        cls, label: str, points_to_score: dict[float, float], tail: str = TAIL_TO_ZERO
+    ) -> "BenchmarkRow":
+        if tail not in TAIL_MODELS:
+            raise ValueError(f"Unknown tail model {tail!r}; expected one of {TAIL_MODELS}")
+        anchors = tuple(sorted(((s, p) for p, s in points_to_score.items())))
+        if len(anchors) < 2:
+            raise ValueError(f"{label} needs at least two anchors, got {len(anchors)}")
+        scores = [s for s, _ in anchors]
+        points = [p for _, p in anchors]
+        if scores != sorted(scores) or points != sorted(points):
+            raise ValueError(
+                f"{label} anchors are not monotone: a higher score must never earn fewer points "
+                f"({anchors})"
+            )
+        return cls(label, anchors, tail)
+
+    @property
+    def top(self) -> tuple[float, float]:
+        return self.anchors[-1]
+
+    @property
+    def bottom(self) -> tuple[float, float]:
+        return self.anchors[0]
+
+
+def score_to_points(score: float | None, row: BenchmarkRow) -> float | None:
+    """Convert a qualification score into benchmark points.
+
+    See the module docstring for why the model is piecewise-linear.
+    """
+    if score is None:
+        return None
+
+    top_score, top_points = row.top
+    if score >= top_score:
+        return top_points  # capped: nothing above the 100 anchor scores more
+
+    bottom_score, bottom_points = row.bottom
+    if score < bottom_score:
+        if score <= 0:
+            return 0.0
+        if row.tail == TAIL_EXTEND:
+            # Continue the lowest segment's gradient downward, floored at zero.
+            next_score, next_points = row.anchors[1]
+            span = next_score - bottom_score
+            if span <= 0:  # pragma: no cover - guarded by from_mapping
+                return bottom_points
+            gradient = (next_points - bottom_points) / span
+            return max(0.0, bottom_points + (score - bottom_score) * gradient)
+        # to-zero: a straight line from the lowest anchor down to the origin, so
+        # the sub-benchmark field stays ranked instead of collapsing to zero.
+        if bottom_score <= 0:  # pragma: no cover - a zero anchor is nonsensical
+            return bottom_points
+        return bottom_points * score / bottom_score
+
+    for (low_score, low_points), (high_score, high_points) in zip(row.anchors, row.anchors[1:]):
+        if low_score <= score <= high_score:
+            span = high_score - low_score
+            if span <= 0:  # pragma: no cover - guarded by from_mapping
+                return high_points
+            return low_points + (score - low_score) * (high_points - low_points) / span
+
+    return top_points  # pragma: no cover - unreachable given the checks above
+
+
+@dataclass(frozen=True, slots=True)
+class PerformanceMetrics:
+    """One athlete's three scores and the points they earn."""
+
+    potential: float | None
+    average: float | None
+    form: float | None
+    potential_points: float | None
+    average_points: float | None
+    form_points: float | None
+    competition_count: int
+
+    @property
+    def final_points(self) -> float | None:
+        """Equal-weight mean of the three point scores.
+
+        Every available measure counts once. All three are present whenever the
+        athlete has at least one score, so in practice this is the mean of three.
+        """
+        available = [
+            p
+            for p in (self.potential_points, self.average_points, self.form_points)
+            if p is not None
+        ]
+        return fmean(available) if available else None
+
+
+def compute_metrics(
+    scores_newest_first: Sequence[float], row: BenchmarkRow | None
+) -> PerformanceMetrics:
+    """Metrics for one athlete, given their scores ordered newest competition first.
+
+    *row* may be ``None`` when no benchmark category could be determined; the
+    scores are still reported and only the points are left blank.
+    """
+    if not scores_newest_first:
+        return PerformanceMetrics(None, None, None, None, None, None, 0)
+
+    best = sorted(scores_newest_first, reverse=True)[:BEST_N]
+    latest = list(scores_newest_first)[:LATEST_N]
+
+    potential = fmean(best)
+    average = fmean(scores_newest_first)
+    form = fmean(latest)
+
+    return PerformanceMetrics(
+        potential=potential,
+        average=average,
+        form=form,
+        potential_points=score_to_points(potential, row) if row else None,
+        average_points=score_to_points(average, row) if row else None,
+        form_points=score_to_points(form, row) if row else None,
+        competition_count=len(scores_newest_first),
+    )
+
+
+def load_benchmark_rows(
+    rows: Iterable[dict], *, tail: str = TAIL_TO_ZERO
+) -> dict[str, BenchmarkRow]:
+    """Read the benchmark workbook into one :class:`BenchmarkRow` per category.
+
+    Column names encode the anchor, e.g. ``P(95)`` is the Potential score worth
+    95 points. Parsing them rather than hard-coding the four positions means a
+    Phase 1 change to the anchor set flows through without an edit here.
+    """
+    measures = {code for code, _ in MEASURES}
+    out: dict[str, BenchmarkRow] = {}
+
+    for raw in rows:
+        label = str(raw.get("Benchmark") or "").strip()
+        if not label:
+            continue
+        per_measure: dict[str, dict[float, float]] = {code: {} for code in measures}
+
+        for column, value in raw.items():
+            name = str(column or "").strip()
+            if len(name) < 4 or name[1] != "(" or not name.endswith(")"):
+                continue
+            code = name[0]
+            if code not in measures or value is None:
+                continue
+            try:
+                per_measure[code][float(name[2:-1])] = float(value)
+            except ValueError:
+                logger.warning("Unreadable benchmark column %r for %s", name, label)
+
+        for code, anchors in per_measure.items():
+            if not anchors:
+                continue
+            try:
+                out[f"{label}|{code}"] = BenchmarkRow.from_mapping(
+                    f"{label} {code}", anchors, tail
+                )
+            except ValueError as exc:
+                # One unusable row must not take the whole run down. The athletes
+                # it would have scored are reported as having no benchmark.
+                logger.warning("Ignoring benchmark %s %s: %s", label, code, exc)
+
+    logger.info("Loaded benchmark anchors for %d category/measure pairs", len(out))
+    return out
