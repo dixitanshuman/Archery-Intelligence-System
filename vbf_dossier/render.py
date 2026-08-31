@@ -29,6 +29,27 @@ ACCENT, ACCENT_SOFT = "#ee5e3b", "#fdeee9"
 HISTORY, BENCH = "#2a78d6", "#1baf7a"
 GOOD, WARN, BAD = "#0ca30c", "#fab219", "#d03b3b"
 
+# Darker than the chart palette above, because these are set as *text* on a
+# pale panel. #fab219 is legible as a 5px bar and not as an 11pt numeral.
+BAND_GOOD, BAND_FAIR, BAND_POOR = "#0a7a12", "#9a6c07", "#b8322a"
+
+
+def band(points: float | None) -> str:
+    """Colour for a score out of 100: above 75, 50 to 75, below 50.
+
+    Banded on the *rounded* value, because that is the number printed. A 49.5
+    shows as "50" and must be coloured as the 50 the reader sees, not as the
+    49.5 behind it - otherwise the page contradicts its own stated rule.
+    """
+    if points is None:
+        return MUTED
+    points = round(points)
+    if points > 75:
+        return BAND_GOOD
+    if points >= 50:
+        return BAND_FAIR
+    return BAND_POOR
+
 #: Classification -> the colour it is printed in. Anything unlisted is ink.
 _TONE = {
     "INTERNATIONAL READY": GOOD,
@@ -261,7 +282,8 @@ def points_table(segment: Segment) -> str:
                 f'<td class="pt-r"><b>{block.competitions}</b>'
                 f'<i>competition{"" if block.competitions == 1 else "s"}</i></td>'
                 f'{cell(block.potential)}{cell(block.average)}{cell(block.form)}'
-                f'<td class="pt-f"><b>{final}</b><i>&nbsp;</i></td></tr>')
+                f'<td class="pt-f" style="color:{band(block.final_points)}">'
+                f'<b>{final}</b><i>&nbsp;</i></td></tr>')
 
     code = segment.category_code or "—"
     distance = f"{segment.distance_m} m" if segment.distance_m else "—"
@@ -376,7 +398,10 @@ _METHOD = """
         category, which is what fixes the distance &mdash; 60 m for U-18
         recurve, 70 m for U-21 and senior recurve, 50 m for compound. Each
         measure is scored against its own anchors, and <b>Final</b> is their
-        equal-weight mean.
+        equal-weight mean. Final is coloured by band:
+        <b style="color:{BAND_GOOD}">above 75</b>,
+        <b style="color:{BAND_FAIR}">50 to 75</b>,
+        <b style="color:{BAND_POOR}">below 50</b>.
       </div>
       <div>
         <b>The classification</b> is a rule, applied in order, not a judgement.
@@ -401,7 +426,8 @@ _METHOD = """
         and byes are excluded from both the average and the win rate.
       </div>
     </div>
-  </div>"""
+  </div>""".replace("{BAND_GOOD}", BAND_GOOD).replace(
+    "{BAND_FAIR}", BAND_FAIR).replace("{BAND_POOR}", BAND_POOR)
 
 
 def dossier_pages(dossier: Dossier, brand: Brand) -> str:
@@ -645,10 +671,12 @@ body {{
   display: block; font-style: normal; font-size: 6.4pt; color: {MUTED};
   line-height: 1.3; }}
 .pts td.pt-r b {{ font-size: 9.5pt; color: {SECONDARY}; }}
-.pts td.pt-f {{ background: {ACCENT_SOFT}; }}
-.pts td.pt-f b {{ font-size: 15pt; font-weight: 600; color: {ACCENT}; }}
-.pts td.pt-f i {{ color: {ACCENT}; opacity: .75; }}
-.pts th.pt-f {{ font-size: 6.4pt; color: {ACCENT}; background: {ACCENT_SOFT}; }}
+/* Final sits in the same type as the measures it summarises; only its
+   colour carries meaning - above 75, 50 to 75, below 50. */
+.pts td.pt-f {{ background: {PANEL}; border-left: 1px solid {RULE}; }}
+.pts td.pt-f b {{ font-weight: 600; }}
+.pts th.pt-f {{ font-size: 6.4pt; color: {SECONDARY};
+  border-left: 1px solid {RULE}; }}
 .pts tr.pt-empty td {{ font-size: 7pt; color: {MUTED}; text-align: left;
   padding-left: 2mm; }}
 
@@ -667,8 +695,7 @@ body {{
 .n1 .seg-prov, .n1 .seg-why {{ font-size: 9pt; }}
 .n1 .seg-class {{ font-size: 10pt; }}
 .n1 .seg-body {{ gap: 6mm; margin-top: 4mm; }}
-.n1 .pts td.pt-n b {{ font-size: 15pt; }}
-.n1 .pts td.pt-f b {{ font-size: 21pt; }}
+.n1 .pts td.pt-n b, .n1 .pts td.pt-f b {{ font-size: 15pt; }}
 .n1 .pts tbody th {{ font-size: 9.5pt; padding: 3mm 2mm; }}
 .n1 .pts td.pt-n i, .n1 .pts td.pt-r {{ font-size: 7.6pt; }}
 .n1 .seg-foot {{ margin-top: 5mm; padding-top: 3mm; }}
@@ -680,8 +707,7 @@ body {{
 .n2 .seg-head h3 {{ font-size: 12.5pt; }}
 .n2 .seg-prov, .n2 .seg-why {{ font-size: 8.2pt; }}
 .n2 .seg-body {{ gap: 4.4mm; margin-top: 3mm; }}
-.n2 .pts td.pt-n b {{ font-size: 13pt; }}
-.n2 .pts td.pt-f b {{ font-size: 17pt; }}
+.n2 .pts td.pt-n b, .n2 .pts td.pt-f b {{ font-size: 13pt; }}
 .n2 .pts tbody th {{ font-size: 8.4pt; padding: 2.2mm 2mm; }}
 .n2 .seg-foot {{ margin-top: 3mm; padding-top: 2.2mm; }}
 .n2 .seg-foot b {{ font-size: 12.5pt; }}
