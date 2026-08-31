@@ -36,6 +36,7 @@ from archery_intel.analytics.metrics import CategoryProfile
 
 __all__ = [
     "Component", "TalentScore", "score_talent", "classify", "WEIGHTS",
+    "ordinal",
     "CLASSIFICATIONS",
 ]
 
@@ -92,6 +93,19 @@ class TalentScore:
         ]
 
 
+def ordinal(value: float | None) -> str:
+    """``1st``, ``2nd``, ``72nd``, ``11th``. Printed on reports and on screen,
+    where "72th percentile" undermines every figure beside it."""
+    if value is None:
+        return "—"
+    n = int(round(value))
+    if 11 <= n % 100 <= 13:
+        suffix = "th"
+    else:
+        suffix = {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+    return f"{n}{suffix}"
+
+
 def _scale(value: float | None, low: float, high: float) -> float | None:
     """Put a raw measure on 0-100 against a floor and a ceiling."""
     if value is None:
@@ -122,8 +136,10 @@ def score_talent(profile: CategoryProfile, field_stats) -> TalentScore:
     if level.rounds < MIN_ROUNDS_FOR_INDEX or level.headline is None:
         out.classification = "INSUFFICIENT DATA"
         out.reasons.append(
-            f"{level.rounds} qualification round(s) on record; at least "
-            f"{MIN_ROUNDS_FOR_INDEX} are needed before an index is offered.")
+            f"{level.rounds} qualification "
+            f"{'round' if level.rounds == 1 else 'rounds'} on record; at "
+            f"least {MIN_ROUNDS_FOR_INDEX} are needed before an index is "
+            f"offered.")
         return out
 
     standard = level.headline
@@ -135,11 +151,11 @@ def score_talent(profile: CategoryProfile, field_stats) -> TalentScore:
                                                   "national")
     detail = ""
     if age_pct is not None:
-        detail = (f"{age_pct}th percentile among international archers aged "
+        detail = (f"{ordinal(age_pct)} percentile among international archers aged "
                   f"{int(profile.age)}" if profile.age else "")
     elif national_age_pct is not None:
         age_pct = national_age_pct
-        detail = (f"{age_pct}th percentile among Indian archers aged "
+        detail = (f"{ordinal(age_pct)} percentile among Indian archers aged "
                   f"{int(profile.age)} (no international age band available)")
     components.append(Component(
         "age_standard", "Age-adjusted standard", age_pct,
@@ -162,7 +178,7 @@ def score_talent(profile: CategoryProfile, field_stats) -> TalentScore:
     national_pct = field_stats.percentile_of(standard, "national")
     components.append(Component(
         "current", "Current standard", national_pct, WEIGHTS["current"],
-        (f"{standard:.1f}, {national_pct}th percentile nationally"
+        (f"{standard:.1f}, {ordinal(national_pct)} percentile nationally"
          if national_pct is not None else f"{standard:.1f}"),
         level.rounds))
 
@@ -287,7 +303,7 @@ def classify(profile: CategoryProfile, score: TalentScore,
 
     if age_pct is not None and age_pct >= 80 and (slope or 0) > 2:
         reasons.append(
-            f"{age_pct:.0f}th percentile for age {int(profile.age)} and "
+            f"{ordinal(age_pct)} percentile for age {int(profile.age)} and "
             f"improving {slope:+.1f} points a year.")
         return "HIGH POTENTIAL", reasons
 
@@ -306,21 +322,21 @@ def classify(profile: CategoryProfile, score: TalentScore,
 
     if age_pct is not None and age_pct >= 70 and young:
         reasons.append(
-            f"{age_pct:.0f}th percentile for age {int(profile.age)}, with "
+            f"{ordinal(age_pct)} percentile for age {int(profile.age)}, with "
             f"room to develop.")
         return "EMERGING", reasons
 
     if national_pct is not None and national_pct >= 80:
         if slope is not None and slope < 1:
             reasons.append(
-                f"{national_pct:.0f}th percentile nationally but flat at "
+                f"{ordinal(national_pct)} percentile nationally but flat at "
                 f"{slope:+.1f} points a year.")
             return "PLATEAU", reasons
-        reasons.append(f"{national_pct:.0f}th percentile nationally.")
+        reasons.append(f"{ordinal(national_pct)} percentile nationally.")
         return "ESTABLISHED", reasons
 
     if national_pct is not None:
         reasons.append(
-            f"{national_pct:.0f}th percentile nationally"
+            f"{ordinal(national_pct)} percentile nationally"
             + (f", improving {slope:+.1f} a year" if slope is not None else ""))
     return "DEVELOPMENT REQUIRED", reasons

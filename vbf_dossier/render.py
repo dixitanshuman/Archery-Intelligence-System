@@ -33,6 +33,9 @@ GOOD, WARN, BAD = "#0ca30c", "#fab219", "#d03b3b"
 # pale panel. #fab219 is legible as a 5px bar and not as an 11pt numeral.
 BAND_GOOD, BAND_FAIR, BAND_POOR = "#0a7a12", "#9a6c07", "#b8322a"
 
+#: The pale fill behind a boxed Final, one per band.
+BAND_TINT = {BAND_GOOD: "#e9f5ea", BAND_FAIR: "#faf0da", BAND_POOR: "#fbeae8"}
+
 
 def band(points: float | None) -> str:
     """Colour for a score out of 100: above 75, 50 to 75, below 50.
@@ -50,6 +53,10 @@ def band(points: float | None) -> str:
         return BAND_FAIR
     return BAND_POOR
 
+
+def band_tint(points: float | None) -> str:
+    return BAND_TINT.get(band(points), PANEL)
+
 #: Classification -> the colour it is printed in. Anything unlisted is ink.
 _TONE = {
     "INTERNATIONAL READY": GOOD,
@@ -60,6 +67,12 @@ _TONE = {
     "DEVELOPMENT REQUIRED": WARN,
     "INSUFFICIENT DATA": MUTED,
 }
+
+
+def _plural(n: int, word: str) -> str:
+    """``1 round``, ``2 rounds``. The pages are read closely; "1 rounds" is
+    the kind of slip that makes a reader doubt the numbers beside it."""
+    return f"{n} {word}" if n == 1 else f"{n} {word}s"
 
 
 def _n(value, digits: int = 0, dash: str = "—") -> str:
@@ -240,63 +253,88 @@ def rounds_table(segment: Segment, limit: int = 12,
             f'<td class="p">{placing}</td></tr>')
     more = ""
     if len(rounds) > limit:
-        more = (f'<div class="tbl-more">and {len(rounds) - limit} earlier '
-                f'round(s) not listed</div>')
+        more = (f'<div class="tbl-more">and '
+                f'{_plural(len(rounds) - limit, "earlier round")} '
+                f'not listed</div>')
     return (f'<div class="tbl"><div class="tbl-h">{escape(label)} '
-            f'<span>{len(rounds)} round(s)</span></div><table>'
+            f'<span>{_plural(len(rounds), "round")}</span></div><table>'
             f'<thead><tr><th>Date</th><th>Competition</th><th>Score</th>'
             f'<th>Place</th></tr></thead><tbody>{"".join(body)}</tbody></table>'
             f'{more}</div>')
 
 
 def points_table(segment: Segment) -> str:
-    """Potential, Average, Form and Final - national and international apart.
+    """Potential, Average, Form and Final, national beside international.
 
-    The four are the federation's own measures, read off the benchmark table
-    for this exact category, which is what fixes the distance: 60 m for U-18
+    Transposed deliberately. The question these pages exist to answer is how
+    an archer's domestic standard compares with their international one, and
+    read down a column that comparison is one eye movement. Laid out the other
+    way it was two rows apart with three columns of unrelated figures between.
+
+    The measures are the federation's own, read off the benchmark table for
+    this exact category - which is what fixes the distance: 60 m for U-18
     recurve, 70 m for U-21 and senior recurve, 50 m for every compound
-    section. Each measure is scored against *its own* anchors, because the
-    score worth 100 as a best-four average is not the score worth 100 as a
-    career average.
+    section. Each is scored against *its own* anchors, because the score worth
+    100 as a best-four average is not the score worth 100 as a career average.
 
-    National and international are never pooled. Three world-cup rounds and
-    twenty domestic ones describe different things, and an average across both
-    would hide exactly the gap a selector is looking for.
+    The two archives are never pooled. Three world-cup rounds averaged with
+    twenty domestic ones would hide exactly the gap a selector is looking for.
     """
-    def row(label: str, block, tone: str) -> str:
-        if not block.has_data:
-            return (f'<tr class="pt-empty"><th>{label}</th>'
-                    f'<td colspan="5">no round on record</td></tr>')
+    national, international = segment.national, segment.international
 
-        def cell(m):
-            if m.points is None:
-                return '<td class="pt-n"><b>&mdash;</b><i></i></td>'
-            return (f'<td class="pt-n"><b>{m.points:.0f}</b>'
-                    f'<i>{m.score:.1f}</i></td>')
+    def measure_row(label: str, attr: str) -> str:
+        cells = []
+        for block in (national, international):
+            m = getattr(block, attr)
+            if not block.has_data or m.points is None:
+                cells.append('<td class="pt-n"><b>&mdash;</b><i></i></td>')
+            else:
+                cells.append(f'<td class="pt-n"><b>{m.points:.0f}</b>'
+                             f'<i>{m.score:.1f}</i></td>')
+        return f'<tr><th>{label}</th>{"".join(cells)}</tr>'
 
-        # Final carries the same two-line shape as the measures beside it.
-        # A lone number sat on a different baseline and read as an orphan.
-        final = ("&mdash;" if block.final_points is None
-                 else f"{block.final_points:.0f}")
-        return (f'<tr><th style="border-left:3px solid {tone}">{label}</th>'
-                f'<td class="pt-r"><b>{block.competitions}</b>'
-                f'<i>competition{"" if block.competitions == 1 else "s"}</i></td>'
-                f'{cell(block.potential)}{cell(block.average)}{cell(block.form)}'
-                f'<td class="pt-f" style="color:{band(block.final_points)}">'
-                f'<b>{final}</b><i>&nbsp;</i></td></tr>')
+    def final_row() -> str:
+        cells = []
+        for block in (national, international):
+            if not block.has_data or block.final_points is None:
+                cells.append('<td class="pt-f"><span class="fbox fbox-none">'
+                             '&mdash;</span></td>')
+            else:
+                cells.append(
+                    f'<td class="pt-f"><span class="fbox" '
+                    f'style="color:{band(block.final_points)};'
+                    f'border-color:{band(block.final_points)};'
+                    f'background:{band_tint(block.final_points)}">'
+                    f'{block.final_points:.0f}</span></td>')
+        return f'<tr class="pt-final"><th>Final</th>{"".join(cells)}</tr>'
+
+    def count_row() -> str:
+        cells = []
+        for block in (national, international):
+            if not block.has_data:
+                cells.append('<td class="pt-r"><b>&mdash;</b><i>no round</i></td>')
+            else:
+                cells.append(
+                    f'<td class="pt-r"><b>{block.competitions}</b>'
+                    f'<i>{_plural(block.rounds, "round")}</i></td>')
+        return f'<tr><th>Competitions</th>{"".join(cells)}</tr>'
 
     code = segment.category_code or "—"
     distance = f"{segment.distance_m} m" if segment.distance_m else "—"
     return f"""
       <div class="pts">
-        <div class="pts-h">Benchmark points, out of 100 &mdash; {distance}
-          table <span>({escape(code)})</span></div>
+        <div class="pts-h">Points out of 100 &middot; {distance} table
+          <span>({escape(code)})</span></div>
         <table>
-          <thead><tr><th></th><th></th><th>Potential</th><th>Average</th>
-            <th>Form</th><th class="pt-f">Final</th></tr></thead>
+          <thead><tr><th></th>
+            <th class="pt-nat">National</th>
+            <th class="pt-int">International</th></tr></thead>
           <tbody>
-            {row("National", segment.national, HISTORY)}
-            {row("International", segment.international, ACCENT)}
+            {count_row()}
+            {measure_row("Potential", "potential")}
+            {measure_row("Average", "average")}
+            {measure_row("Form", "form")}
+            {final_row()}
           </tbody>
         </table>
       </div>"""
@@ -333,8 +371,9 @@ def segment_block(segment: Segment, sections: int = 3) -> str:
     <section class="seg">
       <div class="seg-head">
         <h3>{escape(segment.title)}</h3>
-        <div class="seg-prov">{segment.rounds} rounds ·
-          {segment.competitions} competitions · {escape(segment.span)}</div>
+        <div class="seg-prov">{_plural(segment.rounds, "round")} ·
+          {_plural(segment.competitions, "competition")} ·
+          {escape(segment.span)}</div>
         <div class="seg-class" style="color:{tone}">{escape(t.classification)}</div>
       </div>
       <div class="seg-why">{why}</div>
@@ -377,8 +416,10 @@ def _page_header(dossier: Dossier, part: str) -> str:
       </div>
       <div class="ph-prov">
         <span class="ph-part">{escape(part)}</span>
-        <b>{dossier.total_competitions}</b> competitions ·
-        <b>{dossier.total_rounds}</b> rounds · {escape(intl)}
+        <b>{dossier.total_competitions}</b>
+        competition{"" if dossier.total_competitions == 1 else "s"} ·
+        <b>{dossier.total_rounds}</b>
+        round{"" if dossier.total_rounds == 1 else "s"} · {escape(intl)}
       </div>
     </header>"""
 
@@ -453,7 +494,8 @@ def dossier_pages(dossier: Dossier, brand: Brand) -> str:
         record.append(f"""
       <section class="rec">
         <div class="rec-h">{escape(s.title)}
-          <span>{s.rounds} rounds · {s.competitions} competitions</span></div>
+          <span>{_plural(s.rounds, "round")} ·
+          {_plural(s.competitions, "competition")}</span></div>
         <div class="rec-cols">
           {rounds_table(s, per_table, "national", "National")}
           {rounds_table(s, per_table, "international", "International")}
@@ -640,8 +682,11 @@ body {{
 .seg-why {{ font-size: 7.4pt; color: {SECONDARY}; margin: .8mm 0 0;
   line-height: 1.4; }}
 
-.seg-body {{ display: flex; gap: 3.4mm; align-items: flex-start; margin-top: 2mm; }}
-.seg-chart svg {{ display: block; }}
+.seg-body {{ display: flex; gap: 5mm; align-items: stretch; margin-top: 2mm; }}
+/* Proportional, not content-sized. Three sections each sizing their own
+   table left three different column edges down one page. */
+.seg-chart {{ flex: 1.5; min-width: 0; }}
+.seg-chart svg {{ display: block; width: 100%; height: auto; }}
 .chartkey {{ display: flex; gap: 2.8mm; font-size: 6.6pt; color: {MUTED};
   margin-top: .6mm; flex-wrap: wrap; }}
 .chartkey .d {{ display: inline-block; width: 6px; height: 6px;
@@ -653,36 +698,57 @@ body {{
   height: 2px; width: 9px; }}
 
 /* ---- benchmark points ---- */
-.pts {{ flex: 1; }}
-.pts-h {{ font-size: 6.8pt; text-transform: uppercase; letter-spacing: .6px;
-  color: {MUTED}; margin-bottom: 1.2mm; }}
+.pts {{ flex: 1; min-width: 0; display: flex;
+  flex-direction: column; justify-content: center; }}
+.pts-h {{ font-size: 6.8pt; text-transform: uppercase; letter-spacing: .5px;
+  color: {MUTED}; margin-bottom: 1.2mm; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; }}
 .pts-h span {{ text-transform: none; letter-spacing: 0; }}
 .pts table {{ width: 100%; border-collapse: collapse; }}
-.pts th {{ font-size: 6.4pt; text-transform: uppercase; letter-spacing: .4px;
-  color: {MUTED}; font-weight: 600; text-align: center;
-  padding: 0 0 1mm; border-bottom: 1px solid {RULE}; }}
-.pts tbody th {{ text-align: left; font-size: 7.4pt; color: {INK};
-  text-transform: none; letter-spacing: 0; padding: 1.4mm 2mm 1.4mm 1.6mm;
+.pts thead th {{ font-size: 6.6pt; text-transform: uppercase;
+  letter-spacing: .4px; font-weight: 600; text-align: center;
+  padding: 0 1.8mm 1mm; border-bottom: 1px solid {RULE}; white-space: nowrap; }}
+.pts th.pt-nat {{ color: {HISTORY}; border-top: 2px solid {HISTORY}; }}
+.pts th.pt-int {{ color: {ACCENT}; border-top: 2px solid {ACCENT}; }}
+.pts tbody th {{ text-align: left; font-size: 7.6pt; color: {SECONDARY};
+  font-weight: 400; padding: 1.1mm 2.5mm 1.1mm 0;
   border-bottom: 1px solid #f1ece0; white-space: nowrap; }}
-.pts td {{ text-align: center; padding: 1.2mm 0; border-bottom: 1px solid #f1ece0; }}
-.pts td.pt-n b, .pts td.pt-r b, .pts td.pt-f b {{
+.pts td {{ text-align: center; padding: 1.1mm 1.8mm;
+  border-bottom: 1px solid #f1ece0; }}
+.pts td.pt-n b, .pts td.pt-r b {{
   display: block; font-size: 11.5pt; line-height: 1.05; }}
-.pts td.pt-n i, .pts td.pt-r i, .pts td.pt-f i {{
+.pts td.pt-n i, .pts td.pt-r i {{
   display: block; font-style: normal; font-size: 6.4pt; color: {MUTED};
   line-height: 1.3; }}
-.pts td.pt-r b {{ font-size: 9.5pt; color: {SECONDARY}; }}
-/* Final sits in the same type as the measures it summarises; only its
-   colour carries meaning - above 75, 50 to 75, below 50. */
-.pts td.pt-f {{ background: {PANEL}; border-left: 1px solid {RULE}; }}
-.pts td.pt-f b {{ font-weight: 600; }}
-.pts th.pt-f {{ font-size: 6.4pt; color: {SECONDARY};
-  border-left: 1px solid {RULE}; }}
-.pts tr.pt-empty td {{ font-size: 7pt; color: {MUTED}; text-align: left;
-  padding-left: 2mm; }}
+.pts td.pt-r b {{ font-size: 10pt; color: {SECONDARY}; }}
+
+/* Final is boxed: it is the one figure a reader should find without reading
+   the row, and a bare number kept reading as a stray. Colour is the whole
+   signal - above 75, 50 to 75, below 50. */
+.pts tr.pt-final th {{ font-weight: 600; color: {INK}; font-size: 8.2pt; }}
+.pts tr.pt-final td {{ border-bottom: none; padding-top: 1.8mm; }}
+.fbox {{ display: inline-block; min-width: 10mm; padding: 1.1mm 1.6mm;
+  border: 1.3px solid; border-radius: 2.5px; font-size: 13pt;
+  font-weight: 700; line-height: 1; text-align: center;
+  letter-spacing: -.3px; }}
+.fbox-none {{ color: {MUTED}; border-color: {RULE}; background: transparent;
+  font-weight: 400; }}
+
+/* Three sections to a page cannot afford a two-line cell. The raw score
+   moves alongside its points rather than beneath, which halves the row
+   height and costs nothing - both numbers are still there. */
+.n3 .pts td.pt-n i, .n3 .pts td.pt-r i {{
+  display: inline; margin-left: 1.2mm; }}
+.n3 .pts td.pt-n b, .n3 .pts td.pt-r b {{
+  display: inline; font-size: 10.5pt; }}
+.n3 .pts td {{ padding: .7mm 1.4mm; }}
+.n3 .pts tbody th {{ padding: .7mm 2mm .7mm 0; font-size: 7.2pt; }}
+.n3 .fbox {{ font-size: 11pt; padding: .8mm 1.3mm; min-width: 8.5mm; }}
+.n3 .pts tr.pt-final td {{ padding-top: 1.1mm; }}
 
 .seg-foot {{ display: flex; gap: 4mm; margin-top: 2mm;
   border-top: 1px solid {RULE}; padding-top: 1.6mm; }}
-.seg-foot .m {{ flex: 1; }}
+.seg-foot .m {{ flex: 1; min-width: 0; }}
 .seg-foot b {{ font-size: 11pt; display: block; line-height: 1.1; }}
 .seg-foot span {{ font-size: 6.4pt; color: {MUTED}; text-transform: uppercase;
   letter-spacing: .35px; display: block; }}
@@ -695,9 +761,9 @@ body {{
 .n1 .seg-prov, .n1 .seg-why {{ font-size: 9pt; }}
 .n1 .seg-class {{ font-size: 10pt; }}
 .n1 .seg-body {{ gap: 6mm; margin-top: 4mm; }}
-.n1 .pts td.pt-n b, .n1 .pts td.pt-f b {{ font-size: 15pt; }}
-.n1 .pts tbody th {{ font-size: 9.5pt; padding: 3mm 2mm; }}
-.n1 .pts td.pt-n i, .n1 .pts td.pt-r {{ font-size: 7.6pt; }}
+.n1 .pts td.pt-n b {{ font-size: 15pt; }}
+.n1 .pts tbody th {{ font-size: 9.5pt; padding: 2.2mm 3mm 2.2mm 0; }}
+.n1 .fbox {{ font-size: 19pt; min-width: 14mm; padding: 2mm 2.4mm; }}
 .n1 .seg-foot {{ margin-top: 5mm; padding-top: 3mm; }}
 .n1 .seg-foot b {{ font-size: 15pt; }}
 .n1 .seg-foot span, .n1 .seg-foot em {{ font-size: 7.8pt; }}
@@ -707,8 +773,9 @@ body {{
 .n2 .seg-head h3 {{ font-size: 12.5pt; }}
 .n2 .seg-prov, .n2 .seg-why {{ font-size: 8.2pt; }}
 .n2 .seg-body {{ gap: 4.4mm; margin-top: 3mm; }}
-.n2 .pts td.pt-n b, .n2 .pts td.pt-f b {{ font-size: 13pt; }}
-.n2 .pts tbody th {{ font-size: 8.4pt; padding: 2.2mm 2mm; }}
+.n2 .pts td.pt-n b {{ font-size: 13pt; }}
+.n2 .pts tbody th {{ font-size: 8.4pt; }}
+.n2 .fbox {{ font-size: 15.5pt; min-width: 12mm; padding: 1.5mm 2mm; }}
 .n2 .seg-foot {{ margin-top: 3mm; padding-top: 2.2mm; }}
 .n2 .seg-foot b {{ font-size: 12.5pt; }}
 .n2 .seg-foot span, .n2 .seg-foot em {{ font-size: 7pt; }}
