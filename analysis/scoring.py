@@ -9,9 +9,10 @@ real numbers rather than blanks.
 
 The scoring model
 -----------------
-The benchmark table gives four (score, points) anchors per category: the score
-that earns 100, 95, 90 and 50. The brief asks for a continuous model through
-them rather than four buckets.
+The benchmark table gives four (score, points) anchors per category: the scores
+that earn 100, 90, 75 and 50, shot by the archers who qualified 1st, 3rd, 8th
+and 32nd at world events. The brief asks for a continuous model through them
+rather than four buckets.
 
 **Piecewise-linear interpolation** is used, and deliberately not a spline.
 
@@ -235,9 +236,11 @@ def load_benchmark_rows(
 ) -> dict[str, BenchmarkRow]:
     """Read the benchmark workbook into one :class:`BenchmarkRow` per category.
 
-    Column names encode the anchor, e.g. ``P(95)`` is the Potential score worth
-    95 points. Parsing them rather than hard-coding the four positions means a
-    Phase 1 change to the anchor set flows through without an edit here.
+    Column names encode the anchor, e.g. ``P(75)`` is the Potential score worth
+    75 points. Parsing them rather than hard-coding the four positions means a
+    change to the anchor set flows through without an edit here - which is what
+    happened in 2026 when 95 was retired for 75 and the rank behind it moved
+    from second place to eighth.
     """
     measures = {code for code, _ in MEASURES}
     out: dict[str, BenchmarkRow] = {}

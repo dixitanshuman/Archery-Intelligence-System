@@ -26,7 +26,9 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.worksheet import Worksheet
 
-from benchmarks.rules import CATEGORY_LABELS, CATEGORY_ROW_ORDER, RANK_ANCHORS, RANKS
+from benchmarks.rules import (CATEGORY_LABELS, CATEGORY_ROW_ORDER,
+                             RANK_ANCHORS, RANKS)
+from scrapers.worldarchery.categories import ELIGIBLE_CODES
 from benchmarks.statistics import MEASURES, CategoryBenchmarks
 from utils.logger import get_logger
 from utils.paths import ensure_dir, long_path
@@ -102,14 +104,21 @@ def _write_table(
 # ---------------------------------------------------------------------------
 
 
-def _benchmark_rows(benchmarks: dict[str, CategoryBenchmarks]) -> list[list[Any]]:
+def _benchmark_rows(benchmarks: dict[str, CategoryBenchmarks],
+                    order: Sequence[str] | None = None) -> list[list[Any]]:
     """One row per category, in the template's row order.
 
     A category with no collected scores still gets its row, with blanks. A
     silently missing row would be far harder to notice than an empty one.
+
+    *order* narrows which categories appear. The full workbook keeps all
+    twelve; a per-distance workbook passes only its own, because a 50 m sheet
+    listing six dashed-out recurve rows is worse than no split at all - it
+    reads as six categories with no data rather than six that belong on a
+    different sheet.
     """
     rows: list[list[Any]] = []
-    for code in CATEGORY_ROW_ORDER:
+    for code in (order or CATEGORY_ROW_ORDER):
         category = benchmarks.get(code)
         row: list[Any] = [CATEGORY_LABELS[code]]
         for measure, _ in MEASURES:
@@ -144,13 +153,14 @@ def _sample_rows(benchmarks: dict[str, CategoryBenchmarks]) -> list[list[Any]]:
 
 
 def write_benchmark_workbook(
-    benchmarks: dict[str, CategoryBenchmarks], path: Path
+    benchmarks: dict[str, CategoryBenchmarks], path: Path,
+    order: Sequence[str] | None = None,
 ) -> Path:
     """Write the benchmark deliverable to *path*, replacing any existing file."""
     workbook = Workbook()
     sheet = workbook.active
     sheet.title = "Sheet1"
-    _write_table(sheet, benchmark_columns(), _benchmark_rows(benchmarks))
+    _write_table(sheet, benchmark_columns(), _benchmark_rows(benchmarks, order))
 
     samples = workbook.create_sheet("Sample Detail")
     _write_table(
@@ -215,3 +225,61 @@ def write_raw_workbook(
     workbook.save(long_path(path))
     logger.info("Wrote raw benchmark dataset %s (%d scores)", path.name, len(score_rows))
     return path
+
+
+# ---------------------------------------------------------------------------
+# One workbook a distance
+# ---------------------------------------------------------------------------
+#
+# The twelve categories are shot at three distances, and a coach working with
+# sub junior recurve has no use for the compound 50 m rows sitting above them.
+# The distance is not a property of the benchmark - it follows from the bow and
+# the age section, exactly as it does domestically - so it is derived here
+# rather than stored, and cannot drift out of step with the categories.
+
+def categories_by_distance() -> dict[str, tuple[str, ...]]:
+    """``"50m"`` -> the category codes shot at it, in the sheet's row order."""
+    grouped: dict[str, list[str]] = {}
+    for code in CATEGORY_ROW_ORDER:
+        grouped.setdefault(ELIGIBLE_CODES[code].event_distance, []).append(code)
+    return {distance: tuple(codes) for distance, codes in grouped.items()}
+
+
+class WorkbookLocked(RuntimeError):
+    """The target file is open in Excel and cannot be replaced."""
+
+
+def write_if_free(benchmarks: dict[str, "CategoryBenchmarks"],
+                  path: Path,
+                  order: "Sequence[str] | None" = None) -> Path | None:
+    """Write, or return None when the file is held open by Excel.
+
+    A locked workbook must not take the whole run down: the other outputs are
+    independent of it, and losing five valid files because one is open on
+    someone's screen is the wrong trade. The caller reports what was skipped.
+    """
+    try:
+        return write_benchmark_workbook(benchmarks, path, order)
+    except PermissionError:
+        logger.warning("%s is open elsewhere; left unchanged", path.name)
+        return None
+
+
+def write_distance_workbooks(benchmarks: dict[str, "CategoryBenchmarks"],
+                             directory: Path,
+                             stem: str = "Benchmarks") -> dict[str, Path]:
+    """One workbook per distance, each holding only its own categories.
+
+    Returns ``{"50m": path, ...}``. A distance whose categories produced no
+    benchmark at all is skipped rather than written empty - an empty sheet
+    invites the reader to conclude the scores are zero.
+    """
+    written: dict[str, Path] = {}
+    for distance, codes in sorted(categories_by_distance().items()):
+        subset = {code: benchmarks[code] for code in codes if code in benchmarks}
+        if not subset:
+            continue
+        path = directory / f"{stem}_{distance}.xlsx"
+        if write_if_free(subset, path, codes) is not None:
+            written[distance] = path
+    return written

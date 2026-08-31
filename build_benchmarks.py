@@ -1,14 +1,22 @@
 """Generate international benchmarks from World Archery qualification results.
 
-    python build_benchmarks.py                 # collect everything, write both workbooks
-    python build_benchmarks.py --from-cache    # recompute offline from the last collection
+    python build_benchmarks.py                 # from the local archive (no network)
+    python build_benchmarks.py --from-api      # re-collect from World Archery
+    python build_benchmarks.py --from-cache    # recompute from the last API collection
     python build_benchmarks.py --categories RM,RW
     python build_benchmarks.py --dry-run       # report, write nothing
 
 Writes ``Results/Benchmark_Raw_Data.xlsx`` (every collected score plus the
-selection audit trail) and ``Results/Benchmarks_Generated.xlsx`` (the benchmark
-table, matching the structure of the supplied ``Benchmarks.xlsx``). Neither the
-domestic nor the international results workbook is touched.
+selection audit trail), ``Results/Benchmarks_Generated.xlsx`` (all twelve
+categories together) and one workbook a distance - ``Benchmarks_50m.xlsx``,
+``Benchmarks_60m.xlsx``, ``Benchmarks_70m.xlsx``. Neither the domestic nor the
+international results workbook is touched.
+
+**The archive is the default source.** International Superstar has already
+harvested every competition these benchmarks draw on, so asking World Archery
+again is slower, needs the network, and answers with the same numbers. It is
+also the only source that carries the eighth-place anchor: the cached API
+collection was filtered to the ranks in force when it was taken.
 
 A full collection makes a few hundred requests at a polite pace and takes a few
 minutes. It also caches what it collected to ``Logs/state/benchmark_dataset.json``,
@@ -21,11 +29,14 @@ import argparse
 import sys
 from pathlib import Path
 
+from benchmarks.archive import collect_from_archive
 from benchmarks.cache import load_dataset, save_dataset
 from benchmarks.pipeline import BenchmarkPipeline, PipelineResult, iter_records
 from benchmarks.rules import CATEGORY_ROW_ORDER, RANKS, SOURCES
 from benchmarks.statistics import MEASURES, compute_benchmarks
-from benchmarks.workbook import write_benchmark_workbook, write_raw_workbook
+from benchmarks.workbook import (write_if_free,
+                                 write_distance_workbooks,
+                                 write_raw_workbook)
 from config import Settings
 from utils.logger import get_logger, setup_logging
 
@@ -110,9 +121,14 @@ def _report(result: PipelineResult, benchmarks: dict) -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument(
+        "--from-api",
+        action="store_true",
+        help="re-collect from World Archery instead of reading the archive",
+    )
+    parser.add_argument(
         "--from-cache",
         action="store_true",
-        help="recompute from the last collection instead of scraping",
+        help="recompute from the last API collection",
     )
     parser.add_argument("--categories", help="comma-separated codes, e.g. RM,RW")
     parser.add_argument("--dry-run", action="store_true", help="write no files")
@@ -130,6 +146,18 @@ def main(argv: list[str] | None = None) -> int:
     if args.from_cache:
         result = load_dataset(cache_path)
         print(f"Loaded {len(result.records)} cached scores from {cache_path.name}")
+    elif not args.from_api:
+        records, _ = collect_from_archive()
+        if categories != CATEGORY_ROW_ORDER:
+            wanted = set(categories)
+            records = [r for r in records if r.category_code in wanted]
+        result = PipelineResult(records=records)
+        print("Sources (newest first, from the local archive):")
+        for source in SOURCES:
+            print(f"  last {source.count:2d}  {source.tag}")
+        print()
+        print(f"Read {len(records)} scores across "
+              f"{len({r.competition_id for r in records})} competitions")
     else:
         print("Sources:")
         for source in SOURCES:
@@ -156,9 +184,20 @@ def main(argv: list[str] | None = None) -> int:
         [decision.as_row() for decision in result.decisions],
         results_dir / RAW_WORKBOOK,
     )
-    benchmark_path = write_benchmark_workbook(benchmarks, results_dir / BENCHMARK_WORKBOOK)
-    print(f"  raw dataset : {raw_path}")
-    print(f"  benchmarks  : {benchmark_path}\n")
+    benchmark_path = write_if_free(benchmarks, results_dir / BENCHMARK_WORKBOOK)
+    per_distance = write_distance_workbooks(benchmarks, results_dir)
+
+    print(f"  raw dataset : {raw_path.name}")
+    if benchmark_path is None:
+        print(f"  benchmarks  : SKIPPED, {BENCHMARK_WORKBOOK} is open in Excel")
+    else:
+        print(f"  benchmarks  : {benchmark_path.name}")
+    for distance, path in sorted(per_distance.items()):
+        print(f"  {distance:<12}: {path.name}")
+    missing = sorted({"50m", "60m", "70m"} - set(per_distance))
+    if missing:
+        print(f"  skipped     : {', '.join(missing)} - open in Excel")
+    print()
 
     return 1 if result.failures else 0
 

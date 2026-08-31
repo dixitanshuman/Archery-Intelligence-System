@@ -95,10 +95,23 @@ EXCLUDED_COMPETITION_IDS: Final[frozenset[int]] = frozenset()
 # ---------------------------------------------------------------------------
 
 #: Only these finishing positions are collected.
-RANKS: Final[tuple[int, ...]] = (1, 2, 3, 32)
+RANKS: Final[tuple[int, ...]] = (1, 3, 8, 32)
 
-#: Finishing position -> the rating it anchors on the 0-100 scale.
-RANK_ANCHORS: Final[dict[int, int]] = {1: 100, 2: 95, 3: 90, 32: 50}
+#: Qualification position -> the rating it anchors on the 0-100 scale.
+#:
+#: **These are qualification ranks, not final placings.** The score recorded is
+#: the one the archer who *qualified* in that position shot, so the scale reads
+#: "what does it take to rank Nth in the ranking round at a world event". A
+#: final placing could not carry the bottom anchor at all: World Archery
+#: publishes discrete positions only to about eighth and groups the rest, so
+#: 32nd exists in every qualification standing and in almost no final ranking.
+#:
+#: Revised 2026-08-31 from ``{1: 100, 2: 95, 3: 90, 32: 50}``. Second place sat
+#: five points below first and three above third, which spent an anchor on a
+#: stretch already well described; eighth is the last position inside the
+#: quarter-finals and opens up the long, thinly-anchored middle between third
+#: and thirty-second.
+RANK_ANCHORS: Final[dict[int, int]] = {1: 100, 3: 90, 8: 75, 32: 50}
 
 #: Potential averages the best N scores; Form averages the latest N by date.
 BEST_N: Final[int] = 4

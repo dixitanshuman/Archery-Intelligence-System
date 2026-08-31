@@ -279,6 +279,12 @@ class LoadReport:
 # ---------------------------------------------------------------------- loader
 
 
+def _anchor_values() -> tuple[int, ...]:
+    """The rating anchors currently in force, highest first."""
+    from benchmarks.rules import RANKS, RANK_ANCHORS
+    return tuple(RANK_ANCHORS[rank] for rank in RANKS)
+
+
 class DatabaseLoader:
     """Loads every workbook into an already-migrated database."""
 
@@ -1219,7 +1225,12 @@ class DatabaseLoader:
                 skipped += 1
                 continue
             for measure in ("P", "A", "F"):
-                for anchor in (100, 95, 90, 50):
+                # From the rules, not typed out. The scale changed once
+                # already - 95 became 75 and moved from second place to
+                # eighth - and a list here would have kept loading a column
+                # the workbook no longer has while silently dropping one it
+                # does.
+                for anchor in _anchor_values():
                     value = row.get(f"{measure}({anchor})")
                     if value is None:
                         continue

@@ -135,29 +135,29 @@ def test_no_results_is_not_a_valid_round():
 # ---------------------------------------------------------------------------
 
 
-def test_only_ranks_1_2_3_and_32_are_kept():
+def test_only_the_anchor_ranks_are_kept():
     api = StubApi()
     competition = _competition(1, "2025-01-01", "World Cup Stage", ("RM",))
     extraction = extract_category(api, competition, ELIGIBLE_CODES["RM"], "World Cup")
-    assert [r.rank for r in extraction.records] == [1, 2, 3, 32]
+    assert [r.rank for r in extraction.records] == list(RANKS) == [1, 3, 8, 32]
 
 
 def test_a_short_field_reports_rank_32_as_missing_but_still_counts():
     api = StubApi(standings={(1, "CU18W"): _standings(20)})
     competition = _competition(1, "2025-01-01", "World Archery Youth Championships", ("CU18W",))
     extraction = extract_category(api, competition, ELIGIBLE_CODES["CU18W"], "Youth")
-    assert [r.rank for r in extraction.records] == [1, 2, 3]
+    assert [r.rank for r in extraction.records] == [1, 3, 8]
     assert extraction.missing_ranks == (32,)
     assert extraction.usable
 
 
 def test_a_zero_score_is_a_withdrawal_not_a_result():
     standings = _standings(64)
-    standings[1]["Score"] = 0
+    standings[2]["Score"] = 0          # third place, which is an anchor rank
     api = StubApi(standings={(1, "RM"): standings})
     competition = _competition(1, "2025-01-01", "World Cup Stage", ("RM",))
     extraction = extract_category(api, competition, ELIGIBLE_CODES["RM"], "World Cup")
-    assert [r.rank for r in extraction.records] == [1, 3, 32]
+    assert [r.rank for r in extraction.records] == [1, 8, 32]
 
 
 # ---------------------------------------------------------------------------
@@ -288,13 +288,21 @@ def test_a_rank_with_no_scores_yields_blanks_rather_than_zero():
 # ---------------------------------------------------------------------------
 
 
-def test_generated_workbook_matches_the_supplied_template(tmp_path: Path):
+def test_generated_workbook_keeps_the_template_row_order(tmp_path: Path):
+    """The twelve category rows still match the supplied workbook exactly.
+
+    Its *header* deliberately no longer does. `Benchmarks.xlsx` was supplied
+    against the original anchor set, and the 2026 revision retired 95 for 75
+    and moved the rank behind it from second place to eighth. Asserting the old
+    header would pin the code to a superseded specification; the rows are what
+    the template still governs, and the header is checked against the rules
+    instead - see `test_column_headers_are_derived_from_the_rules`.
+    """
     template = Path(__file__).resolve().parent.parent / "Benchmarks.xlsx"
     if not template.exists():  # pragma: no cover - template is part of the repo
         pytest.skip("Benchmarks.xlsx template not present")
 
     expected = load_workbook(template)["Sheet1"]
-    expected_header = [c.value for c in expected[1]]
     expected_labels = [expected.cell(row=r, column=1).value for r in range(2, 14)]
 
     path = write_benchmark_workbook(
@@ -302,8 +310,8 @@ def test_generated_workbook_matches_the_supplied_template(tmp_path: Path):
     )
     actual = load_workbook(path)["Sheet1"]
 
-    assert [c.value for c in actual[1]] == expected_header
     assert [actual.cell(row=r, column=1).value for r in range(2, 14)] == expected_labels
+    assert [c.value for c in actual[1]] == list(benchmark_columns())
 
 
 def test_column_headers_are_derived_from_the_rules():
