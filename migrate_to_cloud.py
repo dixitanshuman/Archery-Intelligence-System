@@ -1,28 +1,33 @@
-"""Mirror the local archive to the Aiven managed PostgreSQL service.
+"""Mirror the local archive to the cloud PostgreSQL it is served from.
 
 The local database is the system of record. This script copies it to the
 cloud; it never copies anything back.
 
-**Why this is phased.** The free Aiven plan gives 1 GB of disk and the archive
-is roughly half that before indexes are rebuilt, so a single ``pg_restore``
-either fits or fails somewhere in the middle, leaving a database that is
-neither the old one nor the new one. Instead the load runs in phases:
+**Why this is phased.** Managed free tiers are small - Neon allows 512 MB a
+project - and a single ``pg_restore`` either fits or fails somewhere in the
+middle, leaving a database that is neither the old one nor the new one. The
+first attempt at this, against a 1 GB volume, died 72% of the way through the
+largest table. Instead the load runs in phases:
 
-1. everything except the two arrow tables - about 77 MB, and every table the
+1. everything except the two arrow tables - about 170 MB, and every table the
    reading code actually queries;
 2. ``wa_match_arrows``, then ``wa_qualification_arrows``, one at a time,
    smallest first, with the disk measured after each.
 
-A phase that would overrun the disk is skipped rather than attempted. The
+A phase that would overrun the plan is skipped rather than attempted. The
 result is a working database holding as much arrow detail as the plan can
-carry, and a clear report of what was left behind. Re-running after a plan
-upgrade picks up the phases that were skipped.
+carry, and a clear report of what was left behind. Re-running after an upgrade
+picks up the phases that were skipped.
+
+**`wa_qualification_arrows` is excluded by standing decision**, not for want of
+room: nothing in `archery_intel`, `reporting/` or `benchmarks/` reads it, and
+2.9 million rows of arrow detail have no reader in the cloud.
 
 Usage::
 
-    python migrate_to_aiven.py --status      # what is here, what is there
-    python migrate_to_aiven.py --dry-run     # every step, nothing executed
-    python migrate_to_aiven.py               # do it
+    python migrate_to_cloud.py --status      # what is here, what is there
+    python migrate_to_cloud.py --dry-run     # every step, nothing executed
+    python migrate_to_cloud.py               # do it
 """
 
 from __future__ import annotations
@@ -46,9 +51,12 @@ from database.settings import DatabaseSettings, normalise_pg_url, redact
 # database, and no query in the reading layer touches either - archery_intel,
 # reporting/ and benchmarks/ read the aggregate tables and the v_archer_*
 # views. They are loaded last so that running out of disk costs the least.
-ARROW_TABLES = ("wa_match_arrows", "wa_qualification_arrows")
+ARROW_TABLES = ("wa_match_arrows",)
 
-#: Aiven blocks writes when the volume fills. Stop well short of that.
+#: Never mirrored. 2.9 million rows, no reader in the cloud.
+EXCLUDED_TABLES = ("wa_qualification_arrows",)
+
+#: Managed tiers block writes when storage fills. Stop well short of that.
 DISK_CEILING_FRACTION = 0.90
 
 PROJECT_ROOT = Path(__file__).resolve().parent
@@ -63,10 +71,10 @@ class MigrationError(RuntimeError):
 # ---------------------------------------------------------------------------
 
 
-def aiven_url() -> str:
+def cloud_url() -> str:
     """The cloud connection URL, from ``.env``.
 
-    Two spellings are accepted, because the Aiven console offers both. Either
+    Two spellings are accepted, because consoles differ. Either
     paste the whole Service URI into ``AIVEN_DATABASE_URL``, or fill in the
     five separate fields the console also lists:
 
@@ -79,7 +87,12 @@ def aiven_url() -> str:
 
     Never returned to a log or a chat without :func:`redact`.
     """
-    raw = os.getenv("AIVEN_DATABASE_URL", "").strip()
+    # The DIRECT endpoint, never the pooled one. pg_restore needs a real
+    # session: a transaction pooler cannot carry the state a restore sets up,
+    # and Neon's pooled host is a different name (-pooler) on the same project.
+    raw = (os.getenv("NEON_DATABASE_URL")
+           or os.getenv("CLOUD_DATABASE_URL")
+           or os.getenv("AIVEN_DATABASE_URL") or "").strip()
     if raw:
         url = normalise_pg_url(raw)
         return url if "sslmode" in url else url + (
@@ -167,8 +180,9 @@ def server_version(url: str) -> str:
 
 
 def disk_limit_bytes() -> int:
-    """The plan's disk, from ``AIVEN_DISK_MB`` or the free plan's 1 GB."""
-    return int(os.getenv("AIVEN_DISK_MB", "1024")) * 1_048_576
+    """The plan's storage, from ``CLOUD_DISK_MB``. Neon free is 512 a project."""
+    return int(os.getenv("CLOUD_DISK_MB")
+               or os.getenv("AIVEN_DISK_MB") or "512") * 1_048_576
 
 
 # ---------------------------------------------------------------------------
@@ -276,7 +290,7 @@ def say(what: str, argv: list[str], *, dry_run: bool, url: str) -> None:
 def migrate(*, dry_run: bool) -> int:
     settings = DatabaseSettings.load()
     source = settings.database_url
-    target = aiven_url()
+    target = cloud_url()
 
     print("Source:", redact(source))
     print("Target:", redact(target))
@@ -287,13 +301,16 @@ def migrate(*, dry_run: bool) -> int:
     total_mb = sum(t.mb for t in local)
     arrows = [local_by_name[n] for n in ARROW_TABLES if n in local_by_name]
     arrows.sort(key=lambda t: t.bytes_)
-    rest_mb = total_mb - sum(t.mb for t in arrows)
+    excluded = [local_by_name[n] for n in EXCLUDED_TABLES if n in local_by_name]
+    rest_mb = total_mb - sum(t.mb for t in arrows) - sum(t.mb for t in excluded)
 
     limit = disk_limit_bytes()
     print(f"Local archive     {total_mb:8.0f} MB across {len(local)} tables")
     print(f"  without arrows  {rest_mb:8.0f} MB   <- phase 1")
     for t in arrows:
         print(f"  {t.name:<28} {t.mb:6.0f} MB   <- later phase")
+    for t in excluded:
+        print(f"  {t.name:<28} {t.mb:6.0f} MB   <- not mirrored")
     print(f"Cloud disk        {limit / 1_048_576:8.0f} MB "
           f"(ceiling {DISK_CEILING_FRACTION:.0%} = "
           f"{limit * DISK_CEILING_FRACTION / 1_048_576:.0f} MB)")
@@ -303,7 +320,7 @@ def migrate(*, dry_run: bool) -> int:
         print(f"Target server is PostgreSQL {server_version(target)}")
         print()
 
-    with tempfile.TemporaryDirectory(prefix="aiven-migrate-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="cloud-migrate-") as tmp:
         workspace = Path(tmp)
         dump_dir = dump(source, workspace, dry_run=dry_run)
         if dry_run:
@@ -312,16 +329,18 @@ def migrate(*, dry_run: bool) -> int:
             entries = toc(dump_dir)
 
         # -- phase 1 -----------------------------------------------------
-        arrow_names = [t.name for t in arrows]
+        # Excluded tables are held out of every phase, so their (empty) table
+        # is created and their rows are never sent.
+        held_back = [t.name for t in arrows] + list(EXCLUDED_TABLES)
         phase1 = [
             line for line in entries
-            if not any(is_data_entry(line, name) for name in arrow_names)
+            if not any(is_data_entry(line, name) for name in held_back)
         ]
         print(f"\nPhase 1 - schema, views, and every table but the arrows")
         if entries:
             held = len(entries) - len(phase1)
             print(f"  {len(phase1)} of {len(entries)} items "
-                  f"({held} arrow data item(s) held back)")
+                  f"({held} data item(s) held back)")
         restore(dump_dir, target,
                 write_list(phase1, workspace / "phase1.list"),
                 dry_run=dry_run, label="phase 1")
@@ -401,7 +420,7 @@ def status() -> int:
     print(f"        {sum(t.mb for t in local):.0f} MB, {len(local)} tables, "
           f"PostgreSQL {server_version(settings.database_url)}")
     try:
-        target = aiven_url()
+        target = cloud_url()
     except MigrationError as exc:
         print("\nCloud : not configured")
         print(f"        {exc}")
@@ -428,7 +447,7 @@ def status() -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Mirror the local archive to Aiven PostgreSQL.")
+        description="Mirror the local archive to the cloud PostgreSQL.")
     parser.add_argument("--status", action="store_true",
                         help="report both databases and stop")
     parser.add_argument("--dry-run", action="store_true",
