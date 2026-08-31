@@ -261,7 +261,7 @@ def points_table(segment: Segment) -> str:
                 f'<td class="pt-r"><b>{block.competitions}</b>'
                 f'<i>competition{"" if block.competitions == 1 else "s"}</i></td>'
                 f'{cell(block.potential)}{cell(block.average)}{cell(block.form)}'
-                f'<td class="pt-f"><b>{final}</b><i>of 100</i></td></tr>')
+                f'<td class="pt-f"><b>{final}</b><i>&nbsp;</i></td></tr>')
 
     code = segment.category_code or "—"
     distance = f"{segment.distance_m} m" if segment.distance_m else "—"
@@ -333,7 +333,7 @@ def segment_block(segment: Segment, sections: int = 3) -> str:
       <div class="seg-foot">
         <div class="m"><b>{win}</b><span>Bracket wins<em>{escape(win_note)}</em></span></div>
         <div class="m"><b>{aa}</b><span>Arrow average<em>{escape(aa_note)}</em></span></div>
-        <div class="m"><b>{escape(s.shoot_off_line)}</b><span>Shoot-offs<em>{s.shoot_offs} went to one</em></span></div>
+        <div class="m"><b>{escape(s.shoot_off_line)}</b><span>Shoot-offs<em>&nbsp;</em></span></div>
         <div class="m"><b>{trend}</b><span>Trend pts/yr<em>{f"over {dev.months:.0f} months" if dev.months else "too little history"}</em></span></div>
         <div class="m"><b>{_n(p.consistency.sd, 1)}</b><span>Round SD<em>lower is steadier</em></span></div>
         <div class="m"><b>{segment.competitions}</b><span>Competitions<em>{escape(segment.span)}</em></span></div>
