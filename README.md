@@ -22,12 +22,71 @@ results into per-athlete performance ratings, measured against world-class bench
 | [CHANGELOG.md](CHANGELOG.md) | What is built today, and the roadmap |
 
 A print-ready PDF of this manual, with every diagram drawn, is at
-`Results/Archery Result Analysis - Technical Manual.pdf`. Regenerate it — or the
+[`Archery Result Analysis - Technical Manual.pdf`](Archery%20Result%20Analysis%20-%20Technical%20Manual.pdf), in the repository root. Regenerate it — or the
 other four documents — with:
 
 ```bash
 python build_docs_pdf.py --all
 ```
+
+---
+
+### What the repository holds, and what it does not
+
+**This repository is the machinery, not the archive.** Every module, migration,
+test and document needed to build the results is here. The results themselves
+are not.
+
+| Not committed | Size | What it is |
+| --- | --- | --- |
+| `Results/` | ~570 MB | The entire archive — source PDFs in `Complete/` and `Incomplete/`, the master workbooks, one workbook per document, the generated reports, and the `.before-*.xlsx` snapshots each correction left behind |
+| `Logs/` | ~220 MB | Run logs and extraction state |
+| `.env`, `credentials/` | — | The database URL, the Google OAuth client secret, and the cached token |
+| `survey.json`, `.worklist.json`, `.match.json`, `.group*.json`, … | — | Working notes from past extraction runs, referenced by no code |
+
+Two reasons, and either alone would be enough.
+
+**It is personal data.** The archive names individual archers, carries their
+AAI registration numbers and, increasingly, their dates of birth — including
+junior and sub-junior competitors, who are children. That belongs in a
+controlled store, not in a repository that can be forked, cloned or made public
+by a single click.
+
+**It is derived, and it is large.** Nothing in `Results/` is written by hand.
+The agents rebuild all of it: **National Hero** ingests the PDFs from the Drive
+folder, **International Superstar** harvests World Archery, and
+`build_database.py --refresh` projects the workbooks into Postgres. Committing
+570 MB of regenerable binary workbooks — most of it near-identical snapshots
+that differ by one corrected cell — would make the history unusable and buy
+nothing.
+
+**The correction decisions are committed**, because those are the expensive
+part and they are not regenerable:
+
+| File | Holds |
+| --- | --- |
+| `wa_athlete_decisions.csv` | Every World Archery athlete matched to an AAI number, with the reasoning |
+| `identity_pins.csv` | Archers whose identity is fixed by hand against a defective register |
+| `confirmed_aliases.csv`, `id_corrections.csv`, `blank_id_fills.csv` | Confirmed aliases, misprinted ids, and filled blanks |
+| `roster_duplicates.csv`, `excluded_names.csv` | Known duplicate roster entries, and names that are not archers |
+
+Re-running an extractor is cheap. Re-deciding that two spellings are the same
+person is not.
+
+#### Starting from a fresh clone
+
+No manual setup. `PathConfig.ensure_directories()` in [config.py](config.py)
+creates the whole tree on first run, then:
+
+```bash
+cp .env.example .env          # fill in DATABASE_URL, place the OAuth files
+python build_database.py --create
+python -m national_hero --dry-run
+```
+
+> **Git is not a backup for the archive.** The national corpus exists in the
+> Drive folder and in your local `Results/`, and nowhere else. If those two
+> copies matter, back them up somewhere that is designed to hold them.
 
 ---
 
