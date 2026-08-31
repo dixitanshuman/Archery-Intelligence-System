@@ -90,16 +90,22 @@ def progression_chart(segment: Segment, width: int = 322, height: int = 96) -> s
 
     parts: list[str] = []
 
-    # Horizontal guides at the extremes only: three gridlines on a 96px chart
-    # is clutter, and the numbers that matter are printed beside it anyway.
-    for value in (lo + span * 0.5,):
+    # A labelled gridline every ten points, thinned to whatever the chart's
+    # height can carry legibly. Reading a score off the curve is the whole
+    # point of the chart, and two guides made that guesswork.
+    step = 10
+    while (span / step) > max(3, height / 22):
+        step += 10
+    value = (int(lo) // step + 1) * step
+    while value < hi:
         y = py(value)
         parts.append(
             f'<line x1="{left}" y1="{y:.1f}" x2="{right}" y2="{y:.1f}" '
-            f'stroke="{RULE}" stroke-width="1"/>')
+            f'stroke="{RULE}" stroke-width="0.8"/>')
         parts.append(
-            f'<text x="{left - 5}" y="{y + 3:.1f}" text-anchor="end" '
-            f'font-size="7" fill="{MUTED}">{value:.0f}</text>')
+            f'<text x="{left - 4}" y="{y + 2.6:.1f}" text-anchor="end" '
+            f'font-size="6.6" fill="{MUTED}">{value:.0f}</text>')
+        value += step
 
     if bench is not None and lo <= bench <= hi:
         y = py(bench)
@@ -134,11 +140,19 @@ def progression_chart(segment: Segment, width: int = 322, height: int = 96) -> s
         f'<line x1="{left}" y1="{bottom + 1}" x2="{right}" y2="{bottom + 1}" '
         f'stroke="{AXIS}" stroke-width="1"/>')
     first, last = rounds[0].day, rounds[-1].day
-    parts.append(f'<text x="{left}" y="{height - 4}" font-size="6.8" '
-                 f'fill="{MUTED}">{first:%b %Y}</text>')
-    if (last - first).days > 60:
-        parts.append(f'<text x="{right}" y="{height - 4}" text-anchor="end" '
-                     f'font-size="6.8" fill="{MUTED}">{last:%b %Y}</text>')
+    ticks = max(2, min(5, int((right - left) // 62)))
+    for i in range(ticks):
+        frac = i / (ticks - 1)
+        ordinal = day_lo + frac * day_span
+        x = left + frac * (right - left)
+        label = date.fromordinal(int(round(ordinal)))
+        anchor = "start" if i == 0 else ("end" if i == ticks - 1 else "middle")
+        parts.append(
+            f'<line x1="{x:.1f}" y1="{bottom + 1}" x2="{x:.1f}" '
+            f'y2="{bottom + 4}" stroke="{AXIS}" stroke-width="0.8"/>')
+        parts.append(
+            f'<text x="{x:.1f}" y="{height - 3}" text-anchor="{anchor}" '
+            f'font-size="6.4" fill="{MUTED}">{label:%b %y}</text>')
 
     return (f'<svg viewBox="0 0 {width} {height}" width="{width}" '
             f'height="{height}" xmlns="http://www.w3.org/2000/svg">'
@@ -203,48 +217,115 @@ def component_bars(segment: Segment) -> str:
 #: member with one section would otherwise leave two thirds of an A4 blank,
 #: and one with three would crowd it. The tiers are chosen so that every page
 #: is filled to roughly the same depth whatever the archer's history.
-_TIERS = {
-    1: {"chart": (468, 232), "dial": 92},
-    2: {"chart": (402, 150), "dial": 76},
-    3: {"chart": (322, 96),  "dial": 62},
-}
+def _shorten(name: str, width: int) -> str:
+    """Trim a competition name to fit a half-width column.
 
-
-
-def rounds_table(segment: Segment, limit: int = 12) -> str:
-    """The rounds themselves, most recent first.
-
-    Shown only where the page has room for it. A coach checking a level
-    estimate wants to know which competitions produced it, and a table of the
-    actual rounds answers that in a way no summary statistic can. The
-    competition is named rather than counted, because "18 competitions" and
-    "18 competitions, of which the best four were all last spring" are
-    different facts.
+    Cut on a word boundary where one is near the limit, because a name broken
+    mid-word reads as corrupted data rather than as an abbreviation.
     """
-    rounds = sorted(segment.profile.rounds, key=lambda r: r.day, reverse=True)
+    name = name.strip()
+    if len(name) <= width:
+        return name
+    cut = name[:width]
+    space = cut.rfind(" ")
+    if space > width - 12:
+        cut = cut[:space]
+    return cut.rstrip(" ,-") + "…"
+
+
+def rounds_table(segment: Segment, limit: int = 12,
+                 archive: str | None = None, heading: str | None = None) -> str:
+    """The rounds themselves, most recent first, optionally one archive only.
+
+    A coach checking a level estimate wants to know which competitions produced
+    it. "18 competitions" and "18 competitions, of which the best four were all
+    last spring" are different facts, and only the table tells them apart.
+    """
+    rounds = [r for r in segment.profile.rounds
+              if archive is None or r.archive.casefold() == archive.casefold()]
+    rounds.sort(key=lambda r: r.day, reverse=True)
+    label = heading or "Every round, most recent first"
     if not rounds:
-        return ""
+        return (f'<div class="tbl"><div class="tbl-h">{escape(label)}</div>'
+                f'<div class="tbl-none">No round on record.</div></div>')
+
     shown = rounds[:limit]
     body = []
     for r in shown:
         placing = (f"{r.rank}/{r.entries}" if r.rank and r.entries
                    else (str(r.rank) if r.rank else "—"))
-        tag = ('<i class="intl-tag">INT</i>'
-               if r.archive.casefold() == "international" else "")
         body.append(
-            f"<tr><td class=\"d\">{r.day:%d %b %y}</td>"
-            f"<td class=\"c\">{escape(r.competition[:52])}{tag}</td>"
-            f"<td class=\"s\">{r.total}</td>"
-            f"<td class=\"p\">{placing}</td></tr>")
+            f'<tr><td class="d">{r.day:%d %b %y}</td>'
+            f'<td class="c">{escape(_shorten(r.competition, 38))}</td>'
+            f'<td class="s">{r.total}</td>'
+            f'<td class="p">{placing}</td></tr>')
     more = ""
     if len(rounds) > limit:
         more = (f'<div class="tbl-more">and {len(rounds) - limit} earlier '
                 f'round(s) not listed</div>')
-    return (f'<div class="tbl"><div class="tbl-h">Every round in this section, '
-            f'most recent first</div><table>'
+    return (f'<div class="tbl"><div class="tbl-h">{escape(label)} '
+            f'<span>{len(rounds)} round(s)</span></div><table>'
             f'<thead><tr><th>Date</th><th>Competition</th><th>Score</th>'
             f'<th>Place</th></tr></thead><tbody>{"".join(body)}</tbody></table>'
             f'{more}</div>')
+
+
+def points_table(segment: Segment) -> str:
+    """Potential, Average, Form and Final - national and international apart.
+
+    The four are the federation's own measures, read off the benchmark table
+    for this exact category, which is what fixes the distance: 60 m for U-18
+    recurve, 70 m for U-21 and senior recurve, 50 m for every compound
+    section. Each measure is scored against *its own* anchors, because the
+    score worth 100 as a best-four average is not the score worth 100 as a
+    career average.
+
+    National and international are never pooled. Three world-cup rounds and
+    twenty domestic ones describe different things, and an average across both
+    would hide exactly the gap a selector is looking for.
+    """
+    def row(label: str, block, tone: str) -> str:
+        if not block.has_data:
+            return (f'<tr class="pt-empty"><th>{label}</th>'
+                    f'<td colspan="5">no round on record</td></tr>')
+
+        def cell(m):
+            if m.points is None:
+                return '<td class="pt-n">&mdash;</td>'
+            return (f'<td class="pt-n"><b>{m.points:.0f}</b>'
+                    f'<i>{m.score:.1f}</i></td>')
+
+        final = ("&mdash;" if block.final_points is None
+                 else f"{block.final_points:.0f}")
+        return (f'<tr><th style="border-left:3px solid {tone}">{label}</th>'
+                f'<td class="pt-r">{block.rounds}r · {block.competitions}c</td>'
+                f'{cell(block.potential)}{cell(block.average)}{cell(block.form)}'
+                f'<td class="pt-f">{final}</td></tr>')
+
+    code = segment.category_code or "—"
+    distance = f"{segment.distance_m} m" if segment.distance_m else "—"
+    return f"""
+      <div class="pts">
+        <div class="pts-h">Benchmark points, out of 100 &mdash; {distance}
+          table <span>({escape(code)})</span></div>
+        <table>
+          <thead><tr><th></th><th></th><th>Potential</th><th>Average</th>
+            <th>Form</th><th class="pt-f">Final</th></tr></thead>
+          <tbody>
+            {row("National", segment.national, HISTORY)}
+            {row("International", segment.international, ACCENT)}
+          </tbody>
+        </table>
+      </div>"""
+
+
+#: Chart and block scale by how many sections share the page, so that one
+#: section fills an A4 as deliberately as three.
+_TIERS = {
+    1: {"chart": (470, 470)},
+    2: {"chart": (452, 288)},
+    3: {"chart": (452, 182)},
+}
 
 
 def segment_block(segment: Segment, sections: int = 3) -> str:
@@ -252,39 +333,29 @@ def segment_block(segment: Segment, sections: int = 3) -> str:
     p, t, s = segment.profile, segment.talent, segment.stats
     tone = _TONE.get(t.classification, INK)
 
-    level = p.level
     dev = p.development
     trend = ("—" if dev.slope_per_year is None
-             else f"{dev.slope_per_year:+.0f} pts/yr")
-    trend_note = (f"over {dev.months:.0f} months" if dev.months else
-                  "not enough history")
-
-    form = p.form
-    form_txt = "—" if form.index is None else f"{form.index:+.1f}"
-
-    gap = None
-    if level.headline is not None and segment.world_top is not None:
-        gap = level.headline - segment.world_top
-
-    # Match play. Recurve set-point brackets cannot yield an arrow average,
-    # so the source of the number is always named beside it.
-    aa = ("—" if s.arrow_average is None
-          else f"{s.arrow_average:.2f}")
-    aa_note = (f"round robin, {s.rr_matches} match(es)" if s.rr_matches
-               else "no round robin on record")
-
+             else f"{dev.slope_per_year:+.0f}")
+    aa = "—" if s.arrow_average is None else f"{s.arrow_average:.2f}"
+    aa_note = (f"round robin · {s.rr_matches} match(es)" if s.rr_matches
+               else "no round robin")
     win = "—" if s.win_rate is None else f"{s.win_rate:.0f}%"
-    win_note = (f"{s.wins}W–{s.losses}L in {s.matches} match(es)"
-                if s.matches else "no bracket match on record")
+    win_note = (f"{s.wins}W–{s.losses}L of {s.matches}"
+                if s.matches else "no bracket match")
+
+    # Why this classification, in the classifier's own words. A label without
+    # its reason is an assertion; with it, a coach can disagree on the facts.
+    why = escape(t.reasons[0]) if t.reasons else ""
 
     return f"""
     <section class="seg">
       <div class="seg-head">
         <h3>{escape(segment.title)}</h3>
-        <div class="seg-prov">{segment.rounds} rounds · {segment.competitions}
-          competitions · {escape(segment.span)}</div>
+        <div class="seg-prov">{segment.rounds} rounds ·
+          {segment.competitions} competitions · {escape(segment.span)}</div>
         <div class="seg-class" style="color:{tone}">{escape(t.classification)}</div>
       </div>
+      <div class="seg-why">{why}</div>
 
       <div class="seg-body">
         <div class="seg-chart">
@@ -293,59 +364,28 @@ def segment_block(segment: Segment, sections: int = 3) -> str:
             <span><i class="d hist"></i>national</span>
             <span><i class="d intl"></i>international</span>
             <span><i class="d benchline"></i>world top 10%</span>
+            <span><i class="d lvl"></i>level estimate</span>
           </div>
         </div>
-
-        <div class="seg-index">
-          {index_dial(t.index, tier["dial"])}
-          <div class="idx-cap">Index / 100</div>
-          <div class="idx-conf">{escape(t.confidence)} confidence</div>
-        </div>
-
-        <div class="seg-stats">
-          <div class="stat"><b>{_n(level.headline, 1)}</b><span>Level estimate</span></div>
-          <div class="stat"><b>{_n(level.best)}</b><span>Best round</span></div>
-          <div class="stat"><b>{form_txt}</b><span>Form vs best-4</span></div>
-          <div class="stat"><b>{trend}</b><span>Trend · {escape(trend_note)}</span></div>
-          <div class="stat"><b>{'—' if gap is None else f'{gap:+.0f}'}</b>
-            <span>vs world top 10%</span></div>
-          <div class="stat"><b>{_n(p.consistency.sd, 1)}</b><span>Round-to-round SD</span></div>
-        </div>
+        {points_table(segment)}
       </div>
 
       <div class="seg-foot">
-        {component_bars(segment)}
-        <div class="match">
-          <div class="m"><b>{win}</b><span>Bracket win rate<br><em>{escape(win_note)}</em></span></div>
-          <div class="m"><b>{aa}</b><span>Arrow average<br><em>{escape(aa_note)}</em></span></div>
-          <div class="m"><b>{s.shoot_offs or '—'}</b><span>Shoot-offs<br>
-            <em>{s.rr_won}/{s.rr_matches} round robin won</em></span></div>
-        </div>
+        <div class="m"><b>{win}</b><span>Bracket wins<em>{escape(win_note)}</em></span></div>
+        <div class="m"><b>{aa}</b><span>Arrow average<em>{escape(aa_note)}</em></span></div>
+        <div class="m"><b>{s.shoot_offs or '—'}</b><span>Shoot-offs<em>{s.rr_won}/{s.rr_matches} RR won</em></span></div>
+        <div class="m"><b>{trend}</b><span>Trend pts/yr<em>{f"over {dev.months:.0f} months" if dev.months else "too little history"}</em></span></div>
+        <div class="m"><b>{_n(p.consistency.sd, 1)}</b><span>Round SD<em>lower is steadier</em></span></div>
+        <div class="m"><b>{_n(t.index)}</b><span>Talent index<em>{escape(t.confidence)} confidence</em></span></div>
       </div>
-      {rounds_table(segment, 14 if sections == 1 else 5) if sections <= 2 else ""}
     </section>"""
 
 
-def dossier_page(dossier: Dossier, brand: Brand) -> str:
-    if not dossier.has_data:
-        body = (f'<div class="nodata"><h3>No results on file</h3>'
-                f'<p>{escape(dossier.absent_reason)}</p>'
-                f'<p class="nodata-note">The registration number is on the squad '
-                f'roster and resolves to a person in the archive, but no '
-                f'competition result is filed against it. This is an identity '
-                f'question for the federation, not an absence of performance: '
-                f'it is left unresolved here rather than guessed at.</p></div>')
-    else:
-        n = len(dossier.segments)
-        body = "".join(segment_block(s, n) for s in dossier.segments)
-
+def _page_header(dossier: Dossier, part: str) -> str:
     bows = " · ".join(dossier.bow_styles) or "—"
     intl = (f"{dossier.international_rounds} international"
             if dossier.international_rounds else "no international round")
-
-    tier_class = f"n{len(dossier.segments) or 1}"
     return f"""
-  <article class="page {tier_class}">
     <header class="ph">
       <div class="ph-id">
         <h2>{escape(dossier.name)}</h2>
@@ -354,11 +394,91 @@ def dossier_page(dossier: Dossier, brand: Brand) -> str:
           · {escape(bows)}</div>
       </div>
       <div class="ph-prov">
+        <span class="ph-part">{escape(part)}</span>
         <b>{dossier.total_competitions}</b> competitions ·
-        <b>{dossier.total_rounds}</b> qualification rounds · {escape(intl)}
+        <b>{dossier.total_rounds}</b> rounds · {escape(intl)}
       </div>
-    </header>
-    {body}
+    </header>"""
+
+
+_METHOD = """
+  <div class="method">
+    <div class="method-h">How these numbers are made</div>
+    <div class="method-cols">
+      <div>
+        <b>Potential, Average, Form</b> are the federation's three measures.
+        Potential is the mean of the best four rounds, Form the mean of the
+        latest four, Average the mean of all of them. Below four rounds each
+        falls back to every round available.
+      </div>
+      <div>
+        <b>Out of 100</b> comes from the benchmark table for this exact
+        category, which is what fixes the distance &mdash; 60 m for U-18
+        recurve, 70 m for U-21 and senior recurve, 50 m for compound. Each
+        measure is scored against its own anchors, and <b>Final</b> is their
+        equal-weight mean.
+      </div>
+      <div>
+        <b>The classification</b> is a rule, applied in order, not a judgement.
+        Standard at or above the world <b>top 10%</b> reads INTERNATIONAL
+        READY; above the 75th percentile, INTERNATIONAL PROSPECT; 80th
+        percentile for age while improving, HIGH POTENTIAL. Too few rounds
+        stops at WATCHLIST. The threshold is the top 10% and not the world
+        median deliberately: against the median, 555 archers in this archive
+        qualified as &ldquo;international ready&rdquo;, which is a broken
+        test rather than a finding.
+      </div>
+      <div>
+        <b>Standard</b> is not a best score. It is the level estimate: an
+        archer's own mean pulled toward their category mean in proportion to
+        how little evidence there is, so one good day cannot promote anyone.
+        <b>Arrow average</b> comes from round robin alone &mdash; a recurve
+        bracket is scored in set points and a 6&ndash;4 says nothing about
+        arrow quality. Byes are excluded from win rates.
+      </div>
+    </div>
+  </div>"""
+
+
+def dossier_pages(dossier: Dossier, brand: Brand) -> str:
+    """Two pages: where the archer stands, then the record behind it."""
+    if not dossier.has_data:                      # kept for completeness
+        return f"""
+  <article class="page">
+    {_page_header(dossier, "No results")}
+    <div class="nodata"><h3>No results on file</h3>
+      <p>{escape(dossier.absent_reason)}</p></div>
+    <footer class="pf">Vijayi Bharat · {escape(brand.byline)}</footer>
+  </article>"""
+
+    n = len(dossier.segments)
+    standing = "".join(segment_block(s, n) for s in dossier.segments)
+
+    # Page two: every round, national and international kept apart, per
+    # section. The split is the point - pooling three world-cup rounds with
+    # twenty domestic ones hides the gap a selector is looking for.
+    record = []
+    per_table = {1: 26, 2: 14}.get(n, 9)
+    for s in dossier.segments:
+        record.append(f"""
+      <section class="rec">
+        <div class="rec-h">{escape(s.title)}
+          <span>{s.rounds} rounds · {s.competitions} competitions</span></div>
+        <div class="rec-cols">
+          {rounds_table(s, per_table, "national", "National")}
+          {rounds_table(s, per_table, "international", "International")}
+        </div>
+      </section>""")
+
+    return f"""
+  <article class="page {'n' + str(n)}">
+    {_page_header(dossier, "1 of 2 · Standing")}
+    {standing}
+    <footer class="pf">Vijayi Bharat · {escape(brand.byline)}</footer>
+  </article>
+  <article class="page rec-page">
+    {_page_header(dossier, "2 of 2 · Record")}
+    {"".join(record)}
     <footer class="pf">Vijayi Bharat · {escape(brand.byline)}</footer>
   </article>"""
 
@@ -416,12 +536,54 @@ def cover_page(dossiers: list[Dossier], brand: Brand, today: date,
   </article>"""
 
 
+def method_page(brand: Brand) -> str:
+    """One explainer for the whole document, not one per athlete.
+
+    It sits behind the cover because a reader meets a classification on the
+    very first athlete page and should already know what produced it.
+    """
+    return f"""
+  <article class="page">
+    <header class="ph">
+      <div class="ph-id"><h2>How to read these pages</h2>
+        <div class="ph-meta">What each number is, where it comes from, and what
+          it does not claim</div></div>
+      <div class="ph-prov"><span class="ph-part">Method</span></div>
+    </header>
+    {_METHOD}
+    <div class="method-tail">
+      <p><b>Each athlete has two pages.</b> The first is where they stand: the
+      qualification curve over time, the benchmark points, and the
+      classification with the sentence that produced it. The second is the
+      record behind it &mdash; every round, national and international listed
+      separately, so any figure on the first page can be checked against the
+      competitions that made it.</p>
+      <p><b>Age sections are never merged.</b> An athlete who has shot Sub
+      Junior, Junior and Senior appears three times on their first page. A Sub
+      Junior recurve round is shot at 60 m and a Junior at 70 m; averaging them
+      would describe neither, and each is scored against its own benchmark
+      table.</p>
+      <p><b>A missing number prints as an em dash, never a zero.</b> No
+      evidence and no ability are different claims. Where an athlete has too
+      few rounds to support an index, the page says so rather than offering a
+      figure that would not survive one bad day.</p>
+      <p><b>What this does not do is predict.</b> No archer in this archive has
+      been followed from junior to Olympian, so there is no validated model of
+      who becomes elite. Every figure here is a structured description of what
+      has already happened: how good, how good for their age, how fast they are
+      moving, and how far away the standard is.</p>
+    </div>
+    <footer class="pf">Vijayi Bharat · {escape(brand.byline)}</footer>
+  </article>"""
+
+
 def build_document(dossiers: list[Dossier], brand: Brand,
                    today: date | None = None,
                    skipped: list[Dossier] | None = None) -> str:
     today = today or date.today()
-    pages = [cover_page(dossiers, brand, today, skipped)]
-    pages += [dossier_page(d, brand) for d in dossiers]
+    pages = [cover_page(dossiers, brand, today, skipped),
+             method_page(brand)]
+    pages += [dossier_pages(d, brand) for d in dossiers]
     return _SHELL.format(css=_CSS, body="".join(pages))
 
 
@@ -477,44 +639,87 @@ body {{
 /* ---- a section block ---- */
 .seg {{
   border: 1px solid {RULE}; border-left: 3px solid {ACCENT};
-  background: {PANEL}; padding: 2.4mm 3mm; margin-bottom: 2.6mm;
+  background: {PANEL}; padding: 2.6mm 3mm; margin-bottom: 2.4mm;
   page-break-inside: avoid;
 }}
 .seg-head {{ display: flex; align-items: baseline; gap: 3mm; }}
-.seg-head h3 {{ font-size: 10.5pt; margin: 0; }}
-.seg-prov {{ font-size: 7.4pt; color: {MUTED}; flex: 1; }}
-.seg-class {{ font-size: 7.6pt; font-weight: 600; letter-spacing: .7px; text-transform: uppercase; }}
+.seg-head h3 {{ font-size: 11pt; margin: 0; }}
+.seg-prov {{ font-size: 7.6pt; color: {MUTED}; flex: 1; }}
+.seg-class {{ font-size: 8pt; font-weight: 600; letter-spacing: .7px;
+  text-transform: uppercase; }}
+.seg-why {{ font-size: 7.4pt; color: {SECONDARY}; margin: .8mm 0 0;
+  line-height: 1.4; }}
 
-.seg-body {{ display: flex; gap: 3mm; align-items: flex-start; margin-top: 1.6mm; }}
+.seg-body {{ display: flex; gap: 3.4mm; align-items: flex-start; margin-top: 2mm; }}
 .seg-chart svg {{ display: block; }}
-.chartkey {{ display: flex; gap: 3mm; font-size: 6.6pt; color: {MUTED}; margin-top: .4mm; }}
-.chartkey .d {{ display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 2px; }}
+.chartkey {{ display: flex; gap: 2.8mm; font-size: 6.6pt; color: {MUTED};
+  margin-top: .6mm; flex-wrap: wrap; }}
+.chartkey .d {{ display: inline-block; width: 6px; height: 6px;
+  border-radius: 50%; margin-right: 2px; }}
 .chartkey .hist {{ background: {HISTORY}; }}
 .chartkey .intl {{ background: {ACCENT}; }}
 .chartkey .benchline {{ background: {BENCH}; border-radius: 0; height: 2px; width: 9px; }}
+.chartkey .lvl {{ background: {ACCENT}; opacity: .45; border-radius: 0;
+  height: 2px; width: 9px; }}
 
-.seg-index {{ text-align: center; width: 20mm; }}
-.idx-cap {{ font-size: 6.6pt; text-transform: uppercase; letter-spacing: .6px; color: {MUTED}; }}
-.idx-conf {{ font-size: 6.6pt; color: {MUTED}; }}
+/* ---- benchmark points ---- */
+.pts {{ flex: 1; }}
+.pts-h {{ font-size: 6.8pt; text-transform: uppercase; letter-spacing: .6px;
+  color: {MUTED}; margin-bottom: 1.2mm; }}
+.pts-h span {{ text-transform: none; letter-spacing: 0; }}
+.pts table {{ width: 100%; border-collapse: collapse; }}
+.pts th {{ font-size: 6.4pt; text-transform: uppercase; letter-spacing: .4px;
+  color: {MUTED}; font-weight: 600; text-align: center;
+  padding: 0 0 1mm; border-bottom: 1px solid {RULE}; }}
+.pts tbody th {{ text-align: left; font-size: 7.4pt; color: {INK};
+  text-transform: none; letter-spacing: 0; padding: 1.4mm 2mm 1.4mm 1.6mm;
+  border-bottom: 1px solid #f1ece0; white-space: nowrap; }}
+.pts td {{ text-align: center; padding: 1.2mm 0; border-bottom: 1px solid #f1ece0; }}
+.pts td.pt-r {{ font-size: 6.8pt; color: {MUTED}; white-space: nowrap; }}
+.pts td.pt-n b {{ display: block; font-size: 11.5pt; line-height: 1.05; }}
+.pts td.pt-n i {{ display: block; font-style: normal; font-size: 6.4pt;
+  color: {MUTED}; }}
+.pts td.pt-f, .pts th.pt-f {{ font-size: 14pt; font-weight: 600;
+  color: {ACCENT}; background: {ACCENT_SOFT}; }}
+.pts th.pt-f {{ font-size: 6.4pt; color: {ACCENT}; }}
+.pts tr.pt-empty td {{ font-size: 7pt; color: {MUTED}; text-align: left;
+  padding-left: 2mm; }}
 
-.seg-stats {{ display: grid; grid-template-columns: 1fr 1fr; gap: .6mm 2.5mm; flex: 1; }}
-.stat b {{ font-size: 10.5pt; display: block; line-height: 1.15; }}
-.stat span {{ font-size: 6.7pt; color: {MUTED}; text-transform: uppercase; letter-spacing: .35px; }}
+.seg-foot {{ display: flex; gap: 4mm; margin-top: 2mm;
+  border-top: 1px solid {RULE}; padding-top: 1.6mm; }}
+.seg-foot .m {{ flex: 1; }}
+.seg-foot b {{ font-size: 11pt; display: block; line-height: 1.1; }}
+.seg-foot span {{ font-size: 6.4pt; color: {MUTED}; text-transform: uppercase;
+  letter-spacing: .35px; display: block; }}
+.seg-foot em {{ display: block; font-style: normal; text-transform: none;
+  letter-spacing: 0; font-size: 6.4pt; }}
 
-.seg-foot {{ display: flex; gap: 4mm; margin-top: 1.6mm;
-  border-top: 1px solid {RULE}; padding-top: 1.4mm; }}
-.cmps {{ flex: 1.15; display: grid; grid-template-columns: 1fr 1fr; gap: .3mm 3mm; }}
-.cmp {{ display: flex; align-items: center; gap: 1.4mm; font-size: 6.8pt; }}
-.cmp-l {{ width: 26mm; color: {SECONDARY}; }}
-.cmp-bar {{ flex: 1; height: 4px; background: {RULE}; border-radius: 2px; overflow: hidden; }}
-.cmp-bar i {{ display: block; height: 100%; }}
-.cmp-v {{ width: 6mm; text-align: right; color: {SECONDARY}; }}
+/* One section gets room to breathe; three stay compact. */
+.n1 .seg {{ padding: 5mm; margin-bottom: 4mm; }}
+.n1 .seg-head h3 {{ font-size: 15pt; }}
+.n1 .seg-prov, .n1 .seg-why {{ font-size: 9pt; }}
+.n1 .seg-class {{ font-size: 10pt; }}
+.n1 .seg-body {{ gap: 6mm; margin-top: 4mm; }}
+.n1 .pts td.pt-n b {{ font-size: 15pt; }}
+.n1 .pts td.pt-f {{ font-size: 19pt; }}
+.n1 .pts tbody th {{ font-size: 9.5pt; padding: 3mm 2mm; }}
+.n1 .pts td.pt-n i, .n1 .pts td.pt-r {{ font-size: 7.6pt; }}
+.n1 .seg-foot {{ margin-top: 5mm; padding-top: 3mm; }}
+.n1 .seg-foot b {{ font-size: 15pt; }}
+.n1 .seg-foot span, .n1 .seg-foot em {{ font-size: 7.8pt; }}
+.n1 .chartkey {{ font-size: 7.8pt; gap: 4mm; }}
 
-.match {{ display: flex; gap: 3mm; }}
-.match .m {{ text-align: left; }}
-.match b {{ font-size: 11pt; display: block; }}
-.match span {{ font-size: 6.6pt; color: {MUTED}; text-transform: uppercase; letter-spacing: .35px; }}
-.match em {{ font-style: normal; text-transform: none; letter-spacing: 0; }}
+.n2 .seg {{ padding: 3.6mm 4mm; margin-bottom: 3.2mm; }}
+.n2 .seg-head h3 {{ font-size: 12.5pt; }}
+.n2 .seg-prov, .n2 .seg-why {{ font-size: 8.2pt; }}
+.n2 .seg-body {{ gap: 4.4mm; margin-top: 3mm; }}
+.n2 .pts td.pt-n b {{ font-size: 13pt; }}
+.n2 .pts td.pt-f {{ font-size: 16pt; }}
+.n2 .pts tbody th {{ font-size: 8.4pt; padding: 2.2mm 2mm; }}
+.n2 .seg-foot {{ margin-top: 3mm; padding-top: 2.2mm; }}
+.n2 .seg-foot b {{ font-size: 12.5pt; }}
+.n2 .seg-foot span, .n2 .seg-foot em {{ font-size: 7pt; }}
+.n2 .chartkey {{ font-size: 7.2pt; }}
 
 .nodata {{ border: 1px solid {RULE}; background: {GOLD_SOFT}; padding: 8mm; text-align: center; }}
 .nodata h3 {{ margin: 0 0 2mm; font-size: 12pt; }}
@@ -574,6 +779,33 @@ body {{
   border-radius: 2px; margin-left: 1.6mm; vertical-align: middle; }}
 .tbl-more {{ font-size: 6.8pt; color: {MUTED}; margin-top: 1mm; }}
 .n2 .tbl table {{ font-size: 7pt; }}
+
+/* ---- page two: the record ---- */
+.ph-part {{ display: block; font-size: 6.6pt; text-transform: uppercase;
+  letter-spacing: 1px; color: {MUTED}; margin-bottom: .6mm; }}
+.rec {{ margin-bottom: 3mm; page-break-inside: avoid; }}
+.rec-h {{ font-size: 10pt; font-weight: 600; border-bottom: 2px solid {GOLD};
+  padding-bottom: 1mm; margin-bottom: 1.8mm; }}
+.rec-h span {{ font-weight: 400; font-size: 7.4pt; color: {MUTED};
+  margin-left: 2mm; }}
+.rec-cols {{ display: flex; gap: 4mm; align-items: flex-start; }}
+.rec-cols > div {{ flex: 1; min-width: 0; }}
+.tbl-none {{ font-size: 7.4pt; color: {MUTED}; padding: 1.5mm 0; }}
+.tbl-h span {{ text-transform: none; letter-spacing: 0; color: {MUTED};
+  font-weight: 400; }}
+
+.method {{ border: 1px solid {RULE}; background: {GOLD_SOFT};
+  padding: 3mm; margin-top: 3mm; page-break-inside: avoid; }}
+.method-h {{ font-size: 7.4pt; text-transform: uppercase; letter-spacing: .9px;
+  color: {SECONDARY}; font-weight: 600; margin-bottom: 1.8mm; }}
+.method-cols {{ display: grid; grid-template-columns: 1fr 1fr;
+  gap: 2mm 5mm; font-size: 7.2pt; line-height: 1.5; color: {SECONDARY}; }}
+.method-cols b {{ color: {INK}; }}
+
+.method-tail {{ margin-top: 4mm; font-size: 8.6pt; line-height: 1.65;
+  color: {SECONDARY}; }}
+.method-tail p {{ margin: 0 0 3mm; }}
+.method-tail b {{ color: {INK}; }}
 
 .pf {{ position: absolute; bottom: -6mm; left: 0; right: 0;
   font-size: 6.8pt; color: {MUTED}; text-align: center;

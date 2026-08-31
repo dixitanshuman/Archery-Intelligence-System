@@ -77,7 +77,8 @@ def build(*, keep_html: bool = False) -> Path:
             "Chrome produced no PDF.\n" + (completed.stderr or "")[:1500])
 
     print(f"\n{pdf_path}")
-    print(f"  {1 + len(included)} pages - 1 cover + {len(included)} athletes")
+    print(f"  {2 + 2 * len(included)} pages - cover, method, and 2 per athlete "
+          f"for {len(included)} athletes")
     if skipped:
         print(f"  {len(skipped)} squad member(s) omitted for want of any result: "
               + ", ".join(f"{d.name} ({d.aai_id})" for d in skipped))

@@ -82,6 +82,11 @@ class Segment:
     #: The 90th percentile of the world field in this category.
     world_top: float | None = None
     world_median: float | None = None
+    #: Benchmark category code - carries the distance (50/60/70 m).
+    category_code: str = ""
+    national: "ArchiveBlock" = None          # type: ignore[assignment]
+    international: "ArchiveBlock" = None     # type: ignore[assignment]
+    combined: "ArchiveBlock" = None          # type: ignore[assignment]
 
     @property
     def title(self) -> str:
@@ -252,6 +257,8 @@ def load_squad_dossiers() -> list[Dossier]:
     ids = sorted(roster.ids)
 
     arc = archive()
+    bench = _benchmark_rows()
+    codes = _category_codes()
     elim = _elimination(ids)
     rr = _round_robin(ids)
     today = arc.today or date.today()
@@ -308,6 +315,10 @@ def load_squad_dossiers() -> list[Dossier]:
                     competitions=estats.competitions,
                     arrow_average=mean, rr_matches=played, rr_won=won,
                 )
+                code = codes.get(
+                    (profile.bow_style, profile.gender,
+                     _AGE_BAND.get(age_level, "")))
+                own_rounds = rebuilt.rounds
                 dossier.segments.append(Segment(
                     bow_style=profile.bow_style, age_level=age_level,
                     distance_m=profile.distance_m, profile=rebuilt,
@@ -315,6 +326,10 @@ def load_squad_dossiers() -> list[Dossier]:
                     stats=stats, field=stats_field,
                     world_top=stats_field.quantile(0.90, "international"),
                     world_median=stats_field.quantile(0.50, "international"),
+                    category_code=code or "",
+                    national=_block("national", own_rounds, code, bench),
+                    international=_block("international", own_rounds, code, bench),
+                    combined=_block_all(own_rounds, code, bench),
                 ))
 
         dossier.segments.sort(
@@ -336,3 +351,139 @@ def _titlecase(name: str) -> str:
     wrong on one page is worse than a plain one that is right on all of them.
     """
     return " ".join(part.capitalize() for part in name.split())
+
+
+# ---------------------------------------------------------------------------
+# Benchmark points: Potential, Average, Form and Final, each out of 100
+# ---------------------------------------------------------------------------
+#
+# These are the federation's own tables - `benchmark_anchors`, keyed by a
+# category code that carries the distance (60 m for U-18 recurve, 70 m for U-21
+# and senior recurve, 50 m for every compound category). Each measure has its
+# own anchor set, because the score that is worth 100 as a *best-four average*
+# is not the score worth 100 as a *career average*. Scoring all three against
+# one measure's anchors would flatter Form and punish Average.
+
+from analysis.scoring import (BenchmarkRow, MEASURES, score_to_points)
+
+#: Age section on a result -> the age band the benchmark tables use.
+_AGE_BAND = {"Sub Junior": "U-18", "Junior": "U-21", "Senior": "21 or above"}
+
+
+@dataclass(slots=True)
+class Measured:
+    """One measure: the score itself, and what it is worth out of 100."""
+
+    score: float | None = None
+    points: float | None = None
+
+
+@dataclass(slots=True)
+class ArchiveBlock:
+    """One archive - national or international - inside one section."""
+
+    archive: str
+    rounds: int = 0
+    competitions: int = 0
+    best: int | None = None
+    potential: Measured = field(default_factory=Measured)
+    average: Measured = field(default_factory=Measured)
+    form: Measured = field(default_factory=Measured)
+    final_points: float | None = None
+    first: date | None = None
+    last: date | None = None
+
+    @property
+    def has_data(self) -> bool:
+        return self.rounds > 0
+
+
+def _benchmark_rows() -> dict[str, BenchmarkRow]:
+    """``"RU18M|P"`` -> its anchors, straight from the database."""
+    grouped: dict[str, dict[float, float]] = defaultdict(dict)
+    for row in fetch_all("select category_code, measure, anchor, score "
+                         "from benchmark_anchors"):
+        key = f"{row['category_code']}|{row['measure']}"
+        grouped[key][float(row["anchor"])] = float(row["score"])
+
+    out: dict[str, BenchmarkRow] = {}
+    for key, anchors in grouped.items():
+        try:
+            out[key] = BenchmarkRow.from_mapping(key, anchors)
+        except ValueError:
+            continue                      # a defective row scores nobody
+    return out
+
+
+def _category_codes() -> dict[tuple[str, str, str], str]:
+    """``(bow_style, gender, age_band)`` -> the benchmark category code."""
+    return {
+        (r["bow_style"], r["gender"], r["age_band"]): r["category_code"]
+        for r in fetch_all("select category_code, bow_style, gender, age_band "
+                           "from benchmark_categories")
+    }
+
+
+def _measure(scores_newest_first: list[float], code: str | None,
+             rows: dict[str, BenchmarkRow]) -> tuple[Measured, Measured, Measured,
+                                                     float | None]:
+    """Potential, Average, Form and their equal-weight Final.
+
+    Potential is the mean of the best four, Form the mean of the latest four,
+    Average the mean of all - the project's own definitions, not new ones. With
+    fewer than four rounds each falls back to every round available, so a new
+    archer gets real numbers rather than blanks.
+    """
+    from statistics import fmean
+    if not scores_newest_first:
+        return Measured(), Measured(), Measured(), None
+
+    values = {
+        "P": fmean(sorted(scores_newest_first, reverse=True)[:4]),
+        "A": fmean(scores_newest_first),
+        "F": fmean(scores_newest_first[:4]),
+    }
+    out: dict[str, Measured] = {}
+    for measure_code, _label in MEASURES:
+        row = rows.get(f"{code}|{measure_code}") if code else None
+        score = values[measure_code]
+        out[measure_code] = Measured(
+            score=score,
+            points=score_to_points(score, row) if row else None)
+
+    earned = [m.points for m in out.values() if m.points is not None]
+    final = fmean(earned) if earned else None
+    return out["P"], out["A"], out["F"], final
+
+
+def _block(archive: str, rounds: list[Round], code: str | None,
+           rows: dict[str, BenchmarkRow]) -> ArchiveBlock:
+    own = [r for r in rounds if r.archive.casefold() == archive.casefold()]
+    block = ArchiveBlock(archive=archive)
+    if not own:
+        return block
+    ordered = sorted(own, key=lambda r: r.day, reverse=True)
+    block.rounds = len(own)
+    block.competitions = len({r.competition for r in own})
+    block.best = max(r.total for r in own)
+    block.first = min(r.day for r in own)
+    block.last = max(r.day for r in own)
+    p, a, f, final = _measure([float(r.total) for r in ordered], code, rows)
+    block.potential, block.average, block.form, block.final_points = p, a, f, final
+    return block
+
+
+def _block_all(rounds: list[Round], code: str | None,
+               rows: dict[str, BenchmarkRow]) -> ArchiveBlock:
+    """Both archives together - the section's overall standing."""
+    block = ArchiveBlock(archive="combined")
+    if not rounds:
+        return block
+    ordered = sorted(rounds, key=lambda r: r.day, reverse=True)
+    block.rounds = len(rounds)
+    block.competitions = len({r.competition for r in rounds})
+    block.best = max(r.total for r in rounds)
+    block.first, block.last = ordered[-1].day, ordered[0].day
+    p, a, f, final = _measure([float(r.total) for r in ordered], code, rows)
+    block.potential, block.average, block.form, block.final_points = p, a, f, final
+    return block
