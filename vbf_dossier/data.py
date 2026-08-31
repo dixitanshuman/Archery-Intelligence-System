@@ -52,16 +52,50 @@ class MatchStats:
     wins: int = 0
     losses: int = 0
     shoot_offs: int = 0
+    shoot_off_wins: int = 0
+    shoot_off_losses: int = 0
     competitions: int = 0
-    #: Round robin only. See :func:`_round_robin`.
-    arrow_average: float | None = None
     rr_matches: int = 0
     rr_won: int = 0
+    #: Arrows counted from round robin, and from compound brackets.
+    rr_arrow_sum: float = 0.0
+    rr_arrow_n: int = 0
+    elim_arrow_sum: float = 0.0
+    elim_arrow_n: int = 0
 
     @property
     def win_rate(self) -> float | None:
         decided = self.wins + self.losses
         return 100.0 * self.wins / decided if decided else None
+
+    @property
+    def arrow_average(self) -> float | None:
+        """Mean arrow value, from every source that can supply one.
+
+        Round robin records the arrows themselves and always counts. A
+        **compound** bracket also can: its matches are scored as a total out of
+        150 over fifteen arrows, so the average falls straight out. A
+        **recurve** bracket cannot - it is scored in set points, and a 6-4 says
+        nothing about arrow quality - so nothing is taken from it.
+        """
+        total = self.rr_arrow_sum + self.elim_arrow_sum
+        n = self.rr_arrow_n + self.elim_arrow_n
+        return total / n if n else None
+
+    @property
+    def arrow_source(self) -> str:
+        parts = []
+        if self.rr_arrow_n:
+            parts.append(f"{self.rr_arrow_n} round robin")
+        if self.elim_arrow_n:
+            parts.append(f"{self.elim_arrow_n} bracket")
+        return " + ".join(parts) if parts else "no arrow data"
+
+    @property
+    def shoot_off_line(self) -> str:
+        if not self.shoot_offs:
+            return "none"
+        return f"{self.shoot_off_wins}W–{self.shoot_off_losses}L"
 
     @property
     def rr_win_rate(self) -> float | None:
@@ -165,16 +199,27 @@ class Dossier:
 # ---------------------------------------------------------------------------
 
 
+#: A compound elimination match is five ends of three arrows. The score is the
+#: total out of 150, so dividing by this gives the arrow average directly.
+COMPOUND_MATCH_ARROWS = 15
+
+
 def _elimination(ids: list[str]) -> dict[tuple[str, str, str], MatchStats]:
     """Bracket record keyed by ``(aai_id, bow_style, age_level)``.
 
     A match with no score on either side is excluded from the win rate: those
     are byes and unplayed charts, and counting a bye as a win would inflate
-    every compound archer's record. See the bye rule in the archive notes.
+    every compound archer's record.
+
+    Compound matches also contribute to the arrow average, since their score is
+    a total over a known number of arrows. A match where either side is on zero
+    is a walkover rather than a contest and is left out of that average - the
+    absentee never drew a bow, and the archer who turned up did not shoot
+    fifteen arrows for a nought.
     """
     rows = fetch_all("""
         select a.aai_id, e.bow_style, e.age_level,
-               m.winner_athlete_id, a.athlete_id,
+               m.winner_athlete_id, a.athlete_id, m.athlete1_id,
                m.score_1, m.score_2, m.went_to_shoot_off,
                e.competition_id
         from athletes a
@@ -188,24 +233,42 @@ def _elimination(ids: list[str]) -> dict[tuple[str, str, str], MatchStats]:
     comps: dict[tuple[str, str, str], set] = defaultdict(set)
     for r in rows:
         if r["score_1"] is None and r["score_2"] is None:
-            continue                                    # bye or unplayed chart
+            continue                                # bye or unplayed chart
         key = (r["aai_id"], r["bow_style"], r["age_level"])
         s = out[key]
         s.matches += 1
         comps[key].add(r["competition_id"])
-        if r["went_to_shoot_off"]:
-            s.shoot_offs += 1
+
+        won = (r["winner_athlete_id"] is not None
+               and r["winner_athlete_id"] == r["athlete_id"])
         if r["winner_athlete_id"] is not None:
-            if r["winner_athlete_id"] == r["athlete_id"]:
+            if won:
                 s.wins += 1
             else:
                 s.losses += 1
+        if r["went_to_shoot_off"]:
+            s.shoot_offs += 1
+            if r["winner_athlete_id"] is not None:
+                if won:
+                    s.shoot_off_wins += 1
+                else:
+                    s.shoot_off_losses += 1
+
+        if r["bow_style"] == "Compound":
+            mine = (r["score_1"] if r["athlete_id"] == r["athlete1_id"]
+                    else r["score_2"])
+            theirs = (r["score_2"] if r["athlete_id"] == r["athlete1_id"]
+                      else r["score_1"])
+            if mine and theirs:                     # both shot: a real contest
+                s.elim_arrow_sum += float(mine) / COMPOUND_MATCH_ARROWS
+                s.elim_arrow_n += 1
+
     for key, seen in comps.items():
         out[key].competitions = len(seen)
     return out
 
 
-def _round_robin(ids: list[str]) -> dict[tuple[str, str, str], tuple[float | None, int, int]]:
+def _round_robin(ids: list[str]) -> dict[tuple[str, str, str], tuple[float, int, int, int]]:
     """Arrow average and record from round robin, keyed as above.
 
     **This is the only place a recurve arrow average can come from.** A recurve
@@ -233,8 +296,7 @@ def _round_robin(ids: list[str]) -> dict[tuple[str, str, str], tuple[float | Non
         averages = [float(g["arrow_average"]) for g in group
                     if g["arrow_average"] is not None]
         won = sum(1 for g in group if g["won"])
-        mean = sum(averages) / len(averages) if averages else None
-        out[key] = (mean, len(group), won)
+        out[key] = (sum(averages), len(averages), len(group), won)
     return out
 
 
@@ -308,12 +370,17 @@ def load_squad_dossiers() -> list[Dossier]:
                 )
                 mkey = (aai_id, profile.bow_style, age_level)
                 estats = elim.get(mkey, MatchStats())
-                mean, played, won = rr.get(mkey, (None, 0, 0))
+                arrow_sum, arrow_n, played, won = rr.get(mkey, (0.0, 0, 0, 0))
                 stats = MatchStats(
                     matches=estats.matches, wins=estats.wins,
                     losses=estats.losses, shoot_offs=estats.shoot_offs,
+                    shoot_off_wins=estats.shoot_off_wins,
+                    shoot_off_losses=estats.shoot_off_losses,
                     competitions=estats.competitions,
-                    arrow_average=mean, rr_matches=played, rr_won=won,
+                    rr_matches=played, rr_won=won,
+                    rr_arrow_sum=arrow_sum, rr_arrow_n=arrow_n,
+                    elim_arrow_sum=estats.elim_arrow_sum,
+                    elim_arrow_n=estats.elim_arrow_n,
                 )
                 code = codes.get(
                     (profile.bow_style, profile.gender,

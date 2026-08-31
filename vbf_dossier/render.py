@@ -166,48 +166,6 @@ def _empty_chart(message: str, width: int, height: int) -> str:
             f'font-size="8" fill="{MUTED}">{escape(message)}</text></svg>')
 
 
-def index_dial(score: float | None, size: int = 62) -> str:
-    """The composite as a ring. A missing index draws an empty ring, not a nought."""
-    r = size / 2 - 5
-    cx = cy = size / 2
-    circumference = 2 * 3.14159265 * r
-    if score is None:
-        return (f'<svg viewBox="0 0 {size} {size}" width="{size}" height="{size}" '
-                f'xmlns="http://www.w3.org/2000/svg">'
-                f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="none" stroke="{RULE}" '
-                f'stroke-width="5"/>'
-                f'<text x="{cx}" y="{cy + 4}" text-anchor="middle" font-size="13" '
-                f'fill="{MUTED}">—</text></svg>')
-    filled = circumference * min(max(score, 0), 100) / 100
-    colour = GOOD if score >= 65 else (GOLD if score >= 50 else WARN)
-    return (f'<svg viewBox="0 0 {size} {size}" width="{size}" height="{size}" '
-            f'xmlns="http://www.w3.org/2000/svg">'
-            f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="none" stroke="{RULE}" '
-            f'stroke-width="5"/>'
-            f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="none" stroke="{colour}" '
-            f'stroke-width="5" stroke-linecap="round" '
-            f'stroke-dasharray="{filled:.2f} {circumference:.2f}" '
-            f'transform="rotate(-90 {cx} {cy})"/>'
-            f'<text x="{cx}" y="{cy + 5}" text-anchor="middle" font-size="16" '
-            f'font-weight="600" fill="{INK}">{score:.0f}</text></svg>')
-
-
-def component_bars(segment: Segment) -> str:
-    """The seven parts behind the index, so a coach can disagree with it."""
-    if not segment.talent.components:
-        return ""
-    rows = []
-    for c in segment.talent.components:
-        score = c.score if c.score is not None else 0
-        colour = GOOD if score >= 65 else (GOLD if score >= 45 else WARN)
-        rows.append(
-            f'<div class="cmp"><span class="cmp-l">{escape(c.label)}</span>'
-            f'<span class="cmp-bar"><i style="width:{min(score,100):.0f}%;'
-            f'background:{colour}"></i></span>'
-            f'<span class="cmp-v">{_n(c.score)}</span></div>')
-    return f'<div class="cmps">{"".join(rows)}</div>'
-
-
 # ---------------------------------------------------------------------------
 # Blocks
 # ---------------------------------------------------------------------------
@@ -291,16 +249,19 @@ def points_table(segment: Segment) -> str:
 
         def cell(m):
             if m.points is None:
-                return '<td class="pt-n">&mdash;</td>'
+                return '<td class="pt-n"><b>&mdash;</b><i></i></td>'
             return (f'<td class="pt-n"><b>{m.points:.0f}</b>'
                     f'<i>{m.score:.1f}</i></td>')
 
+        # Final carries the same two-line shape as the measures beside it.
+        # A lone number sat on a different baseline and read as an orphan.
         final = ("&mdash;" if block.final_points is None
                  else f"{block.final_points:.0f}")
         return (f'<tr><th style="border-left:3px solid {tone}">{label}</th>'
-                f'<td class="pt-r">{block.rounds}r · {block.competitions}c</td>'
+                f'<td class="pt-r"><b>{block.competitions}</b>'
+                f'<i>competition{"" if block.competitions == 1 else "s"}</i></td>'
                 f'{cell(block.potential)}{cell(block.average)}{cell(block.form)}'
-                f'<td class="pt-f">{final}</td></tr>')
+                f'<td class="pt-f"><b>{final}</b><i>of 100</i></td></tr>')
 
     code = segment.category_code or "—"
     distance = f"{segment.distance_m} m" if segment.distance_m else "—"
@@ -337,8 +298,7 @@ def segment_block(segment: Segment, sections: int = 3) -> str:
     trend = ("—" if dev.slope_per_year is None
              else f"{dev.slope_per_year:+.0f}")
     aa = "—" if s.arrow_average is None else f"{s.arrow_average:.2f}"
-    aa_note = (f"round robin · {s.rr_matches} match(es)" if s.rr_matches
-               else "no round robin")
+    aa_note = s.arrow_source
     win = "—" if s.win_rate is None else f"{s.win_rate:.0f}%"
     win_note = (f"{s.wins}W–{s.losses}L of {s.matches}"
                 if s.matches else "no bracket match")
@@ -373,10 +333,10 @@ def segment_block(segment: Segment, sections: int = 3) -> str:
       <div class="seg-foot">
         <div class="m"><b>{win}</b><span>Bracket wins<em>{escape(win_note)}</em></span></div>
         <div class="m"><b>{aa}</b><span>Arrow average<em>{escape(aa_note)}</em></span></div>
-        <div class="m"><b>{s.shoot_offs or '—'}</b><span>Shoot-offs<em>{s.rr_won}/{s.rr_matches} RR won</em></span></div>
+        <div class="m"><b>{escape(s.shoot_off_line)}</b><span>Shoot-offs<em>{s.shoot_offs} went to one</em></span></div>
         <div class="m"><b>{trend}</b><span>Trend pts/yr<em>{f"over {dev.months:.0f} months" if dev.months else "too little history"}</em></span></div>
         <div class="m"><b>{_n(p.consistency.sd, 1)}</b><span>Round SD<em>lower is steadier</em></span></div>
-        <div class="m"><b>{_n(t.index)}</b><span>Talent index<em>{escape(t.confidence)} confidence</em></span></div>
+        <div class="m"><b>{segment.competitions}</b><span>Competitions<em>{escape(segment.span)}</em></span></div>
       </div>
     </section>"""
 
@@ -432,9 +392,13 @@ _METHOD = """
         <b>Standard</b> is not a best score. It is the level estimate: an
         archer's own mean pulled toward their category mean in proportion to
         how little evidence there is, so one good day cannot promote anyone.
-        <b>Arrow average</b> comes from round robin alone &mdash; a recurve
-        bracket is scored in set points and a 6&ndash;4 says nothing about
-        arrow quality. Byes are excluded from win rates.
+        <b>Arrow average</b> is taken from every source that can supply one,
+        and the page names them. Round robin always counts, because it records
+        the arrows themselves. A <b>compound</b> bracket counts too: its match
+        is a total out of 150 over fifteen arrows, so the average falls
+        straight out. A <b>recurve</b> bracket cannot &mdash; it is scored in
+        set points, and a 6&ndash;4 says nothing about arrow quality. Walkovers
+        and byes are excluded from both the average and the win rate.
       </div>
     </div>
   </div>"""
@@ -675,13 +639,16 @@ body {{
   text-transform: none; letter-spacing: 0; padding: 1.4mm 2mm 1.4mm 1.6mm;
   border-bottom: 1px solid #f1ece0; white-space: nowrap; }}
 .pts td {{ text-align: center; padding: 1.2mm 0; border-bottom: 1px solid #f1ece0; }}
-.pts td.pt-r {{ font-size: 6.8pt; color: {MUTED}; white-space: nowrap; }}
-.pts td.pt-n b {{ display: block; font-size: 11.5pt; line-height: 1.05; }}
-.pts td.pt-n i {{ display: block; font-style: normal; font-size: 6.4pt;
-  color: {MUTED}; }}
-.pts td.pt-f, .pts th.pt-f {{ font-size: 14pt; font-weight: 600;
-  color: {ACCENT}; background: {ACCENT_SOFT}; }}
-.pts th.pt-f {{ font-size: 6.4pt; color: {ACCENT}; }}
+.pts td.pt-n b, .pts td.pt-r b, .pts td.pt-f b {{
+  display: block; font-size: 11.5pt; line-height: 1.05; }}
+.pts td.pt-n i, .pts td.pt-r i, .pts td.pt-f i {{
+  display: block; font-style: normal; font-size: 6.4pt; color: {MUTED};
+  line-height: 1.3; }}
+.pts td.pt-r b {{ font-size: 9.5pt; color: {SECONDARY}; }}
+.pts td.pt-f {{ background: {ACCENT_SOFT}; }}
+.pts td.pt-f b {{ font-size: 15pt; font-weight: 600; color: {ACCENT}; }}
+.pts td.pt-f i {{ color: {ACCENT}; opacity: .75; }}
+.pts th.pt-f {{ font-size: 6.4pt; color: {ACCENT}; background: {ACCENT_SOFT}; }}
 .pts tr.pt-empty td {{ font-size: 7pt; color: {MUTED}; text-align: left;
   padding-left: 2mm; }}
 
@@ -701,7 +668,7 @@ body {{
 .n1 .seg-class {{ font-size: 10pt; }}
 .n1 .seg-body {{ gap: 6mm; margin-top: 4mm; }}
 .n1 .pts td.pt-n b {{ font-size: 15pt; }}
-.n1 .pts td.pt-f {{ font-size: 19pt; }}
+.n1 .pts td.pt-f b {{ font-size: 21pt; }}
 .n1 .pts tbody th {{ font-size: 9.5pt; padding: 3mm 2mm; }}
 .n1 .pts td.pt-n i, .n1 .pts td.pt-r {{ font-size: 7.6pt; }}
 .n1 .seg-foot {{ margin-top: 5mm; padding-top: 3mm; }}
@@ -714,7 +681,7 @@ body {{
 .n2 .seg-prov, .n2 .seg-why {{ font-size: 8.2pt; }}
 .n2 .seg-body {{ gap: 4.4mm; margin-top: 3mm; }}
 .n2 .pts td.pt-n b {{ font-size: 13pt; }}
-.n2 .pts td.pt-f {{ font-size: 16pt; }}
+.n2 .pts td.pt-f b {{ font-size: 17pt; }}
 .n2 .pts tbody th {{ font-size: 8.4pt; padding: 2.2mm 2mm; }}
 .n2 .seg-foot {{ margin-top: 3mm; padding-top: 2.2mm; }}
 .n2 .seg-foot b {{ font-size: 12.5pt; }}
@@ -739,10 +706,8 @@ body {{
 .n1 .stat span {{ font-size: 8pt; }}
 .n1 .seg-stats {{ gap: 3mm 4mm; }}
 .n1 .seg-foot {{ margin-top: 4mm; padding-top: 3mm; gap: 6mm; }}
-.n1 .cmp {{ font-size: 8pt; }}
 .n1 .cmp-l {{ width: 32mm; }}
 .n1 .cmp-bar {{ height: 6px; }}
-.n1 .cmps {{ gap: 1.4mm 4mm; }}
 .n1 .match b {{ font-size: 15pt; }}
 .n1 .match span {{ font-size: 7.6pt; }}
 .n1 .chartkey {{ font-size: 7.6pt; gap: 4mm; margin-top: 1.4mm; }}
@@ -756,7 +721,6 @@ body {{
 .n2 .stat span {{ font-size: 7.4pt; }}
 .n2 .seg-stats {{ gap: 1.6mm 3mm; }}
 .n2 .seg-foot {{ margin-top: 2.6mm; padding-top: 2mm; gap: 5mm; }}
-.n2 .cmp {{ font-size: 7.4pt; }}
 .n2 .cmp-l {{ width: 29mm; }}
 .n2 .cmp-bar {{ height: 5px; }}
 .n2 .match b {{ font-size: 13pt; }}
