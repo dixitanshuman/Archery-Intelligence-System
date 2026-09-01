@@ -4,10 +4,17 @@
     python build_performance_analysis.py --min-score 0     # keep every score
     python build_performance_analysis.py --dry-run         # report, write nothing
 
-Reads the national and international qualification datasets, the player profile
-file and the Phase 1 benchmark table. All four are discovered by content rather
-than by exact filename, so a slightly renamed input still works and a backup or
-an open-file lock never gets picked up by mistake.
+Reads the national qualification dataset, the player profile file and the Phase
+1 benchmark table. All three are discovered by content rather than by exact
+filename, so a slightly renamed input still works and a backup or an open-file
+lock never gets picked up by mistake.
+
+**International history comes from Postgres, not a workbook.**
+``Master_Results_International.xlsx`` was retired with the legacy archive, so
+``resolve_sources`` is asked only for the three files that still exist and
+`rita_reporter.history.international_rows` rebuilds the international results in
+the national master's exact column shape - the same route the squad reports
+take, so the two cannot describe an athlete's international record differently.
 
 Re-running after any input changes regenerates all three workbooks. No value in
 them is hard-coded.
@@ -25,6 +32,7 @@ from analysis.pipeline import PerformancePipeline, PipelineOutput
 from analysis.profiles import ProfileIndex
 from analysis.scoring import TAIL_MODELS, TAIL_TO_ZERO, load_benchmark_rows
 from analysis.sources import (
+    SOURCE_SPECS,
     CONFIRMED_ALIASES_FILE,
     EXCLUDED_NAMES_FILE,
     load_confirmed_aliases,
@@ -33,6 +41,7 @@ from analysis.sources import (
     resolve_sources,
 )
 from analysis.workbook import write_workbook
+from rita_reporter.history import international_rows
 from config import Settings
 from core.errors import DocumentExtractionError
 from utils.logger import get_logger, setup_logging
@@ -116,16 +125,23 @@ def main(argv: list[str] | None = None) -> int:
     results_dir: Path = settings.paths.master_excel_path.parent
     search = (results_dir, settings.paths.project_root)
 
+    # Only the three inputs that still exist as files. Asking for the retired
+    # international workbook would fail the whole run on a file the pipeline
+    # deliberately no longer produces.
+    wanted = tuple(s for s in SOURCE_SPECS
+                   if s.key in ("national", "profiles", "benchmarks"))
     try:
-        sources = resolve_sources(search)
+        sources = resolve_sources(search, wanted)
     except DocumentExtractionError as exc:
         print(f"\n{exc}\n")
         return 2
 
     print("Inputs:")
-    for key in ("national", "international", "profiles", "benchmarks"):
+    for key in ("national", "profiles", "benchmarks"):
         source = sources[key]
         print(f"  {key:14} {source.path.name}  [{source.sheet}]")
+    international = international_rows()
+    print(f"  {'international':14} Postgres  [{len(international)} rows]")
 
     today = date.fromisoformat(args.as_of) if args.as_of else date.today()
     pipeline = PerformancePipeline(
@@ -139,7 +155,7 @@ def main(argv: list[str] | None = None) -> int:
             settings.paths.project_root / CONFIRMED_ALIASES_FILE
         ),
     )
-    output = pipeline.run(read_sheet(sources["national"]), read_sheet(sources["international"]))
+    output = pipeline.run(read_sheet(sources["national"]), international)
     _report(output)
 
     if args.dry_run:
