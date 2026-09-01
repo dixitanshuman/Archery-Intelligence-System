@@ -136,6 +136,48 @@ _DETERMINISTIC = (
 )
 
 
+def dependency_order(conn: psycopg.Connection, tables: list[str]) -> list[str]:
+    """Tables sorted parents-first, so a foreign key never arrives early.
+
+    Alphabetical order sent `elimination_matches` before `events` and the copy
+    failed on `elimination_matches_event_id_fkey` - the matches referenced
+    events that had not been written yet. It only surfaced when a competition
+    added new events; until then every parent row the children needed already
+    happened to be there.
+
+    A cycle cannot be ordered and is left in its original position rather than
+    dropped: this schema has none, and a table that vanished from a sync
+    because of one would be far worse than a table that fails loudly.
+    """
+    wanted = set(tables)
+    parents: dict[str, set[str]] = {name: set() for name in tables}
+    with conn.cursor() as cur:
+        cur.execute("""
+            select child.relname, parent.relname
+            from pg_constraint c
+            join pg_class child on child.oid = c.conrelid
+            join pg_class parent on parent.oid = c.confrelid
+            where c.contype = 'f' and child.relname <> parent.relname
+        """)
+        for child, parent in cur.fetchall():
+            if child in wanted and parent in wanted:
+                parents[child].add(parent)
+
+    ordered: list[str] = []
+    placed: set[str] = set()
+    remaining = list(tables)
+    while remaining:
+        ready = [n for n in remaining if parents[n] <= placed]
+        if not ready:                       # a cycle: keep the rest as given
+            ordered.extend(remaining)
+            break
+        for name in ready:
+            ordered.append(name)
+            placed.add(name)
+        remaining = [n for n in remaining if n not in placed]
+    return ordered
+
+
 def _checksum(conn: psycopg.Connection, table: str) -> str:
     """An md5 over the whole table, order-independent.
 
@@ -227,7 +269,13 @@ def sync(*, dry_run: bool = False, force_all: bool = False,
               f"{time.monotonic() - started:.0f}s.")
         return 0
 
-    print(f"{len(targets)} table(s) to refresh:")
+    # Parents before children, or a child's foreign key finds nothing.
+    with psycopg.connect(settings.database_url) as conn:
+        order = dependency_order(conn, [t.name for t in targets])
+    position = {name: i for i, name in enumerate(order)}
+    targets.sort(key=lambda t: position.get(t.name, len(position)))
+
+    print(f"{len(targets)} table(s) to refresh, parents first:")
     for t in targets:
         print(f"  {t.name:<28} {t.reason}")
     print()
