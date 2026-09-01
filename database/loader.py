@@ -725,7 +725,14 @@ class DatabaseLoader:
             level = clean_text(row.get("Event Level"))
             distance = parse_distance(row.get("Event Distance"))
 
-            if not all([name, comp_name, bow, gender, level, distance]) or total is None:
+            # A missing total used to disqualify the row. That was right while
+            # every round had two distances and a blank total meant a misread;
+            # it is wrong for a half round, where the total is absent by
+            # design. The score is what must be present now - a row with
+            # neither a total nor a first distance carries no result at all.
+            score_1_present = parse_int(row.get("Score 1")) is not None
+            if (not all([name, comp_name, bow, gender, level, distance])
+                    or (total is None and not score_1_present)):
                 skipped += 1
                 continue
             if self._is_excluded(name):

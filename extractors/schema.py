@@ -344,6 +344,25 @@ def _required(name: str, description: str, *rules: ValidatorSpec) -> FieldSpec:
     )
 
 
+def _optional(name: str, description: str, *rules: ValidatorSpec) -> FieldSpec:
+    """A column that is legitimately absent on some documents.
+
+    Used for the second half of a round. Every competition in this archive
+    shot two distances until Bokaro 2026, whose senior men lost the second to
+    weather; requiring it there rejected all 84 rows of a real event with
+    "'Score 2' is required but was not extracted". The range rules still apply
+    to whatever value is present, so an absent column is permitted and a
+    wrong one is not.
+    """
+    return FieldSpec(
+        name=name,
+        description=description,
+        strategy="provided",
+        required=False,
+        validators=rules,
+    )
+
+
 SCHEMA = DocumentSchema(
     version="1.0.0",
     name="aai-results",
@@ -428,16 +447,20 @@ SCHEMA = DocumentSchema(
                     # first distance is recorded with a zero second score.
                     ValidatorSpec("numeric_range", {"min": 0, "max": 720}),
                 ),
-                _required(
+                _optional(
                     "Score 2",
-                    "Second score column of the group",
+                    "Second score column, absent when only one distance was "
+                    "shot",
                     # Zero is legitimate: an archer who withdraws after the
                     # first distance is recorded with a zero second score.
+                    # Empty is legitimate too, and means something different -
+                    # the distance was never shot by anyone in the event.
                     ValidatorSpec("numeric_range", {"min": 0, "max": 720}),
                 ),
-                _required(
+                _optional(
                     "Total",
-                    "Score 1 + Score 2, always computed rather than read",
+                    "Score 1 + Score 2, always computed rather than read; "
+                    "absent when there is no second distance to add",
                     ValidatorSpec("numeric_range", {"min": 0, "max": 1440}),
                 ),
             ),
