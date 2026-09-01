@@ -1,6 +1,80 @@
-# Session handoff — Archery Result Analysis, 2026-08-25
+# Session handoff — Archery Result Analysis, 2026-09-02
 
 Paste this into a fresh session to pick up exactly where the last one stopped.
+
+---
+
+## IN FLIGHT: the printed rank is captured but goes nowhere
+
+**Stop here first.** `extractors/archery/rows.py` now reads four things off
+every qualification row that the archive has never stored:
+
+    printed_rank      the finishing order the document prints
+    x_count           X count, the first tie-break
+    ten_count         10 count, the second
+    shoot_off_arrow   from "SO - 8", the arrow that settled a tie
+
+They are **read and thrown away.** Nothing downstream carries them: not
+`COLUMNS` in `extractors/archery/extractor.py`, not the record built around
+line 1038, not the Excel writer, not `database/loader.py`, not the database.
+
+To finish it, in this order — it is the same chain the single-distance work
+went through, and every link refused the data until it was told not to:
+
+1. add the four to `COLUMNS` and to the `values` dict in `_record_for`
+2. add them to `extractors/schema.py` as **optional** fields (`_optional`,
+   already there) - a multi-round row has no rank and must not be rejected
+3. a migration adding `printed_rank`, `x_count`, `ten_count`,
+   `shoot_off_arrow` to `qualification_results`
+4. `database/loader.py`: carry them through `_load_qualification_sheet` and
+   `_flush_qualification`
+5. re-extract Bokaro and `build_database.py --refresh`
+6. use them: `rita_reporter/extras.py` computes seeds and the bracket cut by
+   ordering on total, and both are wrong wherever archers tie
+
+**Why it matters.** Every rank in every report today is computed, not read.
+Paras Hooda is printed 27th and computes as 25th. Tamnna Deshwal is printed
+17th on 639 having lost a shoot-off for the last bracket place, while the
+report says she finished three points short of a cut of 642 — the cut is
+inferred from who appears in the bracket, and that bracket came back short.
+
+**A loose end found while checking this.** The Recurve Women Senior
+qualification jumps from rank 15 to rank 17. Rank 16 — whoever beat Tamnna in
+that shoot-off — is not in the extract. Worth finding before trusting the
+cut, because the rank-16 archer *is* the cut.
+
+Verified so far: ranks 1, 2, 14, 15, 17, 18 in the Bokaro women's table all
+match the page, and Tamnna returns `printed_rank=17, shoot_off_arrow=8`.
+721 tests pass.
+
+---
+
+## What changed this session
+
+**Analyzer** (`python -m analyzer`) — rebuilds what new results made stale, in
+dependency order, and refuses to run a stage whose inputs are not ready.
+
+**Data Singh** (`python -m data_singh`) — mirrors local Postgres to Neon.
+Parents before children; alphabetical order sent `elimination_matches` before
+`events` and broke on a foreign key the first time a competition added events.
+
+**The cloud is Neon**, project `archery-intelligence` (`autumn-frost-60560217`),
+PG 18, Singapore. `.env` holds `NEON_DATABASE_URL` (direct, for restores) and
+`NEON_POOLED_URL` (PgBouncer, for the Vercel app). Aiven is emptied and
+powered off; the API still listed the service after the console delete, so
+confirm it is gone.
+
+**Single-distance rounds are stored, never analysed.** Bokaro 2026's Senior
+Recurve Men shot one 70 m distance; 80 archers had been silently dropped.
+They now load with `score_1` set, `total` null and `distances_recorded = 1`.
+Every analysis path filters on `total`, so they are excluded automatically;
+Rita has no such filter, so squad reports show them. Migrations 0018 and 0019.
+
+**Benchmarks are 100/90/75/50** at qualification ranks 1/3/8/32, built from
+the international archive rather than the API cache. One workbook a distance.
+
+**Reports**: `1 Overall Report.pdf` (renamed from Qualification), bracket-only
+athlete pages for archers with no comparable score, and a near-miss section.
 
 ---
 
