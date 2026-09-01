@@ -85,6 +85,11 @@ from utils.logger import get_logger
 
 logger = get_logger(__name__)
 
+#: Discarded rows under one heading before it counts as an unreadable table
+#: rather than stray text. Below this a "section" is a schedule entry or a
+#: bracket caption; above it, a field of archers that failed to read.
+MIN_ROWS_FOR_UNREADABLE = 6
+
 __all__ = ["ArcheryResultsExtractor", "RECORD_TYPE", "COLUMNS", "DOCUMENT_COLUMNS"]
 
 RECORD_TYPE = "Results"
@@ -1099,6 +1104,15 @@ class ArcheryResultsExtractor(BaseExtractor):
         for raw, dropped in sorted(self._dropped_rows.items()):
             if survived.get(raw):
                 continue                     # some rows read: ordinary blanks
+            if dropped < MIN_ROWS_FOR_UNREADABLE:
+                # Not a table. A schedule line ("11:00-11:20 Gold Medal Match
+                # Senior Recurve Women") and a bracket header ("M# 1 COMPOUND
+                # MEN") both look like headings with a row or two under them,
+                # and calling those unreadable failed four documents in the
+                # first eight of a full re-extract. A real qualification table
+                # is the size of its field; the smallest in this corpus is
+                # about fourteen.
+                continue
             result.issues.append(
                 ValidationIssue(
                     code="section_yielded_no_scores",
@@ -1108,11 +1122,20 @@ class ArcheryResultsExtractor(BaseExtractor):
                         f"not be read, so the whole event is missing from the "
                         f"archive"
                     ),
-                    severity=Severity.ERROR,
+                    # A WARNING, not an ERROR. Blocking was the wrong call:
+                    # this cannot yet tell a lost qualification table from an
+                    # elimination chart, and a chart legitimately yields no
+                    # qualification scores. Firing as an error failed four
+                    # documents in the first eight of a full re-extract - a
+                    # heuristic that is sometimes wrong must not be able to
+                    # reject a document. The point was never to block; it was
+                    # that 80 archers vanished without a word being written.
+                    # A warning writes the word.
+                    severity=Severity.WARNING,
                     record_type=RECORD_TYPE,
                 )
             )
-            logger.error(
+            logger.warning(
                 "Section %r yielded no scores from %d row(s)", raw, dropped,
                 extra={"event": "archery.section_unreadable"},
             )
