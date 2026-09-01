@@ -156,6 +156,9 @@ class NearMiss:
     cut_score: int       # the lowest score that did reach the bracket
     field: int
     bracket_size: int
+    #: The arrow that settled a tie, where the page recorded one. Its presence
+    #: is the evidence a shoot-off happened; equal scores alone cannot show it.
+    shoot_off_arrow: int | None = None
 
     @property
     def margin(self) -> int:
@@ -164,6 +167,15 @@ class NearMiss:
 
     @property
     def lost_shoot_off(self) -> bool:
+        """Tied the cut and lost the extra arrow.
+
+        The marker settles it where the page printed one. Falling back to the
+        scores alone is right for the rest: two archers on the same total, one
+        in the bracket and one out, were separated by something, and a
+        shoot-off is what separates them.
+        """
+        if self.shoot_off_arrow is not None:
+            return True
         return self.total >= self.cut_score
 
     @property

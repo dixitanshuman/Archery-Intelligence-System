@@ -230,46 +230,65 @@ def _add_weather(competition: Competition, extras: CompetitionExtras,
 def _attach_near_miss(extras: CompetitionExtras, row: dict) -> None:
     """Record how far a squad entry fell short of the bracket.
 
-    The cut is read from the bracket itself - the lowest qualification score
-    among the archers who actually appear in it - rather than assumed to be
-    the 16th or 32nd place score. Draw sizes vary by event and a short field
-    is padded with byes, so a positional rule would be wrong exactly where it
-    mattered.
-    """
-    cut = fetch_all("""
-        with in_bracket as (
-            select distinct athlete_id from (
-                select m.athlete1_id as athlete_id from elimination_matches m
-                 where m.event_id = %(event)s
-                union
-                select m.athlete2_id from elimination_matches m
-                 where m.event_id = %(event)s
-            ) both_sides
-            where athlete_id is not null
-        )
-        select min(q.total) as cut_score, count(*) as bracket_size
-        from qualification_results q
-        join in_bracket b on b.athlete_id = q.athlete_id
-        where q.event_id = %(event)s and q.total is not null
-    """, {"event": int(row["event_id"])})
+    **The cut is read, not inferred.** It used to be the lowest qualification
+    score among the archers appearing in the bracket, which is wrong whenever
+    the bracket is short of a row - and it was. Bokaro's Recurve Women Senior
+    lost its sixteenth qualifier to a spaced registration number, so the cut
+    computed as 642 and the report told Tamnna Deshwal she was three points
+    short. The printed ranks say otherwise: Pooja is sixteenth on 639 and
+    Tamnna seventeenth on the same 639, separated by a shoot-off she lost 9-8.
 
-    if not cut or cut[0]["cut_score"] is None:
-        return                       # no bracket for this event at all
+    So the cut is the score at the last qualifying rank, and the archer's own
+    printed rank and shoot-off arrow say how they missed it.
+    """
+    event_id = int(row["event_id"])
+    athlete_id = int(row["athlete_id"])
 
     own = fetch_all("""
-        select q.total from qualification_results q
+        select q.total, q.score_1, q.printed_rank, q.shoot_off_arrow
+        from qualification_results q
         where q.event_id = %(event)s and q.athlete_id = %(athlete)s
-    """, {"event": int(row["event_id"]), "athlete": int(row["athlete_id"])})
-    if not own or own[0]["total"] is None:
+    """, {"event": event_id, "athlete": athlete_id})
+    if not own:
+        return
+    mine = own[0]
+    score = mine["total"] if mine["total"] is not None else mine["score_1"]
+    if score is None:
+        return
+
+    # How many archers the draw took. Counted from the bracket, which is
+    # reliable for its size even when a qualification row is missing.
+    size = fetch_all("""
+        select count(distinct athlete_id) as n from (
+            select athlete1_id as athlete_id from elimination_matches
+             where event_id = %(event)s and athlete1_id is not null
+            union
+            select athlete2_id from elimination_matches
+             where event_id = %(event)s and athlete2_id is not null
+        ) both_sides
+    """, {"event": event_id})
+    bracket_size = int(size[0]["n"]) if size else 0
+    if not bracket_size:
+        return
+
+    # The score at the last qualifying rank, read off the page, so a bracket
+    # missing a row cannot move it.
+    cut_rows = fetch_all("""
+        select coalesce(q.total, q.score_1) as score
+        from qualification_results q
+        where q.event_id = %(event)s and q.printed_rank = %(rank)s
+    """, {"event": event_id, "rank": bracket_size})
+    if not cut_rows or cut_rows[0]["score"] is None:
         return
 
     extras.near_misses.append(NearMiss(
         name=str(row["display_name"]),
         aai_id=str(row["aai_id"] or ""),
         event=f"{row['bow_style']} {row['gender']} {row['age_level']}",
-        total=int(own[0]["total"]),
-        listed=int(row["seed"]),
-        cut_score=int(cut[0]["cut_score"]),
+        total=int(score),
+        listed=int(mine["printed_rank"] or row["seed"]),
+        cut_score=int(cut_rows[0]["score"]),
         field=int(row["entries"]),
-        bracket_size=int(cut[0]["bracket_size"]),
+        bracket_size=bracket_size,
+        shoot_off_arrow=mine["shoot_off_arrow"],
     ))
