@@ -144,7 +144,8 @@ class NearMiss:
 
     Worth a section of its own. "No squad member reached the knockout" is a
     fact a coach can do nothing with; "two of them tied the cut score and lost
-    the countback on tens" is a fact about arrow quality that they can.
+    the shoot-off" is a fact about a single arrow under pressure, which they
+    can.
     """
 
     name: str
@@ -158,17 +159,17 @@ class NearMiss:
 
     @property
     def margin(self) -> int:
-        """Points behind the cut. Zero means a countback decided it."""
+        """Points behind the cut. Zero means a shoot-off decided it."""
         return max(0, self.cut_score - self.total)
 
     @property
-    def lost_countback(self) -> bool:
+    def lost_shoot_off(self) -> bool:
         return self.total >= self.cut_score
 
     @property
     def verdict(self) -> str:
-        if self.lost_countback:
-            return "tied the cut, lost on countback"
+        if self.lost_shoot_off:
+            return "tied the cut, lost in shoot-off"
         if self.margin <= 3:
             return f"{self.margin} point{'' if self.margin == 1 else 's'} short"
         return f"{self.margin} points short"
@@ -387,15 +388,18 @@ def _near_miss_section(extras: CompetitionExtras, mark: str,
     if not misses:
         return ""
 
-    countbacks = [m for m in misses if m.lost_countback]
-    within_three = [m for m in misses if not m.lost_countback and m.margin <= 3]
+    shoot_offs = [m for m in misses if m.lost_shoot_off]
+    within_three = [m for m in misses if not m.lost_shoot_off and m.margin <= 3]
     closest = misses[0]
 
     tiles = [
-        ("Squad entries", str(len(misses)), "none reached the bracket"),
+        # Not "none reached the bracket": since this section became one in its
+        # own right, others in the squad may have. It counts the ones that
+        # missed, and says only that.
+        ("Missed the cut", str(len(misses)), "of the squad's entries"),
         ("Closest to the cut", closest.verdict, _shorten_name(closest.name)),
-        ("Lost on countback", str(len(countbacks)),
-         "tied the cut score" if countbacks else "none"),
+        ("Lost in shoot-off", str(len(shoot_offs)),
+         "tied the cut score" if shoot_offs else "none"),
         ("Within three points", str(len(within_three)), "of the last slot"),
     ]
     tile_html = "".join(
@@ -409,16 +413,16 @@ def _near_miss_section(extras: CompetitionExtras, mark: str,
         f"<td class=\"num\">{m.total}</td>"
         f"<td class=\"num\">{m.listed} of {m.field}</td>"
         f"<td class=\"num\">{m.cut_score}</td>"
-        f"<td class=\"verdict{' tie' if m.lost_countback else ''}\">"
+        f"<td class=\"verdict{' tie' if m.lost_shoot_off else ''}\">"
         f"{_e(m.verdict)}</td></tr>"
         for m in misses)
 
     note = (
-        "A countback loss is decided on tens and Xs, not on the total. Two "
-        "archers on the same score are separated by how many of their arrows "
-        "found the middle - which is a coachable difference, and not one the "
-        "score column shows."
-        if countbacks else
+        "A shoot-off decides a tie at the cut: two archers on the same score "
+        "shoot again, and the last place in the bracket turns on a single "
+        "arrow. The score column cannot show that, and it is a different "
+        "thing to work on from the round itself."
+        if shoot_offs else
         "The cut is the lowest qualification score that reached the bracket "
         "in that event."
     )
@@ -677,7 +681,7 @@ def extras_sections(extras: CompetitionExtras, mark: str,
     number = first_number
     # Near misses are their own section, not a fallback. Three archers
     # reaching the bracket does not make the other six missing it by a
-    # countback less worth reporting - at Bokaro both were true at once.
+    # shoot-off less worth reporting - at Bokaro both were true at once.
     for builder in (_elimination_section, _single_distance_section,
                     _near_miss_section, _placings_section,
                     _weather_section):

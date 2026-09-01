@@ -260,6 +260,23 @@ class ReportPipeline:
         )
         result.summary = summary
 
+        # Squad members who competed but whose round carries no comparable
+        # total. The summary is built from rated entries, so without this they
+        # are counted as absent - which turned ten athletes into six on the
+        # cover and fifteen absentees into nineteen.
+        extras_now = self._extras_for(summary) if self._extras_for else None
+        if extras_now is not None and extras_now.single_distance:
+            summary = summarise(
+                entries,
+                matches,
+                competition_name=document.competition_name or path.stem,
+                competition_date=parse_competition_date(document.competition_date),
+                venue=document.venue,
+                uncomparable=[(name, aai_id)
+                              for name, aai_id, _, _ in extras_now.single_distance],
+            )
+            result.summary = summary
+
         recommendations = recommendations_for(entries)
         generated = datetime.now()
 

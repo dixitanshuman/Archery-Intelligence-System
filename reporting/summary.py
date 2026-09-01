@@ -73,6 +73,11 @@ class SquadSummary:
     athletes: int = 0
     entries: int = 0
     absent: int = 0
+    #: Entries that competed but carry no comparable score - a single-distance
+    #: round has no 720 total, so it can be reported and not rated. They count
+    #: as having competed and must not count as absent; every rating below is
+    #: computed from `rated_entries` instead.
+    uncomparable: list[str] = field(default_factory=list)
     ambiguous: int = 0
 
     highest: float | None = None
@@ -111,6 +116,13 @@ class SquadSummary:
     levels: list[LevelSummary] = field(default_factory=list)
     #: Squad members expected but not found in this competition.
     absentees: list[str] = field(default_factory=list)
+
+    @property
+    def rated_entries(self) -> int:
+        """Entries a rating could be computed for. The denominator for every
+        proportion in the report - "5 of 6 met the standard" is about the six
+        that could be measured, not the ten that turned up."""
+        return max(0, self.entries - len(self.uncomparable))
     #: Squad members whose identity could not be resolved.
     unresolved: list[tuple[str, str]] = field(default_factory=list)
 
@@ -134,6 +146,7 @@ def summarise(
     competition_name: str,
     competition_date: date | None,
     venue: str,
+    uncomparable: Sequence[tuple[str, str]] = (),
 ) -> SquadSummary:
     """Aggregate the per-entry analyses into the squad picture."""
     from reporting.squad import MatchOutcome
@@ -142,12 +155,20 @@ def summarise(
         competition_name=competition_name,
         competition_date=competition_date,
         venue=venue,
-        athletes=len({e.member.aai_id for e in entries}),
-        entries=len(entries),
+        athletes=len({e.member.aai_id for e in entries})
+        + len({aai_id for _, aai_id in uncomparable}),
+        entries=len(entries) + len(uncomparable),
     )
+    summary.uncomparable = [name for name, _ in uncomparable]
 
+    # Someone who competed is not absent. They reach this point classified as
+    # ABSENT because the matcher works from rated entries, and theirs cannot
+    # be rated - which is a fact about the round, not about whether they shot.
+    competed = {aai_id for _, aai_id in uncomparable}
     summary.absentees = [
-        m.member.name for m in matches if m.outcome == MatchOutcome.ABSENT
+        m.member.name for m in matches
+        if m.outcome == MatchOutcome.ABSENT
+        and getattr(m.member, "aai_id", None) not in competed
     ]
     summary.unresolved = [
         (m.member.name, m.detail) for m in matches if m.outcome == MatchOutcome.AMBIGUOUS

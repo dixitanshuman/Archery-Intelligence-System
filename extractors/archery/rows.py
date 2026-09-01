@@ -170,6 +170,18 @@ class AthleteRow:
     groups: tuple[ScoreGroup, ...]
     page: int
     raw: str
+    #: The finishing order the document printed, and the two counts it breaks
+    #: ties on. Read rather than computed: ordering by total alone disagrees
+    #: with the page wherever two archers share a score, and the cut of a
+    #: bracket is exactly where that happens. Tamnna Deshwal is printed 17th on
+    #: 639 at Bokaro while a naive ordering makes her 16th.
+    printed_rank: int | None = None
+    x_count: int | None = None
+    ten_count: int | None = None
+    #: The page marks a tie broken by a shoot-off with "SO - 8" - the arrow
+    #: that decided it. Its presence is the only reliable evidence that a
+    #: shoot-off happened; the scores alone cannot show one.
+    shoot_off_arrow: int | None = None
     from_template: bool = False
     #: The Khelo India code, where the document used one instead of an AAI
     #: number. Both are kept: a row can only ever carry one, and which one it
@@ -486,9 +498,49 @@ def parse_row(line: Line, *, column_gap: float) -> AthleteRow | RowIssue | None:
             integer_words=integer_words,
         )
 
+    rank, x_count, ten_count = _trailing_counts(integer_words, groups)
     return AthleteRow(
-        aai_id=aai_id, kid=kid, name=name, groups=groups, page=line.page, raw=raw
+        aai_id=aai_id, kid=kid, name=name, groups=groups, page=line.page, raw=raw,
+        printed_rank=rank, x_count=x_count, ten_count=ten_count,
+        shoot_off_arrow=_shoot_off_arrow(text),
     )
+
+
+#: "SO - 8", "SO-8", "S.O. 8" - the arrow that decided a tie.
+_SHOOT_OFF = re.compile(r"\bS\.?\s*O\.?\s*-?\s*(\d{1,2})\b", re.IGNORECASE)
+
+
+def _shoot_off_arrow(text: str) -> int | None:
+    match = _SHOOT_OFF.search(text)
+    return int(match.group(1)) if match else None
+
+
+def _trailing_counts(
+    integer_words: Sequence[Word], groups: tuple[ScoreGroup, ...]
+) -> tuple[int | None, int | None, int | None]:
+    """``(rank, x_count, ten_count)`` read from the columns after the score.
+
+    Every qualification table in this corpus prints ``X``, ``10`` and ``Rank``
+    to the right of the total, in that order. They are taken positionally from
+    the first three integers past the group rather than by pattern, because all
+    three are small numbers that no pattern can tell apart.
+
+    Only for a single-group row. A multi-round table carries three groups and
+    no per-round rank, and guessing at one would invent a placing.
+    """
+    if len(groups) != 1:
+        return None, None, None
+    rightmost = max(groups[0].positions)
+    after = [int(w.text) for w in integer_words if w.x1 > rightmost + 0.5]
+    if len(after) < 3:
+        return None, None, None
+    x_count, ten_count, rank = after[0], after[1], after[2]
+    # A rank is a position in a field, not a score. Anything larger than the
+    # biggest field in this archive is a misread column, and a zero is not a
+    # placing at all.
+    if not 1 <= rank <= 500:
+        return None, None, None
+    return rank, x_count, ten_count
 
 
 def _cell_containing_aai(cells: Sequence[Cell]) -> int | None:

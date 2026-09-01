@@ -507,7 +507,7 @@ def _cover(
         (str(summary.athletes), "athletes"),
         (str(summary.entries), "entries shot"),
         (_num(summary.mean_rating, 1), "mean rating"),
-        (f"{summary.at_elite_standard}/{summary.entries}", "at world top-32"),
+        (f"{summary.at_elite_standard}/{summary.rated_entries}", "at world top-32"),
         (str(summary.personal_bests), "2-yr bests beaten"),
     ]
     tiles = "".join(
@@ -573,9 +573,22 @@ def _executive_summary(
             movement.append(f"{summary.declined} fell below it")
         if summary.in_line:
             movement.append(f"{summary.in_line} matched it")
+        # Named separately when they differ. Saying "10 athletes" and then
+        # rating six of them, with no word about the other four, reads as an
+        # arithmetic error rather than as two different measurements.
+        uncomparable_note = ""
+        if summary.uncomparable:
+            n = len(summary.uncomparable)
+            uncomparable_note = (
+                f"{n} of them shot a round with no comparable total - a single "
+                f"distance rather than the standard two - so the ratings below "
+                f"are computed from the other {summary.rated_entries}; their "
+                f"scores and results are reported in full further down. "
+            )
         headline = (
             f"{summary.athletes} VBF athletes shot {summary.entries} qualification "
             f"round(s) at {summary.competition_name} on {day}. "
+            + uncomparable_note
             + ("; ".join(movement) + ". " if movement else "")
             + (
                 f"{summary.personal_bests} archer(s) beat their best score of the last two years. "
@@ -613,7 +626,7 @@ def _executive_summary(
         )
     if summary.at_elite_standard:
         points.append(
-            f"<strong>{summary.at_elite_standard} of {summary.entries}</strong> entries met or "
+            f"<strong>{summary.at_elite_standard} of {summary.rated_entries}</strong> rated entries met or "
             "exceeded the world top-32 qualification standard for their category."
         )
     if summary.best_rank:
@@ -680,7 +693,8 @@ def _overview_body(summary: SquadSummary) -> str:
         ("Entries", f"{summary.entries}", f"from {summary.athletes} archers"),
         ("2-year bests", str(summary.personal_bests), "beaten here"),
         ("Improved / decl.", f"{summary.improved} / {summary.declined}", "vs one-year avg"),
-        ("World top-32", f"{summary.at_elite_standard}/{summary.entries}", "meet the standard"),
+        ("World top-32", f"{summary.at_elite_standard}/{summary.rated_entries}",
+         "of the rated entries"),
     ]
     tile_html = "".join(
         f'<div class="tile"><div class="label">{_e(label)}</div>'
