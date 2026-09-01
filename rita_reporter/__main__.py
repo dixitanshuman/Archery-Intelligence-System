@@ -76,7 +76,7 @@ def _show(report: RitaReport) -> None:
     if report.dry_run:
         print(f"\n{_THIN}\nWOULD WRITE INTO\n{_THIN}")
         print(f"  {report.folder}")
-        print("    1 Qualification Report.pdf  (+ Korean edition)")
+        print("    1 Overall Report.pdf  (+ Korean edition)")
         print(f"    Athlete Reports/  ({report.athletes} athletes)")
         print("\n  ...with the elimination, final placings and conditions")
         print("  sections added to the usual squad briefing.")

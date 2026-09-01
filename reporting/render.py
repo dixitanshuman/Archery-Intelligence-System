@@ -59,7 +59,10 @@ VARIANTS = (VARIANT_QUALIFICATION, VARIANT_DETAILED)
 
 #: Cover subtitle per variant, so editions are told apart without opening them.
 _VARIANT_SUBTITLE = {
-    VARIANT_QUALIFICATION: "Qualification report",
+    # Named "Overall" rather than "Qualification": the report carries the
+    # brackets, the final placings and the conditions as well, and calling
+    # it by one of its sections undersold the other three.
+    VARIANT_QUALIFICATION: "Overall report",
     VARIANT_DETAILED: "Full analytical report",
 }
 

@@ -269,7 +269,7 @@ class ReportPipeline:
         athlete_folder = folder / _ATHLETE_SUBFOLDER
 
         by_athlete = self._group_by_athlete(entries)
-        report_one = folder / "1 Qualification Report.pdf"
+        report_one = folder / "1 Overall Report.pdf"
 
         if self._dry_run:
             result.succeeded = True
@@ -301,7 +301,7 @@ class ReportPipeline:
         )
 
         for language in self._languages:
-            target = folder / f"1 Qualification Report{language_suffix(language)}.pdf"
+            target = folder / f"1 Overall Report{language_suffix(language)}.pdf"
             try:
                 result.translated_reports.append(
                     write_pdf(
@@ -338,6 +338,17 @@ class ReportPipeline:
                 logger.warning("Could not write %s: %s", target.name, exc)
                 failures.append(f"{athlete_entries[0].member.name}: {exc}")
 
+        # Archers who reached the bracket and have no comparable score get a
+        # page of their own. They cannot appear above: that loop is driven by
+        # the qualification analysis, which needs a total, and theirs is null
+        # by design. Without this a fifth-place finisher had no page at all.
+        result.athlete_reports.extend(
+            self._bracket_only_reports(
+                athlete_folder, summary, document, generated,
+                already={aai_id for aai_id, _ in by_athlete},
+            )
+        )
+
         # Archived only now, with every report safely on disk.
         if self._move_source:
             result.archived_to = self._mover.move(path)
@@ -348,6 +359,61 @@ class ReportPipeline:
             f"({1 + len(result.athlete_reports)} PDF(s))"
             + (f"; {len(failures)} archer report(s) failed" if failures else "")
         )
+
+    def _bracket_only_reports(self, folder, summary, document, generated,
+                              *, already: set[str]) -> list:
+        """One page each for archers with a bracket run and no usable score."""
+        extras = self._extras_for(summary) if self._extras_for else None
+        if extras is None:
+            return []
+
+        from reporting.bracket_report import render_bracket_report
+
+        written = []
+        for run in extras.runs:
+            # Anyone without a normal report, whether or not they reached the
+            # bracket. Paras Hooda shot the same single-distance round as the
+            # other three and simply did not qualify for the draw; requiring a
+            # bracket run left the one who competed and lost with no page at
+            # all, which is the gap this whole module exists to close.
+            if run.aai_id in already:
+                continue
+            target = folder / f"B{len(written) + 1:02d} {run.name} ({run.aai_id}).pdf"
+            try:
+                html = render_bracket_report(
+                    run=run,
+                    competition=(document.competition_name
+                                 or summary.competition_name),
+                    competition_date=(document.competition_date
+                                      or str(summary.competition_date or "")),
+                    brand=self._brand,
+                    generated=generated,
+                    qualification_score=self._single_distance_score(run),
+                )
+                ensure_dir(folder)
+                written.append(write_pdf(html, target, keep_html=self._keep_html))
+            except (DocumentExtractionError, OSError) as exc:
+                # As with the athlete reports: one failure must not cost the
+                # squad reports, which are already on disk. AttributeError is
+                # deliberately NOT caught: it means this code is wrong, and
+                # swallowing it is how three missing reports looked like a
+                # design limit rather than a typo.
+                logger.warning("Could not write %s: %s", target.name, exc)
+        return written
+
+    @staticmethod
+    def _single_distance_score(run) -> int | None:
+        """The one distance this archer shot, where the archive holds it."""
+        try:
+            from database.connection import fetch_all
+            rows = fetch_all(
+                "select q.score_1 from qualification_results q "
+                "join athletes a on a.athlete_id = q.athlete_id "
+                "where a.aai_id = %(id)s and q.distances_recorded = 1 "
+                "order by q.result_id desc limit 1", {"id": run.aai_id})
+        except Exception:                     # noqa: BLE001 - a score is a nicety
+            return None
+        return int(rows[0]["score_1"]) if rows and rows[0]["score_1"] else None
 
     # -- helpers -----------------------------------------------------------
 

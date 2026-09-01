@@ -180,6 +180,9 @@ class CompetitionExtras:
 
     runs: list[AthleteRun] = field(default_factory=list)
     near_misses: list[NearMiss] = field(default_factory=list)
+    #: (name, aai_id, event, score) for entrants whose round has no total.
+    single_distance: list[tuple[str, str, str, int | None]] = field(
+        default_factory=list)
     placings: list[Placing] = field(default_factory=list)
     days: list[DayConditions] = field(default_factory=list)
     place: str = ""
@@ -196,6 +199,10 @@ class CompetitionExtras:
     @property
     def has_near_misses(self) -> bool:
         return bool(self.near_misses)
+
+    @property
+    def has_single_distance(self) -> bool:
+        return bool(self.single_distance)
 
     @property
     def has_placings(self) -> bool:
@@ -325,6 +332,52 @@ def _run_card(run: AthleteRun) -> str:
         f'<div class="rmeta">{_e(seed)} &middot; {_e(finish)} &middot; '
         f"{run.wins}W&ndash;{run.losses}L {_medal_pill(run.medal)}</div>"
         f'<div class="path">{"".join(steps)}</div>{counted}{note}</div>')
+
+
+def _single_distance_section(extras: CompetitionExtras, mark: str,
+                             number: int) -> str:
+    """Entrants whose qualification cannot be compared, and why.
+
+    These archers are absent from every table built on the qualification
+    analysis, because that analysis needs a total and theirs does not exist.
+    Absent without explanation reads as "did not enter", which is the opposite
+    of true - one of them finished fifth. So they are listed here with the
+    score they actually shot and a plain statement of what it is not.
+    """
+    rows = extras.single_distance
+    if not rows:
+        return ""
+
+    # Placings key on the printed name; there is no id on them.
+    placings = {p.name: p for p in extras.placings} if extras.placings else {}
+    body = []
+    for name, aai_id, event, score in sorted(rows, key=lambda r: -(r[3] or 0)):
+        placed = placings.get(name)
+        finish = (f"{placed.final_position}"
+                  if placed and placed.final_position else "&mdash;")
+        body.append(
+            f'<tr><td class="who">{_e(name)}</td><td>{_e(event)}</td>'
+            f'<td class="num">{"&mdash;" if score is None else score}</td>'
+            f'<td class="num">{finish}</td></tr>')
+
+    return f"""
+    <section class="extras">
+      <h2><span class="num">{number}</span> Entrants whose round cannot be
+        compared</h2>
+      <p class="note">This event's qualification was shot over a single
+        distance rather than the standard two, so there is no 720 total. The
+        scores below are a true record of what was shot and are held in the
+        archive; they are excluded from every ranking, benchmark and average
+        in this report and elsewhere, because a single-distance score and a
+        720 are not the same measurement. Their bracket results, which are
+        comparable, appear in the sections above.</p>
+      <table class="nearmiss">
+        <thead><tr><th>Athlete</th><th>Event</th><th>Single distance</th>
+          <th>Finished</th></tr></thead>
+        <tbody>{"".join(body)}</tbody>
+      </table>
+      {mark}
+    </section>"""
 
 
 def _near_miss_section(extras: CompetitionExtras, mark: str,
@@ -612,7 +665,7 @@ def extras_count(extras: CompetitionExtras | None) -> int:
     # The conditions section is always written - when weather is unavailable it
     # says so, which is the point.
     return (int(extras.has_brackets) + int(extras.has_near_misses)
-            + int(extras.has_placings) + 1)
+            + int(extras.has_single_distance) + int(extras.has_placings) + 1)
 
 
 def extras_sections(extras: CompetitionExtras, mark: str,
@@ -625,8 +678,9 @@ def extras_sections(extras: CompetitionExtras, mark: str,
     # Near misses are their own section, not a fallback. Three archers
     # reaching the bracket does not make the other six missing it by a
     # countback less worth reporting - at Bokaro both were true at once.
-    for builder in (_elimination_section, _near_miss_section,
-                    _placings_section, _weather_section):
+    for builder in (_elimination_section, _single_distance_section,
+                    _near_miss_section, _placings_section,
+                    _weather_section):
         html = builder(extras, mark, number)
         if html:
             out.append(html)

@@ -102,7 +102,16 @@ def _add_brackets(competition: Competition, aai_ids: set[str],
                              and q4.athlete_id = a.athlete_id), -1)) as seed,
                exists (select 1 from qualification_results q5
                         where q5.event_id = e.event_id
-                          and q5.athlete_id = a.athlete_id) as has_qualification
+                          and q5.athlete_id = a.athlete_id
+                          and q5.total is not null) as has_qualification,
+               exists (select 1 from qualification_results q6
+                        where q6.event_id = e.event_id
+                          and q6.athlete_id = a.athlete_id
+                          and q6.distances_recorded = 1) as single_distance,
+               (select q7.score_1 from qualification_results q7
+                 where q7.event_id = e.event_id
+                   and q7.athlete_id = a.athlete_id
+                   and q7.distances_recorded = 1 limit 1) as single_score
         from participants p
         join events e on e.event_id = p.event_id
         join athletes a on a.athlete_id = p.athlete_id
@@ -128,6 +137,12 @@ def _add_brackets(competition: Competition, aai_ids: set[str],
         # qualification score did not miss the bracket - they reached it.
         if not run.matches and row["has_qualification"]:
             _attach_near_miss(extras, row)
+        if not row["has_qualification"] or row["single_distance"]:
+            extras.single_distance.append((
+                str(row["display_name"]), str(row["aai_id"] or ""),
+                f"{row['bow_style']} {row['gender']} {row['age_level']}",
+                row["single_score"],
+            ))
 
 
 def _attach_matches(run: AthleteRun, event_id: int, athlete_id: int) -> None:

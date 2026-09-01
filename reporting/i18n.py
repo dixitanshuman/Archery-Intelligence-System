@@ -64,7 +64,7 @@ _KOREAN_FONTS: Final[str] = (
 PHRASES: Final[dict[str, str]] = {
     # -- cover and editions --------------------------------------------
     "VBF Squad Performance Report": "VBF 선수단 경기력 보고서",
-    "Qualification report": "예선 보고서",
+    "Overall report": "종합 보고서",
     "Full analytical report": "종합 분석 보고서",
     "Squad performance analysis": "선수단 경기력 분석",
     # -- section headings ----------------------------------------------
