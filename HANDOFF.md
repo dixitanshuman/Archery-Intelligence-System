@@ -4,48 +4,71 @@ Paste this into a fresh session to pick up exactly where the last one stopped.
 
 ---
 
-## IN FLIGHT: the printed rank is captured but goes nowhere
+## DONE: the printed rank is read, stored, and in the database
 
-**Stop here first.** `extractors/archery/rows.py` now reads four things off
-every qualification row that the archive has never stored:
+The four columns every qualification table prints and the archive never kept
+now travel the whole chain — `rows.py` → `COLUMNS` → schema → Excel → loader →
+Postgres (migration 0020):
 
     printed_rank      the finishing order the document prints
     x_count           X count, the first tie-break
     ten_count         10 count, the second
     shoot_off_arrow   from "SO - 8", the arrow that settled a tie
 
-They are **read and thrown away.** Nothing downstream carries them: not
-`COLUMNS` in `extractors/archery/extractor.py`, not the record built around
-line 1038, not the Excel writer, not `database/loader.py`, not the database.
+**All 42 documents were re-extracted.** Two passes: 28 of 47 succeeded first,
+then 14 of 19 on retry once the unreadable-table guard was downgraded to a
+warning; the remaining 5 were duplicate copies, not failures.
 
-To finish it, in this order — it is the same chain the single-distance work
-went through, and every link refused the data until it was told not to:
+    qualification rows   15,557   (was 15,536)
+      with printed rank   6,346   (was 653 — Bokaro only)
+      shoot-off markers     283   (was 24)
+      single-distance        84
+    elimination_matches   7,869    round_robin_matches  6,448
+    final_ranks           3,315    round_robin_standings  592
 
-1. add the four to `COLUMNS` and to the `values` dict in `_record_for`
-2. add them to `extractors/schema.py` as **optional** fields (`_optional`,
-   already there) - a multi-round row has no rank and must not be rejected
-3. a migration adding `printed_rank`, `x_count`, `ten_count`,
-   `shoot_off_arrow` to `qualification_results`
-4. `database/loader.py`: carry them through `_load_qualification_sheet` and
-   `_flush_qualification`
-5. re-extract Bokaro and `build_database.py --refresh`
-6. use them: `rita_reporter/extras.py` computes seeds and the bracket cut by
-   ordering on total, and both are wrong wherever archers tie
+Rank coverage is not uniform, and that is correct rather than a gap:
 
-**Why it matters.** Every rank in every report today is computed, not read.
-Paras Hooda is printed 27th and computes as 25th. Tamnna Deshwal is printed
-17th on 639 having lost a shoot-off for the last bracket place, while the
-report says she finished three points short of a cut of 642 — the cut is
-inferred from who appears in the bracket, and that bracket came back short.
+    National Games           96%      NRT                     68%
+    Khelo India Games        92%      Selection Trial          0%
+    National Championship    80%
 
-**A loose end found while checking this.** The Recurve Women Senior
-qualification jumps from rank 15 to rank 17. Rank 16 — whoever beat Tamnna in
-that shoot-off — is not in the extract. Worth finding before trusting the
-cut, because the rank-16 archer *is* the cut.
+**Selection trials print no rank at all.** Their tables carry three score
+groups — Event 1, 2, 3 — and no per-round finishing order, so `_trailing_counts`
+returns nothing rather than inventing one. A NULL here means "the document did
+not print one", never "this archer had no rank". Migration 0020 says so in a
+column comment; keep it that way.
 
-Verified so far: ranks 1, 2, 14, 15, 17, 18 in the Bokaro women's table all
-match the page, and Tamnna returns `printed_rank=17, shoot_off_arrow=8`.
-721 tests pass.
+**The loose end closed.** The Bokaro Recurve Women Senior table jumped rank 15
+to 17, and rank 16 *was* the cut. Pooja, `AAI-8333`, was lost because her id
+printed with a space inside it and `_integer_words` only ever matched a single
+word. The fix joins each word to the one before it. She scored 639, tied
+Tamnna, and **won** the shoot-off 9–8 — so the report's old claim that Tamnna
+was three points short of a cut of 642 was wrong twice over. 47 spaced ids
+across 7 documents came back with her.
+
+**Prefer `printed_rank` over any ordering by total.** The two disagree wherever
+archers tie, which is exactly where a bracket cut is decided.
+
+---
+
+## Still open
+
+**The Neon mirror is stale.** The local archive changed substantially in the
+re-extract and nothing has been pushed since. Run `python -m data_singh`
+(or `python -m analyzer`, which rebuilds the derived outputs first).
+
+**Derived outputs are stale for the same reason** — dossiers, the performance
+workbooks and the Rita reports were all built before the re-extract.
+
+**NRT final ranks, the operator's next task, not started.** NRTs shoot a
+5th–6th place match, an 11th–12th, and so on. Those matches make the finishing
+order computable down to 16th, which qualification rank alone cannot give.
+
+**95 `data_quality_issues` remain**, down from 7,063. The 6,976 that vanished
+were `duplicate_round_robin_match` warnings with a mundane cause: `Complete/`
+held 89 files for 42 distinct documents, so the round-robin sweep read every
+one twice. The data was never wrong — the loader skipped each repeat — but the
+noise buried everything else. `Complete/` is deduped; keep it that way.
 
 ---
 
@@ -163,10 +186,10 @@ Indian archers are linked, and **`v_archer_*` is where they meet** — see item 
 
 ---
 
-## Nothing is in flight
+## Nothing from the sessions below is in flight
 
-The selection-trial extractor that was mid-build at the last handoff is
-finished, loaded and verified. There is no half-done work.
+Everything recorded from here down is finished, loaded and verified. The only
+open work is the four items under **Still open** at the top of this file.
 
 ---
 
