@@ -105,6 +105,13 @@ COLUMNS: tuple[str, ...] = (
     "Score 1",
     "Score 2",
     "Total",
+    # Read off the page, not computed. Ordering by total disagrees with the
+    # document wherever two archers tie, and a bracket cut is exactly where
+    # they do: Paras Hooda is printed 27th and computes as 25th.
+    "Rank",
+    "X",
+    "Tens",
+    "Shoot Off",
 )
 
 #: Columns carrying competition metadata rather than per-athlete data.
@@ -1043,6 +1050,12 @@ class ArcheryResultsExtractor(BaseExtractor):
             "Score 1": group.score_1,
             "Score 2": group.score_2,
             "Total": group.total,  # Always computed, never the printed total.
+            # These four are the opposite: printed, never computed. A row that
+            # did not carry them leaves them blank rather than guessing.
+            "Rank": row.printed_rank,
+            "X": row.x_count,
+            "Tens": row.ten_count,
+            "Shoot Off": row.shoot_off_arrow,
         }
         for name, value in values.items():
             record.set(name, FieldValue(value=value, confidence=1.0, source=source))

@@ -800,6 +800,13 @@ class DatabaseLoader:
                 score_1, score_2,
                 None if distances == 1 else total,
                 name, document_id, self._load_run_id, distances,
+                # Printed, never derived. Absent stays absent: a blank here
+                # means the document did not print one, not that the archer
+                # placed nowhere.
+                parse_int(row.get("Rank")),
+                parse_int(row.get("X")),
+                parse_int(row.get("Tens")),
+                parse_int(row.get("Shoot Off")),
             ))
             if len(batch) >= 1000:
                 loaded += self._flush_qualification(batch)
@@ -817,8 +824,9 @@ class DatabaseLoader:
             cur.executemany(
                 "insert into qualification_results (event_id, athlete_id, round_no, "
                 "score_1, score_2, total, name_as_printed, source_document_id, "
-                "load_run_id, distances_recorded) "
-                "values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) "
+                "load_run_id, distances_recorded, printed_rank, x_count, "
+                "ten_count, shoot_off_arrow) "
+                "values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) "
                 "on conflict (event_id, athlete_id, round_no) do nothing",
                 batch,
             )

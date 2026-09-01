@@ -402,14 +402,25 @@ def read_single_distance(issue: RowIssue) -> AthleteRow | RowIssue:
     for word in issue.integer_words:
         value = int(word.text)
         if MIN_COMPONENT_SCORE <= value <= MAX_SINGLE_DISTANCE:
+            groups = (ScoreGroup(score_1=value, score_2=None,
+                                 positions=(word.x1, 0.0, 0.0)),)
+            # The X, 10 and Rank columns sit to the right of the one score
+            # exactly as they do beside a total, so the same reader finds
+            # them. Without this the single-distance events came back with no
+            # rank at all - which is how Paras Hooda, printed 27th, had none.
+            rank, x_count, ten_count = _trailing_counts(
+                issue.integer_words, groups)
             return AthleteRow(
                 aai_id=issue.aai_id,
                 kid=issue.kid,
                 name=issue.name,
-                groups=(ScoreGroup(score_1=value, score_2=None,
-                                   positions=(word.x1, 0.0, 0.0)),),
+                groups=groups,
                 page=issue.page,
                 raw=issue.raw,
+                printed_rank=rank,
+                x_count=x_count,
+                ten_count=ten_count,
+                shoot_off_arrow=_shoot_off_arrow(issue.raw),
                 from_template=True,
             )
     return issue
@@ -636,16 +647,28 @@ def _integer_words(cells: Sequence[Cell], aai_index: int | None) -> tuple[Word, 
 
     Dates are excluded explicitly: ``22-08-2003`` is a single token that never
     parses as an integer, but the guard makes that intent visible.
+
+    **The id is matched across two words as well as within one.** A few rows
+    print it with a space - ``AAI -8333`` - and testing each word alone finds
+    nothing in either half: ``AAI`` has no digits and ``-8333`` has no prefix.
+    The row then never starts collecting, yields no scores and is dropped
+    whole. That is how Pooja, sixteenth at Bokaro and the archer who took the
+    last place in the bracket by winning a shoot-off, was missing from the
+    archive - and with her the true cut of that event.
     """
     found: list[Word] = []
     seen_id = aai_index is None  # No id to wait for: start collecting at once.
+    previous = ""
 
     for cell in cells[aai_index or 0 :]:
         for word in cell.words:
             token = word.text.strip()
             if not seen_id:
-                if ATHLETE_ID_PATTERN.search(token):
+                joined = f"{previous} {token}".strip()
+                if (ATHLETE_ID_PATTERN.search(token)
+                        or ATHLETE_ID_PATTERN.search(joined)):
                     seen_id = True
+                previous = token
                 continue
             if _DATE_LIKE.match(token):
                 continue

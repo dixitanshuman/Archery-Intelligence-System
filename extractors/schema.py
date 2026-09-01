@@ -463,6 +463,29 @@ SCHEMA = DocumentSchema(
                     "absent when there is no second distance to add",
                     ValidatorSpec("numeric_range", {"min": 0, "max": 1440}),
                 ),
+                # Printed by the document, not derived. Optional because a
+                # multi-round table carries three score groups and no per-round
+                # rank; requiring one there would reject every selection trial.
+                _optional(
+                    "Rank",
+                    "Finishing position as the document printed it",
+                    ValidatorSpec("numeric_range", {"min": 1, "max": 500}),
+                ),
+                _optional(
+                    "X",
+                    "X count - the first tie-break the document applies",
+                    ValidatorSpec("numeric_range", {"min": 0, "max": 144}),
+                ),
+                _optional(
+                    "Tens",
+                    "10 count - the second tie-break",
+                    ValidatorSpec("numeric_range", {"min": 0, "max": 144}),
+                ),
+                _optional(
+                    "Shoot Off",
+                    "The arrow that settled a tie, from a 'SO - 8' marker",
+                    ValidatorSpec("numeric_range", {"min": 0, "max": 10}),
+                ),
             ),
             validators=(ValidatorSpec("non_empty_record"),),
         ),
