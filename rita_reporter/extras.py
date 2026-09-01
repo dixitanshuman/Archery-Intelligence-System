@@ -17,6 +17,7 @@ from datetime import timedelta
 
 from database.connection import fetch_all
 from reporting.competition_extras import (
+    NearMiss,
     AthleteRun, CompetitionExtras, DayConditions, MatchLine, Placing,
 )
 from rita_reporter.selection import Competition
@@ -56,34 +57,77 @@ def build_extras(competition: Competition, aai_ids: set[str], *,
 
 def _add_brackets(competition: Competition, aai_ids: set[str],
                   extras: CompetitionExtras) -> None:
-    """One run per squad entry, with its matches, placing and medal."""
+    """One run per squad entry, with its matches, placing and medal.
+
+    **Entries come from the brackets as well as the qualification.** Starting
+    from `qualification_results` alone assumes every squad member at a
+    competition has a qualification score, which held until Bokaro 2026: its
+    Senior Recurve Men event was shot over a single 70 m distance rather than a
+    720, so the extractor declined those scores - correctly - and three squad
+    members who reached the bracket had no qualification row to be found by.
+    One of them finished fifth, the squad's best result of the competition, and
+    the report did not mention him at all.
+
+    So the two are unioned. An archer with a bracket run and no qualification
+    score is a real thing that happens, and it is exactly the archer whose
+    result matters most.
+    """
     entries = fetch_all("""
+        with participants as (
+            select distinct q.athlete_id, e.event_id
+              from qualification_results q
+              join events e on e.event_id = q.event_id
+             where e.competition_id = %(comp)s
+            union
+            select distinct m.athlete1_id, e.event_id
+              from elimination_matches m
+              join events e on e.event_id = m.event_id
+             where e.competition_id = %(comp)s and m.athlete1_id is not null
+            union
+            select distinct m.athlete2_id, e.event_id
+              from elimination_matches m
+              join events e on e.event_id = m.event_id
+             where e.competition_id = %(comp)s and m.athlete2_id is not null
+        )
         select distinct a.athlete_id, a.aai_id, a.display_name,
                e.event_id, e.bow_style, e.gender, e.age_level,
                (select count(distinct q2.athlete_id)
                   from qualification_results q2
                  where q2.event_id = e.event_id) as entries,
                (select count(*) + 1 from qualification_results q3
-                 where q3.event_id = e.event_id and q3.total > q.total) as seed
-        from qualification_results q
-        join events e on e.event_id = q.event_id
-        join athletes a on a.athlete_id = q.athlete_id
-        where e.competition_id = %s and a.aai_id = any(%s)
+                 where q3.event_id = e.event_id
+                   and q3.total > coalesce(
+                         (select q4.total from qualification_results q4
+                           where q4.event_id = e.event_id
+                             and q4.athlete_id = a.athlete_id), -1)) as seed,
+               exists (select 1 from qualification_results q5
+                        where q5.event_id = e.event_id
+                          and q5.athlete_id = a.athlete_id) as has_qualification
+        from participants p
+        join events e on e.event_id = p.event_id
+        join athletes a on a.athlete_id = p.athlete_id
+        where a.aai_id = any(%(ids)s)
         order by a.display_name
-    """, (competition.competition_id, list(aai_ids)))
+    """, {"comp": competition.competition_id, "ids": list(aai_ids)})
 
     for row in entries:
         run = AthleteRun(
             name=str(row["display_name"]),
             aai_id=str(row["aai_id"] or ""),
             event=f"{row['bow_style']} {row['gender']} {row['age_level']}",
-            seed=row["seed"], entries=row["entries"],
+            seed=row["seed"] if row["has_qualification"] else None,
+            entries=row["entries"],
             expected_matches=extras.expected_matches,
         )
         _attach_matches(run, int(row["event_id"]), int(row["athlete_id"]))
         _attach_placing(run, extras, int(row["event_id"]),
                         int(row["athlete_id"]))
         extras.runs.append(run)
+        # A near miss only means something for someone who shot the
+        # qualification and fell short of the cut. An archer with no
+        # qualification score did not miss the bracket - they reached it.
+        if not run.matches and row["has_qualification"]:
+            _attach_near_miss(extras, row)
 
 
 def _attach_matches(run: AthleteRun, event_id: int, athlete_id: int) -> None:
@@ -166,3 +210,51 @@ def _add_weather(competition: Competition, extras: CompetitionExtras,
         )
         for day in conditions.days
     ]
+
+
+def _attach_near_miss(extras: CompetitionExtras, row: dict) -> None:
+    """Record how far a squad entry fell short of the bracket.
+
+    The cut is read from the bracket itself - the lowest qualification score
+    among the archers who actually appear in it - rather than assumed to be
+    the 16th or 32nd place score. Draw sizes vary by event and a short field
+    is padded with byes, so a positional rule would be wrong exactly where it
+    mattered.
+    """
+    cut = fetch_all("""
+        with in_bracket as (
+            select distinct athlete_id from (
+                select m.athlete1_id as athlete_id from elimination_matches m
+                 where m.event_id = %(event)s
+                union
+                select m.athlete2_id from elimination_matches m
+                 where m.event_id = %(event)s
+            ) both_sides
+            where athlete_id is not null
+        )
+        select min(q.total) as cut_score, count(*) as bracket_size
+        from qualification_results q
+        join in_bracket b on b.athlete_id = q.athlete_id
+        where q.event_id = %(event)s and q.total is not null
+    """, {"event": int(row["event_id"])})
+
+    if not cut or cut[0]["cut_score"] is None:
+        return                       # no bracket for this event at all
+
+    own = fetch_all("""
+        select q.total from qualification_results q
+        where q.event_id = %(event)s and q.athlete_id = %(athlete)s
+    """, {"event": int(row["event_id"]), "athlete": int(row["athlete_id"])})
+    if not own or own[0]["total"] is None:
+        return
+
+    extras.near_misses.append(NearMiss(
+        name=str(row["display_name"]),
+        aai_id=str(row["aai_id"] or ""),
+        event=f"{row['bow_style']} {row['gender']} {row['age_level']}",
+        total=int(own[0]["total"]),
+        listed=int(row["seed"]),
+        cut_score=int(cut[0]["cut_score"]),
+        field=int(row["entries"]),
+        bracket_size=int(cut[0]["bracket_size"]),
+    ))

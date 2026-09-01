@@ -48,6 +48,9 @@ __all__ = [
     "ColumnTemplate",
     "parse_row",
     "find_score_groups",
+    "heading_shows_single_distance",
+    "read_single_distance",
+    "MAX_SINGLE_DISTANCE",
     "build_template",
 ]
 
@@ -57,6 +60,16 @@ MIN_COMPONENT_SCORE = 150
 
 #: Upper bound for a single score column, allowing for 72-arrow columns.
 MAX_COMPONENT_SCORE = 720
+
+#: One distance is 36 arrows, so 360 is its ceiling. Used only when a page's
+#: heading has already proved there is a single distance column.
+MAX_SINGLE_DISTANCE = 360
+
+#: A qualification heading naming one distance and no second, and no total.
+#: Both halves matter: "Mtrs-I" alone would also match the first heading line of
+#: an ordinary 720 table, whose "Mtrs-II" and "Total" sit on the line below.
+_DISTANCE_HEADING = re.compile(r"Mtrs\s*-?\s*I(?![I])", re.IGNORECASE)
+_SECOND_DISTANCE = re.compile(r"Mtrs\s*-?\s*II|Total", re.IGNORECASE)
 
 #: How alike the two halves of a score group must be. An archer's two distances
 #: rarely differ by more than a few percent, so half is a generous floor that
@@ -108,10 +121,17 @@ _MIN_HEADER_WORDS = 2
 
 @dataclass(frozen=True, slots=True)
 class ScoreGroup:
-    """One round's scores: two components and their computed total."""
+    """One round's scores: two components and their computed total.
+
+    A group normally has two halves. Where a competition shot only the first
+    distance - Bokaro 2026 lost its second to weather - ``score_2`` is None and
+    :attr:`total` is None with it. That round is a true record of what the
+    archer shot and is not comparable with a 720, so the absence of a total is
+    the signal that keeps it out of every average.
+    """
 
     score_1: int
-    score_2: int
+    score_2: int | None
     #: Right edges of the three source words. Right edges, not left: these
     #: columns are right-aligned, so a one-digit "0" shares its right edge with
     #: a three-digit score but starts ~7pt further along.
@@ -120,14 +140,25 @@ class ScoreGroup:
     printed_total: int | None = None
 
     @property
-    def total(self) -> int:
-        """Always computed, never read from the printed total column."""
+    def total(self) -> int | None:
+        """Always computed, never read from the printed total column.
+
+        None for a single-distance round: there is no total to compute, and
+        returning the one distance would let a 340 pass for a 720.
+        """
+        if self.score_2 is None:
+            return None
         return self.score_1 + self.score_2
+
+    @property
+    def distances_recorded(self) -> int:
+        return 1 if self.score_2 is None else 2
 
     @property
     def disagrees_with_source(self) -> bool:
         """True when the document's printed total is not the sum of its parts."""
-        return self.printed_total is not None and self.printed_total != self.total
+        return (self.printed_total is not None and self.total is not None
+                and self.printed_total != self.total)
 
 
 @dataclass(frozen=True, slots=True)
@@ -331,6 +362,45 @@ def apply_template(issue: RowIssue, template: ColumnTemplate) -> AthleteRow | Ro
         raw=issue.raw,
         from_template=True,
     )
+
+
+def heading_shows_single_distance(lines: Sequence[str]) -> bool:
+    """Does this page's column heading name one distance and no total?
+
+    The guard that makes single-distance reading safe. A 720 table always
+    prints a second distance or a total, so a heading carrying neither is
+    positive evidence rather than an absence of evidence - and without it,
+    reading "the first big integer" would strip the second half off every
+    ordinary row in the archive.
+    """
+    text = " ".join(lines)
+    return bool(_DISTANCE_HEADING.search(text)) and not _SECOND_DISTANCE.search(text)
+
+
+def read_single_distance(issue: RowIssue) -> AthleteRow | RowIssue:
+    """Recover a row that carries one distance and no total.
+
+    Called only for pages `heading_shows_single_distance` has already accepted.
+    The score is the first integer large enough to be one - the tens count, the
+    X count and the rank that follow it are all far smaller - and it is stored
+    with no second half, so the round can never be summed or averaged as a 720.
+    """
+    if not issue.integer_words:
+        return issue
+    for word in issue.integer_words:
+        value = int(word.text)
+        if MIN_COMPONENT_SCORE <= value <= MAX_SINGLE_DISTANCE:
+            return AthleteRow(
+                aai_id=issue.aai_id,
+                kid=issue.kid,
+                name=issue.name,
+                groups=(ScoreGroup(score_1=value, score_2=None,
+                                   positions=(word.x1, 0.0, 0.0)),),
+                page=issue.page,
+                raw=issue.raw,
+                from_template=True,
+            )
+    return issue
 
 
 def _word_at(words: Sequence[Word], x: float) -> Word | None:

@@ -73,6 +73,8 @@ from extractors.archery.rows import (
     ScoreGroup,
     apply_template,
     build_template,
+    heading_shows_single_distance,
+    read_single_distance,
     has_data_at_score_columns,
     parse_row,
 )
@@ -473,6 +475,12 @@ class ArcheryResultsExtractor(BaseExtractor):
         rows: list[AthleteRow] = []
         pending: list[tuple[_Heading, RowIssue]] = []
 
+        # Whether this page's column heading names one distance and no total.
+        # Decided from the heading before any row is read, because it is the
+        # only safe licence for taking a lone integer as a score.
+        single_distance = heading_shows_single_distance(
+            [line.text for line in group_lines(words)])
+
         for line in group_lines(words):
             text = line.text.strip()
             if not text:
@@ -512,6 +520,20 @@ class ArcheryResultsExtractor(BaseExtractor):
                 # Otherwise the archer has no scores recorded at all: drop the
                 # row rather than raise a question about blank cells.
             events = rebuilt
+
+        # A page whose heading proves a single distance has no two-half
+        # arithmetic to find and no template to learn, so every row above
+        # arrives here unresolved. Reading them is the difference between
+        # storing the event and losing it: Bokaro 2026 lost 80 senior men this
+        # way, silently, because the pass above treats an unresolved row as a
+        # blank cell.
+        if single_distance:
+            recovered: list[tuple[_Heading, bool, object]] = []
+            for heading, opens, item in events:
+                if isinstance(item, RowIssue):
+                    item = read_single_distance(item)
+                recovered.append((heading, opens, item))
+            events = recovered
 
         return events, current, current_raw
 
@@ -937,6 +959,10 @@ class ArcheryResultsExtractor(BaseExtractor):
         six hundred rows of the document usable.
         """
         for label, value in (("Score 1", group.score_1), ("Score 2", group.score_2)):
+            # A single-distance round has no second half to check. It is absent
+            # by design, not misread, so there is nothing to ask about.
+            if value is None:
+                continue
             if 0 <= value <= MAX_COMPONENT_SCORE:
                 continue
 

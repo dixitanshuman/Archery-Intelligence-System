@@ -781,10 +781,18 @@ class DatabaseLoader:
                 continue
             self._seen_qual[seen_key] = name
 
+            # A round with a first distance and no second is a half round -
+            # Bokaro 2026 lost its second to weather. It is stored, because it
+            # happened, with no total: `total` is what every average reads, and
+            # a 340 sitting there would pass for a 720 everywhere downstream.
+            score_1 = parse_int(row.get("Score 1"))
+            score_2 = parse_int(row.get("Score 2"))
+            distances = 1 if (score_1 is not None and score_2 is None) else 2
             batch.append((
                 event_id, athlete_id, round_no,
-                parse_int(row.get("Score 1")), parse_int(row.get("Score 2")),
-                total, name, document_id, self._load_run_id,
+                score_1, score_2,
+                None if distances == 1 else total,
+                name, document_id, self._load_run_id, distances,
             ))
             if len(batch) >= 1000:
                 loaded += self._flush_qualification(batch)
@@ -802,7 +810,8 @@ class DatabaseLoader:
             cur.executemany(
                 "insert into qualification_results (event_id, athlete_id, round_no, "
                 "score_1, score_2, total, name_as_printed, source_document_id, "
-                "load_run_id) values (%s,%s,%s,%s,%s,%s,%s,%s,%s) "
+                "load_run_id, distances_recorded) "
+                "values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) "
                 "on conflict (event_id, athlete_id, round_no) do nothing",
                 batch,
             )

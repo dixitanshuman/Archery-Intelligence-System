@@ -30,6 +30,7 @@ from dataclasses import dataclass, field
 from html import escape
 
 __all__ = [
+    "NearMiss",
     "MatchLine", "AthleteRun", "Placing", "DayConditions", "CompetitionExtras",
     "EXTRAS_CSS", "extras_sections", "extras_count",
 ]
@@ -138,10 +139,47 @@ class DayConditions:
 
 
 @dataclass(slots=True)
+class NearMiss:
+    """A squad entry that qualified but did not make the bracket.
+
+    Worth a section of its own. "No squad member reached the knockout" is a
+    fact a coach can do nothing with; "two of them tied the cut score and lost
+    the countback on tens" is a fact about arrow quality that they can.
+    """
+
+    name: str
+    aai_id: str
+    event: str
+    total: int
+    listed: int          # position by score, ties sharing a number
+    cut_score: int       # the lowest score that did reach the bracket
+    field: int
+    bracket_size: int
+
+    @property
+    def margin(self) -> int:
+        """Points behind the cut. Zero means a countback decided it."""
+        return max(0, self.cut_score - self.total)
+
+    @property
+    def lost_countback(self) -> bool:
+        return self.total >= self.cut_score
+
+    @property
+    def verdict(self) -> str:
+        if self.lost_countback:
+            return "tied the cut, lost on countback"
+        if self.margin <= 3:
+            return f"{self.margin} point{'' if self.margin == 1 else 's'} short"
+        return f"{self.margin} points short"
+
+
+@dataclass(slots=True)
 class CompetitionExtras:
     """Everything these sections need, or clear reasons they are absent."""
 
     runs: list[AthleteRun] = field(default_factory=list)
+    near_misses: list[NearMiss] = field(default_factory=list)
     placings: list[Placing] = field(default_factory=list)
     days: list[DayConditions] = field(default_factory=list)
     place: str = ""
@@ -154,6 +192,10 @@ class CompetitionExtras:
     @property
     def has_brackets(self) -> bool:
         return any(run.matches for run in self.runs)
+
+    @property
+    def has_near_misses(self) -> bool:
+        return bool(self.near_misses)
 
     @property
     def has_placings(self) -> bool:
@@ -181,6 +223,17 @@ class CompetitionExtras:
 #: main stylesheet stays the qualification report's, and appended after it so
 #: the shared variables are already defined.
 EXTRAS_CSS = """
+.nearmiss { width: 100%; border-collapse: collapse; margin-top: 3mm;
+  font-size: 9pt; }
+.nearmiss th { text-align: left; font-size: 7.4pt; text-transform: uppercase;
+  letter-spacing: .6px; color: #8d8677; font-weight: 600;
+  border-bottom: 1px solid #e8e3d6; padding: 0 3mm 1.4mm 0; }
+.nearmiss td { padding: 1.8mm 3mm 1.8mm 0; border-bottom: 1px solid #f1ece0; }
+.nearmiss td.who { font-weight: 600; }
+.nearmiss td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.nearmiss td.verdict { color: #5b564c; }
+.nearmiss td.verdict.tie { color: #b8322a; font-weight: 600; }
+
 .runs { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; margin-top: 3mm; }
 .run { border: 0.3mm solid var(--rule); border-radius: 1.4mm; padding: 3mm 3.4mm;
        break-inside: avoid; }
@@ -272,6 +325,69 @@ def _run_card(run: AthleteRun) -> str:
         f'<div class="rmeta">{_e(seed)} &middot; {_e(finish)} &middot; '
         f"{run.wins}W&ndash;{run.losses}L {_medal_pill(run.medal)}</div>"
         f'<div class="path">{"".join(steps)}</div>{counted}{note}</div>')
+
+
+def _near_miss_section(extras: CompetitionExtras, mark: str,
+                       number: int) -> str:
+    """How close the squad came, when none of it reached a bracket."""
+    misses = sorted(extras.near_misses, key=lambda m: (m.margin, -m.total))
+    if not misses:
+        return ""
+
+    countbacks = [m for m in misses if m.lost_countback]
+    within_three = [m for m in misses if not m.lost_countback and m.margin <= 3]
+    closest = misses[0]
+
+    tiles = [
+        ("Squad entries", str(len(misses)), "none reached the bracket"),
+        ("Closest to the cut", closest.verdict, _shorten_name(closest.name)),
+        ("Lost on countback", str(len(countbacks)),
+         "tied the cut score" if countbacks else "none"),
+        ("Within three points", str(len(within_three)), "of the last slot"),
+    ]
+    tile_html = "".join(
+        f'<div class="tile"><div class="label">{_e(label)}</div>'
+        f'<div class="value">{_e(value)}</div><div class="sub">{_e(sub)}</div></div>'
+        for label, value, sub in tiles)
+
+    rows = "".join(
+        f"<tr><td class=\"who\">{_e(m.name)}</td>"
+        f"<td>{_e(m.event)}</td>"
+        f"<td class=\"num\">{m.total}</td>"
+        f"<td class=\"num\">{m.listed} of {m.field}</td>"
+        f"<td class=\"num\">{m.cut_score}</td>"
+        f"<td class=\"verdict{' tie' if m.lost_countback else ''}\">"
+        f"{_e(m.verdict)}</td></tr>"
+        for m in misses)
+
+    note = (
+        "A countback loss is decided on tens and Xs, not on the total. Two "
+        "archers on the same score are separated by how many of their arrows "
+        "found the middle - which is a coachable difference, and not one the "
+        "score column shows."
+        if countbacks else
+        "The cut is the lowest qualification score that reached the bracket "
+        "in that event."
+    )
+
+    return f"""
+    <section class="extras">
+      <h2><span class="num">{number}</span> Knockout stage &mdash; how close
+        the squad came</h2>
+      <div class="tiles">{tile_html}</div>
+      <table class="nearmiss">
+        <thead><tr><th>Athlete</th><th>Event</th><th>Score</th>
+          <th>Placed</th><th>Cut</th><th>Outcome</th></tr></thead>
+        <tbody>{rows}</tbody>
+      </table>
+      <p class="note">{_e(note)}</p>
+      {mark}
+    </section>"""
+
+
+def _shorten_name(name: str) -> str:
+    parts = name.split()
+    return f"{parts[0]} {parts[-1]}" if len(parts) > 2 else name
 
 
 def _elimination_section(extras: CompetitionExtras, mark: str,
@@ -495,7 +611,8 @@ def extras_count(extras: CompetitionExtras | None) -> int:
         return 0
     # The conditions section is always written - when weather is unavailable it
     # says so, which is the point.
-    return (int(extras.has_brackets) + int(extras.has_placings) + 1)
+    return (int(extras.has_brackets) + int(extras.has_near_misses)
+            + int(extras.has_placings) + 1)
 
 
 def extras_sections(extras: CompetitionExtras, mark: str,
@@ -505,7 +622,11 @@ def extras_sections(extras: CompetitionExtras, mark: str,
         return ""
     out: list[str] = []
     number = first_number
-    for builder in (_elimination_section, _placings_section, _weather_section):
+    # Near misses are their own section, not a fallback. Three archers
+    # reaching the bracket does not make the other six missing it by a
+    # countback less worth reporting - at Bokaro both were true at once.
+    for builder in (_elimination_section, _near_miss_section,
+                    _placings_section, _weather_section):
         html = builder(extras, mark, number)
         if html:
             out.append(html)
