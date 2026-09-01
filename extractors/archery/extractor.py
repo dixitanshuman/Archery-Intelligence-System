@@ -257,6 +257,8 @@ class ArcheryResultsExtractor(BaseExtractor):
         roster_path: Path | None = None,
     ) -> None:
         self._column_gap = column_gap
+        #: heading -> rows discarded unread, for the guard below.
+        self._dropped_rows: dict[str, int] = {}
         # Twelve thousand rows, and only needed to check a heading against the
         # archers under it, so it is read on first use and kept for the run.
         # Without a path the check is simply not made: an extractor built by a
@@ -314,6 +316,7 @@ class ArcheryResultsExtractor(BaseExtractor):
             # operator is asked the question that actually matters: should this
             # file be moved to Complete?
             supplied = dict(answers or {})
+            self._dropped_rows = {}
             sections, skipped, ambiguity = self._collect_sections(document, supplied)
 
             if not ambiguity and not any(s.rows for s in sections):
@@ -362,6 +365,7 @@ class ArcheryResultsExtractor(BaseExtractor):
                 return self._ask(result, document, emit_questions)
 
             self._report_skipped(skipped, result)
+            self._report_unreadable(sections, result)
 
         result.duration_seconds = timer.seconds
         result.metadata["result_pages"] = sorted(
@@ -430,6 +434,13 @@ class ArcheryResultsExtractor(BaseExtractor):
                     continue
 
                 if not isinstance(item, AthleteRow):
+                    # A RowIssue that got this far was never resolved. One is
+                    # an archer with blank cells and is not worth a word; a
+                    # whole heading of them is a table nobody could read, and
+                    # that distinction is only visible in the count.
+                    if isinstance(item, RowIssue) and isinstance(heading, EventHeading):
+                        self._dropped_rows[heading.raw] = (
+                            self._dropped_rows.get(heading.raw, 0) + 1)
                     continue
 
                 if heading is None:
@@ -517,8 +528,6 @@ class ArcheryResultsExtractor(BaseExtractor):
                     item, template
                 ):
                     rebuilt.append((heading, opens, retried))
-                # Otherwise the archer has no scores recorded at all: drop the
-                # row rather than raise a question about blank cells.
             events = rebuilt
 
         # A page whose heading proves a single distance has no two-half
@@ -1046,6 +1055,54 @@ class ArcheryResultsExtractor(BaseExtractor):
         return record
 
     # -- reporting ---------------------------------------------------------
+
+    def _report_unreadable(self, sections, result: ExtractionResult) -> None:
+        """Warn about a heading whose rows were all discarded unread.
+
+        The guard that makes silent loss impossible. One discarded row is an
+        archer with blank cells and is not worth a word. A heading where every
+        row was discarded and none survived is a table the extractor could not
+        read, and dropping that quietly is how Bokaro 2026 lost 80 senior men:
+        the event vanished, the document reported 64 warnings, and not one was
+        about the missing half of the competition.
+
+        Judged on the counts rather than on the sections, because a section is
+        only built from rows that survived - a table that lost all of its rows
+        leaves no section behind to inspect.
+
+        Reported as an ERROR. A whole table is not a blemish on an otherwise
+        good extraction; it is a hole in the archive.
+        """
+        # Summed, not assigned. One heading can open several sections - a
+        # qualification table and the bracket pages that repeat its title - and
+        # a dict comprehension keeps only the last, which is usually the
+        # scoreless one. That reported eleven healthy events as unreadable.
+        survived: dict[str, int] = {}
+        for section in sections:
+            raw = getattr(section.heading, "raw", "")
+            survived[raw] = survived.get(raw, 0) + sum(
+                1 for row in getattr(section, "rows", ())
+                if getattr(row, "groups", ()))
+        for raw, dropped in sorted(self._dropped_rows.items()):
+            if survived.get(raw):
+                continue                     # some rows read: ordinary blanks
+            result.issues.append(
+                ValidationIssue(
+                    code="section_yielded_no_scores",
+                    message=(
+                        f"section {raw!r} had {dropped} athlete row(s) and not "
+                        f"one produced a score. The table was found but could "
+                        f"not be read, so the whole event is missing from the "
+                        f"archive"
+                    ),
+                    severity=Severity.ERROR,
+                    record_type=RECORD_TYPE,
+                )
+            )
+            logger.error(
+                "Section %r yielded no scores from %d row(s)", raw, dropped,
+                extra={"event": "archery.section_unreadable"},
+            )
 
     @staticmethod
     def _report_skipped(skipped: dict[str, str], result: ExtractionResult) -> None:
