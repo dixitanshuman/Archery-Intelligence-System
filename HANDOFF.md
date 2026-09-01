@@ -53,9 +53,32 @@ archers tie, which is exactly where a bracket cut is decided.
 
 ## Still open
 
-**The Neon mirror is stale.** The local archive changed substantially in the
-re-extract and nothing has been pushed since. Run `python -m data_singh`
-(or `python -m analyzer`, which rebuilds the derived outputs first).
+**The Neon mirror is stale, and Data Singh cannot fix it.** Migration 0020 has
+been applied to the cloud, so there is no schema drift left - but the sync
+still fails, and the reason matters.
+
+**A full re-extract renumbers every surrogate id.** Athlete `AAI-011881` is
+12536 here and 12552 there. Data Singh's staging merge matches on the primary
+key, so a row whose id moved collides on the table's *other* unique
+constraint - `athletes_aai_id_key`, `source_documents_sha256_key`,
+`competitions_scope_name_comp_date_key` - and the children then break on
+foreign keys pointing at ids the cloud has never had. 8 of 15 tables
+refreshed, 7 failed. Its incremental path is for appends and edits, not this.
+
+**The fix is a full rebuild, and the cloud must be emptied first.**
+`migrate_to_cloud.py` calls `pg_restore` **without `--clean`** because it was
+written to fill an empty database; run it over a populated cloud and every row
+duplicates or collides. So:
+
+    drop schema public cascade; create schema public;   -- on the cloud
+    python migrate_to_cloud.py
+
+That drop is destructive and needs the operator's approval - it was blocked by
+the permission classifier and is why the mirror is still stale. It is safe in
+substance: the cloud is a read replica holding nothing that is not derivable
+from local, and Data Singh reported no orphan tables. Phase 1 is 67 MB;
+`wa_match_arrows` is a further 118 MB; `wa_qualification_arrows` (345 MB) is
+not mirrored at all.
 
 **Derived outputs are stale for the same reason** — dossiers, the performance
 workbooks and the Rita reports were all built before the re-extract.
