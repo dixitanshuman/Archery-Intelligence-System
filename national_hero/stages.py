@@ -103,6 +103,12 @@ CORRECTIONS: tuple[Stage, ...] = (
     Stage("derive medals", [PYTHON, "derive_medals.py"],
           "gold, silver and bronze read from each bracket's final; "
           "re-extraction resets them and they do not come back on their own"),
+    # After the medals, because it fills the places below them and leaves any
+    # position already recorded alone - including the three the medals stage
+    # has just derived.
+    Stage("derive NRT placings", [PYTHON, "derive_nrt_placings.py"],
+          "4th to 16th read from the placement matches a ranking tournament "
+          "shoots; reset by re-extraction exactly as the medals are"),
 )
 
 #: The refresh. `--refresh`, never `--load`: a plain load can add and correct
