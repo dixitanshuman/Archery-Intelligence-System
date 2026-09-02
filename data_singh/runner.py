@@ -94,6 +94,24 @@ class Plan:
         return [t for t in self.tables if t.differs]
 
     @property
+    def shrunk(self) -> list[TableState]:
+        """Tables holding fewer rows here than there.
+
+        **This sync cannot delete.** It adds and it updates; a row that is gone
+        from the local archive stays in the cloud forever. So a table that has
+        shrunk cannot be reconciled by copying, and trying is worse than
+        refusing: on 2026-09-02 removing eighteen duplicate athletes renumbered
+        every athlete above them, thirteen child tables were refreshed with the
+        new numbering, and `athletes` then failed on its unique key - leaving a
+        cloud whose `qualification_results` pointed at the old ids. Nothing was
+        orphaned, because the stale rows were still there to be found, so every
+        foreign key held and every row resolved to the wrong archer.
+        """
+        return [t for t in self.tables
+                if not t.excluded and t.cloud_rows is not None
+                and t.local_rows < t.cloud_rows]
+
+    @property
     def blocked(self) -> bool:
         return bool(self.missing_migrations)
 
@@ -254,6 +272,25 @@ def sync(*, dry_run: bool = False, force_all: bool = False,
             print(f"    {version}")
         print("\n  Its tables are the wrong shape, so rows would either be "
               "rejected\n  or written into a stale schema. Rebuild it:\n")
+        print("    python migrate_to_cloud.py\n")
+        return 1
+
+    # Before anything is copied. Refusing half way through is what did the
+    # damage last time: the children went over with the new ids and the parent
+    # did not, and the mirror was silently wrong rather than visibly broken.
+    if plan.shrunk:
+        print("ROWS HAVE BEEN DELETED LOCALLY - nothing copied.\n")
+        for table in plan.shrunk:
+            print(f"    {table.name:<28} {table.cloud_rows:,} there, "
+                  f"{table.local_rows:,} here")
+        print("\n  This sync adds and updates; it cannot delete, so those rows"
+              "\n  would survive in the cloud. Worse, deleting rows renumbers"
+              "\n  the ids above them, and a mirror that took the new numbering"
+              "\n  into the children while keeping the old parents resolves"
+              "\n  every reference to the wrong row - with no broken foreign"
+              "\n  key to show for it. Rebuild instead:\n")
+        print("    drop schema public cascade; create schema public;"
+              "   -- on the cloud")
         print("    python migrate_to_cloud.py\n")
         return 1
 
