@@ -53,32 +53,34 @@ archers tie, which is exactly where a bracket cut is decided.
 
 ## Still open
 
-**The Neon mirror is stale, and Data Singh cannot fix it.** Migration 0020 has
-been applied to the cloud, so there is no schema drift left - but the sync
-still fails, and the reason matters.
+**The Neon mirror is rebuilt and verified**, 2026-09-02. 170 MB of 512 MB
+(33%). Data Singh reports 0 of 29 tables differing: 27 by content checksum,
+`wa_match_arrows` (1.06M rows) on row count alone because it is past
+`CHECKSUM_ROW_LIMIT`, and `wa_qualification_arrows` (2.9M rows) not mirrored
+by decision - it is what keeps the archive inside the free tier.
 
-**A full re-extract renumbers every surrogate id.** Athlete `AAI-011881` is
-12536 here and 12552 there. Data Singh's staging merge matches on the primary
-key, so a row whose id moved collides on the table's *other* unique
-constraint - `athletes_aai_id_key`, `source_documents_sha256_key`,
-`competitions_scope_name_comp_date_key` - and the children then break on
-foreign keys pointing at ids the cloud has never had. 8 of 15 tables
-refreshed, 7 failed. Its incremental path is for appends and edits, not this.
-
-**The fix is a full rebuild, and the cloud must be emptied first.**
-`migrate_to_cloud.py` calls `pg_restore` **without `--clean`** because it was
-written to fill an empty database; run it over a populated cloud and every row
-duplicates or collides. So:
+**What that rebuild taught, and it will recur.** A full re-extract reassigns
+every surrogate id: athlete `AAI-011881` was 12536 here and 12552 there. Data
+Singh's staging merge matches on the primary key, so a row whose id moved
+collides on the table's *other* unique constraint - `athletes_aai_id_key`,
+`source_documents_sha256_key`, the competition business key - and the children
+then break on foreign keys to ids the cloud has never had. 8 of 15 tables
+refreshed, 7 failed. **Its incremental path is for appends and edits, not for
+a re-extract.** After one, rebuild:
 
     drop schema public cascade; create schema public;   -- on the cloud
     python migrate_to_cloud.py
 
-That drop is destructive and needs the operator's approval - it was blocked by
-the permission classifier and is why the mirror is still stale. It is safe in
-substance: the cloud is a read replica holding nothing that is not derivable
-from local, and Data Singh reported no orphan tables. Phase 1 is 67 MB;
-`wa_match_arrows` is a further 118 MB; `wa_qualification_arrows` (345 MB) is
-not mirrored at all.
+The drop is not optional: `migrate_to_cloud.py` calls `pg_restore` **without
+`--clean`**, having been written to fill an empty database, so over a
+populated cloud every row either duplicates or collides.
+
+**Schema drift is a separate and cheaper problem.** Data Singh refuses to copy
+anything while the cloud is missing a migration. Where the migration is purely
+additive - 0020 was - apply just that one to the cloud through the project's
+own `discover()`, so the recorded checksum matches. Refuse to auto-apply
+anything carrying `drop column`, `drop table`, `drop constraint`, `truncate`
+or `delete from`.
 
 **Derived outputs are stale for the same reason** — dossiers, the performance
 workbooks and the Rita reports were all built before the re-extract.
