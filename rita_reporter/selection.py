@@ -175,10 +175,18 @@ def latest_competition() -> Competition | None:
 
 
 def competition_by_name(fragment: str) -> Competition | None:
-    """A named competition, for re-running a report on something specific."""
+    """A named competition, for re-running a report on something specific.
+
+    **The venue is matched as well as the name**, because the name often does
+    not identify one competition. Three documents are called "2nd NTPC National
+    Ranking Archery Tournament"; what tells them apart is Dehradun, Nadiad and
+    Bokaro, and the venue is how an operator refers to them. The most recent
+    match wins, as it did before.
+    """
     rows = fetch_all(
-        _COMPETITION_SQL + " and c.name ilike %s order by c.comp_date desc limit 1",
-        (f"%{fragment}%",))
+        _COMPETITION_SQL + " and (c.name ilike %s or c.venue ilike %s)"
+        " order by c.comp_date desc limit 1",
+        (f"%{fragment}%", f"%{fragment}%"))
     return _competition_from(rows[0]) if rows else None
 
 
