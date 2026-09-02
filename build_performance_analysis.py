@@ -168,7 +168,8 @@ def main(argv: list[str] | None = None) -> int:
     for book in output.workbooks:
         target = results_dir / book.group.filename
         try:
-            path = write_workbook(book, target, dropped, conflicts)
+            path = write_workbook(book, target, dropped, conflicts,
+                                  run_notes=output.notes)
         except PermissionError:
             # Almost always the file open in Excel. Say so plainly and keep
             # going, so one locked workbook does not cost the other two.

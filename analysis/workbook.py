@@ -101,13 +101,15 @@ def _gender(value: str) -> str:
     return ""
 
 
-def _write_header(sheet: Worksheet, columns: Sequence[str]) -> None:
+def _write_header(sheet: Worksheet, columns: Sequence[str], row: int = 1) -> None:
     for index, name in enumerate(columns, start=1):
-        cell = sheet.cell(row=1, column=index, value=name)
+        cell = sheet.cell(row=row, column=index, value=name)
         cell.fill = _HEADER_FILL
         cell.font = _HEADER_FONT
         cell.alignment = _HEADER_ALIGN
-    sheet.freeze_panes = "B2"
+    # Freeze below the header wherever it ended up, so run notes above it stay
+    # on screen with the table.
+    sheet.freeze_panes = f"B{row + 1}"
 
 
 def _write_main_sheet(sheet: Worksheet, data: WorkbookData) -> None:
@@ -146,12 +148,27 @@ _REPORT_COLUMNS: tuple[str, ...] = (
 )
 
 
-def _write_report_sheet(sheet: Worksheet, data: WorkbookData) -> None:
-    """How each athlete was matched, categorised and benchmarked."""
-    _write_header(sheet, _REPORT_COLUMNS)
+def _write_report_sheet(sheet: Worksheet, data: WorkbookData,
+                        run_notes: Sequence[str] = ()) -> None:
+    """How each athlete was matched, categorised and benchmarked.
+
+    *run_notes* describe the whole run rather than one athlete - which scores
+    were in scope, and why. They go above the table, because a reader who does
+    not know a two-year window was applied will read every number here as
+    covering the archive.
+    """
+    first = 1
+    for note in run_notes:
+        cell = sheet.cell(row=first, column=1, value=note)
+        cell.font = Font(bold=True)
+        first += 1
+    if run_notes:
+        first += 1                              # a blank row before the table
+
+    _write_header(sheet, _REPORT_COLUMNS, row=first)
     order = {c.key: i for i, c in enumerate(data.competitions)}
 
-    for row_index, athlete in enumerate(data.athletes, start=2):
+    for row_index, athlete in enumerate(data.athletes, start=first + 1):
         ordered = sorted(athlete.scores_by_competition.items(), key=lambda kv: order.get(kv[0], 0))
         values = (
             athlete.name,
@@ -205,12 +222,14 @@ def write_workbook(
     path: Path,
     dropped: Sequence[DroppedScore] = (),
     conflicts: Sequence[Any] = (),
+    run_notes: Sequence[str] = (),
 ) -> Path:
     """Write one distance's performance analysis to *path*."""
     workbook = Workbook()
     _write_main_sheet(workbook.active, data)
     workbook.active.title = "Sheet1"
-    _write_report_sheet(workbook.create_sheet("Athlete Report"), data)
+    _write_report_sheet(workbook.create_sheet("Athlete Report"), data,
+                        run_notes)
 
     athlete_ids = {a.aai_id for a in data.athletes}
     relevant = [item for item in dropped if item.aai_id in athlete_ids]
