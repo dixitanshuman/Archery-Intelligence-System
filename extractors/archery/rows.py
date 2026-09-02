@@ -517,13 +517,21 @@ def parse_row(line: Line, *, column_gap: float) -> AthleteRow | RowIssue | None:
     )
 
 
-#: "SO - 8", "SO-8", "S.O. 8" - the arrow that decided a tie.
-_SHOOT_OFF = re.compile(r"\bS\.?\s*O\.?\s*-?\s*(\d{1,2})\b", re.IGNORECASE)
+#: "SO - 8", "SO-8", "S.O. 8", "(SO=10)" - the arrow that decided a tie.
+#: The separator varies by document and the equals form is not rare: across the
+#: first twelve documents alone, 21 of 142 markers are written "SO=10", "so=10"
+#: or "SO =10", and every one of them was missed while this matched only "-".
+_SHOOT_OFF = re.compile(r"\bS\.?\s*O\.?\s*[-=:]?\s*(\d{1,2})\b", re.IGNORECASE)
 
 
 def _shoot_off_arrow(text: str) -> int | None:
     match = _SHOOT_OFF.search(text)
     return int(match.group(1)) if match else None
+
+
+#: The longest round in this archive is 90 arrows, so an X or 10 count above
+#: it is a column misread rather than a tally.
+_MAX_ARROWS = 90
 
 
 def _trailing_counts(
@@ -538,19 +546,34 @@ def _trailing_counts(
 
     Only for a single-group row. A multi-round table carries three groups and
     no per-round rank, and guessing at one would invent a placing.
+
+    **The rank runs out before the X and 10 do.** Most documents print a rank
+    only down to the bracket cut: below it the row still carries its X and 10
+    and the rank column is simply empty, or holds a "(SO=10)" marker for an
+    archer who tied the cut. Requiring all three threw away both counts on
+    every row below the cut - 9,211 rows of the archive, against 6,346 kept.
+    So two trailing integers are read as X and 10 with no rank, which is what
+    the page says, and only the rank is left unknown.
     """
     if len(groups) != 1:
         return None, None, None
     rightmost = max(groups[0].positions)
     after = [int(w.text) for w in integer_words if w.x1 > rightmost + 0.5]
-    if len(after) < 3:
+    if len(after) < 2:
         return None, None, None
-    x_count, ten_count, rank = after[0], after[1], after[2]
+    x_count, ten_count = after[0], after[1]
+    # Both are counts of arrows in one round, so a value beyond any round in
+    # this archive means the column was misread and neither can be trusted.
+    if not (0 <= x_count <= _MAX_ARROWS and 0 <= ten_count <= _MAX_ARROWS):
+        return None, None, None
+    if len(after) < 3:
+        return None, x_count, ten_count
     # A rank is a position in a field, not a score. Anything larger than the
     # biggest field in this archive is a misread column, and a zero is not a
-    # placing at all.
+    # placing at all. The counts stay: they are positionally sound either way.
+    rank = after[2]
     if not 1 <= rank <= 500:
-        return None, None, None
+        return None, x_count, ten_count
     return rank, x_count, ten_count
 
 
