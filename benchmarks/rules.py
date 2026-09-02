@@ -62,6 +62,16 @@ class CompetitionSource:
 
 
 #: Senior scores come from three sources, junior and sub junior from one.
+#:
+#: **These counts are not a time window, and are deliberately not one.** The
+#: archers' own analysis looks back two years
+#: (:data:`analysis.scoring.RECENT_YEARS`); the benchmarks it measures them
+#: against do not, and the asymmetry is the operator's decision, confirmed
+#: 2026-09-02. A benchmark is the standard a rank is worth, and it is built
+#: from the last N runnings of an event so that it means the same thing every
+#: year - three Olympics is twelve years by definition. Putting a two-year
+#: window on it would leave the Olympic rows empty three years in four and
+#: quietly redefine the scale whenever a cycle fell outside it.
 SOURCES: Final[tuple[CompetitionSource, ...]] = (
     CompetitionSource("Olympics", "Summer Olympic Games", 3, frozenset({SENIOR})),
     CompetitionSource(

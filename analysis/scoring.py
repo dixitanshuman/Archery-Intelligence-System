@@ -88,6 +88,11 @@ LATEST_N = 4
 #: season shot years ago goes on pulling a current number down for as long as
 #: the archive holds it, and Potential can report a peak the archer has not
 #: been near since. Set by the operator, 2026-09-02.
+#:
+#: This bounds the *archers'* scores only. The benchmark table they are scored
+#: against keeps its per-source counts and no time limit - see
+#: `benchmarks.rules.SOURCES`. That asymmetry was confirmed, not overlooked:
+#: the standard a rank is worth should mean the same thing from year to year.
 RECENT_YEARS = 2
 
 #: Measure code -> readable name, in the order the output columns use.
