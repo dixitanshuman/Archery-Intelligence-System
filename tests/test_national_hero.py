@@ -351,6 +351,9 @@ class TestInternationalSafety:
 class TestChainDefinition:
     def test_the_correction_order_is_the_documented_one(self):
         assert [s.name for s in CORRECTIONS] == [
+            # Before normalisation, which resolves a short id by its digits
+            # and would turn a truncated number into a different archer's.
+            "fix truncated ids",
             "normalise ids", "fill round robin ids", "fix arrow averages",
             "fill missing athlete ids", "fix misprinted ids", "derive medals",
             # The placings come after the medals and read the same brackets:

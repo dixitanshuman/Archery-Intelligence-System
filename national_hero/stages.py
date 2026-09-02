@@ -87,6 +87,20 @@ EXTRACTION: tuple[Stage, ...] = (
 #: The correction chain, in the one order that works. Documented in HANDOFF.md
 #: as the sequence to re-run after any master is re-extracted.
 CORRECTIONS: tuple[Stage, ...] = (
+    # First, and before normalisation: one document prints its ids a digit
+    # short, and normalisation resolves a short id by its digits. Left to run
+    # second it turns Rekha Mahato's truncated AAI-01470 into AAI-1470, which
+    # is Yash Vardhan Mehta's real number - a wrong archer rather than an
+    # unknown one, and nothing downstream can see it.
+    #
+    # It was missing from this chain entirely until 2026-09-02, so the
+    # re-extract brought all thirty truncated cells back and no stage repaired
+    # them. Madhvi Chauhan was two archers again, AAI-011271 and AAI-01127,
+    # and eleven of the thirteen shared_aai_id reports were that defect rather
+    # than any real sharing.
+    Stage("fix truncated ids", [PYTHON, "fix_truncated_ids.py"],
+          "the one document that prints its AAI numbers a digit short; "
+          "re-extraction brings them straight back"),
     Stage("normalise ids", [PYTHON, "normalise_aai_ids.py"],
           "leading-zero and spacing variants collapsed before anything matches"),
     Stage("fill round robin ids", [PYTHON, "fill_round_robin_ids.py"],

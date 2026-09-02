@@ -22,6 +22,10 @@ Logs/
 *.xlsx.bak
 ~$*.xlsx
 
+# Downloads/ is the same data again, copied out of Postgres by
+# export_national.py so somebody can read it. Regenerate it, do not commit it.
+Downloads/
+
 # Framework state
 .*.lock
 .*.tmp
