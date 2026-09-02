@@ -27,6 +27,7 @@ from analysis.merge import MergeResult, merge_qualifications
 from analysis.profiles import PlayerProfile, ProfileIndex
 from analysis.records import AthleteScore, Competition
 from analysis.scoring import (
+    RECENT_YEARS,
     BenchmarkRow,
     PerformanceMetrics,
     compute_metrics,
@@ -82,6 +83,9 @@ class PipelineOutput:
     unmatched_profiles: list[tuple[str, str]] = field(default_factory=list)
     missing_benchmarks: list[str] = field(default_factory=list)
     name_matched: int = 0
+    #: Run-wide notes for the report sheet, as distinct from AthleteRow.notes,
+    #: which explain one athlete.
+    notes: tuple[str, ...] = ()
 
 
 class PerformancePipeline:
@@ -94,6 +98,7 @@ class PerformancePipeline:
         benchmarks: dict[str, BenchmarkRow],
         today: date | None = None,
         min_score: float | None = None,
+        recent_years: int | None = RECENT_YEARS,
         split_conflicts: bool = False,
         excluded_names: frozenset[str] = frozenset(),
         confirmed_aliases: frozenset[tuple[str, str]] = frozenset(),
@@ -102,6 +107,7 @@ class PerformancePipeline:
         self._benchmarks = benchmarks
         self._today = today or date.today()
         self._min_score = min_score
+        self._recent_years = recent_years
         self._split_conflicts = split_conflicts
         self._excluded_names = excluded_names
         self._confirmed_aliases = confirmed_aliases
@@ -117,8 +123,10 @@ class PerformancePipeline:
             kwargs["min_score"] = self._min_score
         output.merge = merge_qualifications(national, international, **kwargs)
 
+        scores = self._recent(output.merge.scores, output)
+
         by_distance: dict[str, list[AthleteScore]] = defaultdict(list)
-        for score in output.merge.scores:
+        for score in scores:
             by_distance[score.distance].append(score)
 
         for group in DISTANCE_GROUPS:
@@ -126,6 +134,41 @@ class PerformancePipeline:
             output.workbooks.append(self._build_workbook(group, scores, output))
 
         return output
+
+    def _recent(
+        self, scores: Sequence[AthleteScore], output: PipelineOutput
+    ) -> Sequence[AthleteScore]:
+        """Only the last :data:`RECENT_YEARS` years, national and international.
+
+        Potential, Average and Form all answer a question about an archer *now*,
+        and an archive that keeps growing answers it less well every year.
+        Average is the clearest case: it is the mean of every score kept, so a
+        season shot four years ago went on dragging a current archer's number
+        down for as long as the archive held it. Potential took its best four
+        from all of history, which could be a peak the archer has not been near
+        since. Only Form was already time-bounded, and only by count.
+
+        The cut is by competition date against the run date, and it is applied
+        once here rather than in each measure, so all three are computed over
+        the same scores and cannot disagree about which competitions count.
+        """
+        if not self._recent_years:
+            return scores
+        year = self._today.year - self._recent_years
+        try:
+            cutoff = date(year, self._today.month, self._today.day)
+        except ValueError:                      # 29 February, two years back
+            cutoff = date(year, self._today.month, self._today.day - 1)
+        kept = [s for s in scores if s.competition.day >= cutoff]
+        dropped = len(scores) - len(kept)
+        if dropped:
+            logger.info("Analysing the %d score(s) from %s onwards; %d older "
+                        "score(s) set aside", len(kept), cutoff, dropped)
+            output.notes = (*output.notes,
+                            f"Only competitions from {cutoff:%d %B %Y} onwards "
+                            f"are analysed ({self._recent_years} years); "
+                            f"{dropped} older score(s) set aside.")
+        return kept
 
     # -- one workbook ------------------------------------------------------
 

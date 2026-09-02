@@ -74,12 +74,21 @@ __all__ = [
     "compute_metrics",
     "BEST_N",
     "LATEST_N",
+    "RECENT_YEARS",
     "MEASURES",
 ]
 
 #: Potential averages the best N, Form the latest N.
 BEST_N = 4
 LATEST_N = 4
+
+#: How far back the performance workbooks look, in years, for national and
+#: international results alike. Potential, Average and Form all describe an
+#: archer now: Average is the mean of everything kept, so without a bound a
+#: season shot years ago goes on pulling a current number down for as long as
+#: the archive holds it, and Potential can report a peak the archer has not
+#: been near since. Set by the operator, 2026-09-02.
+RECENT_YEARS = 2
 
 #: Measure code -> readable name, in the order the output columns use.
 MEASURES: tuple[tuple[str, str], ...] = (

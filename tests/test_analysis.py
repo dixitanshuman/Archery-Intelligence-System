@@ -442,3 +442,79 @@ def test_competition_header_carries_name_level_and_date():
     key = CompetitionKey("nationals", date(2025, 2, 19), "Senior")
     header = Competition(key, "2nd NTPC National Ranking", "National").header
     assert header == "2nd NTPC National Ranking(S)_19 Feb 2025"
+
+
+# ---------------------------------------------------------------------------
+# The two-year analysis window
+# ---------------------------------------------------------------------------
+
+
+class TestRecentYearsWindow:
+    """Potential, Average and Form describe an archer now, not ever.
+
+    The cut is applied once, to the merged scores, so all three measures are
+    computed over the same competitions and cannot disagree about which count.
+    """
+
+    @staticmethod
+    def _score(day, distance="70m"):
+        from analysis.records import AthleteScore, CompetitionKey
+        return AthleteScore(
+            aai_id="AAI-0001", name="A", gender="Male", distance=distance,
+            event="Recurve", level="Senior",
+            competition=CompetitionKey(name="c", day=day, level="Senior"),
+            score=650.0, rounds=1,
+        )
+
+    def _pipeline(self, **kw):
+        from analysis.pipeline import PerformancePipeline
+        from analysis.profiles import ProfileIndex
+        return PerformancePipeline(profiles=ProfileIndex([]), benchmarks={},
+                                   today=date(2026, 9, 2), **kw)
+
+    def test_a_score_inside_the_window_is_kept(self):
+        from analysis.pipeline import PipelineOutput
+        pipe = self._pipeline()
+        kept = pipe._recent([self._score(date(2025, 1, 1))], PipelineOutput())
+        assert len(kept) == 1
+
+    def test_a_score_older_than_two_years_is_set_aside(self):
+        from analysis.pipeline import PipelineOutput
+        pipe = self._pipeline()
+        kept = pipe._recent([self._score(date(2024, 9, 1))], PipelineOutput())
+        assert kept == []
+
+    def test_the_boundary_day_itself_counts(self):
+        from analysis.pipeline import PipelineOutput
+        pipe = self._pipeline()
+        kept = pipe._recent([self._score(date(2024, 9, 2))], PipelineOutput())
+        assert len(kept) == 1, "the cutoff is inclusive"
+
+    def test_the_run_says_what_it_set_aside(self):
+        from analysis.pipeline import PipelineOutput
+        output = PipelineOutput()
+        pipe = self._pipeline()
+        pipe._recent([self._score(date(2020, 1, 1)),
+                      self._score(date(2026, 1, 1))], output)
+        assert output.notes and "set aside" in output.notes[0]
+
+    def test_nothing_is_said_when_nothing_was_dropped(self):
+        from analysis.pipeline import PipelineOutput
+        output = PipelineOutput()
+        self._pipeline()._recent([self._score(date(2026, 1, 1))], output)
+        assert output.notes == ()
+
+    def test_the_window_can_be_switched_off(self):
+        from analysis.pipeline import PipelineOutput
+        pipe = self._pipeline(recent_years=None)
+        kept = pipe._recent([self._score(date(2015, 1, 1))], PipelineOutput())
+        assert len(kept) == 1
+
+    def test_a_leap_day_run_does_not_crash(self):
+        """29 February two years back is not a date."""
+        from analysis.pipeline import PerformancePipeline, PipelineOutput
+        from analysis.profiles import ProfileIndex
+        pipe = PerformancePipeline(profiles=ProfileIndex([]), benchmarks={},
+                                   today=date(2024, 2, 29))
+        kept = pipe._recent([self._score(date(2023, 6, 1))], PipelineOutput())
+        assert len(kept) == 1
