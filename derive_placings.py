@@ -11,12 +11,12 @@ the 5th-6th match finished fifth and the loser sixth; there is nothing to infer
 and no tie to break. That is the whole derivation, and it is why this can be
 done for every event at once rather than argued case by case.
 
-Scope is the ranking tournaments - ``NRT``, ``Final NRT`` and
-``Final Women NRT`` - classified from the competition name by
-:func:`classify_competition`, so the script needs no database to know what it
-is looking at. Selection trials also shoot placement matches and are
-deliberately left alone: they are a different competition with a different
-draw, and nobody has asked for their order.
+**How deep the order goes is a decision, not a discovery.** A ranking
+tournament records every place to sixteenth, a selection trial eight, and every
+other competition only the podium - even where its 3rd-4th match also decides
+fourth. That is :data:`CEILING`, set by the operator. The kind of competition
+comes from :func:`classify_competition` reading the name, so this needs no
+database to know what it is looking at.
 
 **Nothing is overwritten and nothing is guessed.** A position already recorded
 is left exactly as it is, whatever this would have derived. A match whose
@@ -63,10 +63,21 @@ FROM_MATCH: dict[str, tuple[int, int]] = {
 
 MEDAL = {1: "Gold", 2: "Silver", 3: "Bronze"}
 
-#: The ranking tournaments. A Khelo India *national ranking* tournament
-#: classifies as plain "NRT" and is included; the Khelo India *Games* do not
-#: and are not.
-NRT_TYPES = frozenset({"NRT", "Final NRT", "Final Women NRT"})
+#: How deep the finishing order is recorded, by kind of competition. Set by the
+#: operator, not inferred: a ranking tournament shoots every place to
+#: sixteenth, a selection trial runs an eight-archer draw and settles eight,
+#: and everywhere else only the podium is wanted even where a 3rd-4th match
+#: also decides fourth.
+#:
+#: A Khelo India *national ranking* tournament classifies as plain "NRT" and
+#: gets sixteen; the Khelo India *Games* do not and get three.
+CEILING: dict[str, int] = {
+    "NRT": 16,
+    "Final NRT": 16,
+    "Final Women NRT": 16,
+    "Selection Trial": 8,
+}
+DEFAULT_CEILING = 3
 
 
 def event_key(row: dict) -> tuple:
@@ -82,6 +93,9 @@ def main() -> int:
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--all-types", action="store_true",
                         help="every competition, not only ranking tournaments")
+    parser.add_argument(
+        "--overwrite-disagreements", action="store_true",
+        help="replace a recorded placing where the bracket names someone else")
     args = parser.parse_args()
 
     book = load_workbook(PATH)
@@ -106,8 +120,9 @@ def main() -> int:
     for row in matches.iter_rows(min_row=2, values_only=True):
         record = dict(zip(m_head, row))
         name = clean_text(record.get("Comp_Name")) or ""
-        if not args.all_types and classify_competition(name) not in NRT_TYPES:
-            continue
+        ceiling = (16 if args.all_types
+                   else CEILING.get(classify_competition(name),
+                                    DEFAULT_CEILING))
         key = event_key(record)
         template.setdefault(key, list(row))
         for id_column, name_column in (("aai-id1", "archer1"),
@@ -118,7 +133,7 @@ def main() -> int:
                 known_ids[key].setdefault(name_key(printed), found)
 
         places = FROM_MATCH.get(clean_text(record.get("Round")) or "")
-        if not places:
+        if not places or places[0] > ceiling:
             continue
         one = clean_text(record.get("archer1"))
         two = clean_text(record.get("archer2"))
@@ -133,7 +148,10 @@ def main() -> int:
         sides = [(places[0], winner,
                   clean_text(record.get("aai-winner"))
                   or known_ids[key].get(name_key(winner)))]
-        if loser:
+        # The loser's place can fall outside the ceiling while the winner's
+        # sits inside it: a 3rd-4th match decides fourth, and outside a ranking
+        # tournament fourth is not recorded. Truncating is not a contradiction.
+        if loser and places[1] <= ceiling:
             sides.append((places[1], loser,
                           known_ids[key].get(name_key(loser))))
         decided[key].append((clean_text(record.get("Round")) or "", sides))
@@ -141,7 +159,7 @@ def main() -> int:
     # Positions already recorded, so nothing is overwritten.
     held: dict[tuple, set[int]] = defaultdict(set)
     held_names: dict[tuple, set[str]] = defaultdict(set)
-    held_at: dict[tuple, dict[int, str]] = defaultdict(dict)
+    held_at: dict[tuple, dict[int, tuple[str, str | None]]] = defaultdict(dict)
     for row in ranks.iter_rows(min_row=2, values_only=True):
         record = dict(zip(r_head, row))
         position = record.get("Position")
@@ -150,7 +168,7 @@ def main() -> int:
         if isinstance(position, int):
             held[key].add(position)
             if who:
-                held_at[key][position] = who
+                held_at[key][position] = (who, clean_text(record.get("AAI ID")))
         if who:
             held_names[key].add(name_key(who))
 
@@ -160,16 +178,66 @@ def main() -> int:
     # the whole archive the two agree 2,670 times and differ 30, in 11 events,
     # almost always by a single place - a printed list that skipped a vacant
     # position and shifted everything below it.
+    # Where the bracket and the recorded column differ, and whether the
+    # difference is a person or a spelling.
+    #
+    # **The AAI id decides, never the name.** The ranking column prints a
+    # shorter form than the bracket does - "VINAYA BABA" for the bracket's
+    # "VINAYA BABA NARNAWARE" - so comparing names calls the same archer two
+    # people. Of the 59 places where the names differ, 27 carry the same id and
+    # are one archer written two ways; only 31 are a genuinely different
+    # archer. Acting on the name comparison would have "corrected" a first
+    # place away from the archer who won it.
     disagreements: list[str] = []
+    repairs: list[str] = []
+    undecided: list[str] = []
+    #: (event, position) -> what the bracket says should stand there.
+    corrections: dict[tuple, dict[int, tuple[str, str | None]]] = defaultdict(dict)
+    #: Same archer, fuller name. Safe to take whatever the operator decided
+    #: about the disagreements, so these are applied by --overwrite too.
+    renames: dict[tuple, dict[int, tuple[str, str | None]]] = defaultdict(dict)
     for key, pairs in sorted(decided.items()):
         for _round_name, sides in pairs:
-            for position, who, _aai in sides:
+            for position, who, aai in sides:
                 recorded = held_at[key].get(position)
-                if recorded and name_key(who) != name_key(recorded):
-                    disagreements.append(
-                        f"   {key[0][:34]:36} {key[2][:8]:9}{key[3][:6]:7}"
-                        f"{key[4][:10]:11} {position:>3}  "
-                        f"bracket {who[:24]:26} recorded {recorded[:24]}")
+                if not recorded or name_key(who) == name_key(recorded[0]):
+                    continue
+                where = (f"   {key[0][:34]:36} {key[2][:8]:9}{key[3][:6]:7}"
+                         f"{key[4][:10]:11} {position:>3}  ")
+                line = (f"{where}bracket {who[:24]:26} "
+                        f"recorded {recorded[0][:24]}")
+                if not aai or not recorded[1]:
+                    undecided.append(line + "   (no id on one side)")
+                elif aai == recorded[1]:
+                    repairs.append(f"{where}{recorded[0][:24]:26} -> {who[:30]}")
+                    renames[key][position] = (who, aai)
+                else:
+                    disagreements.append(line)
+                    corrections[key][position] = (who, aai)
+
+    # An event is corrected whole or not at all. Applying part of a one-place
+    # cascade would leave two archers on the same place, which is worse than
+    # the offset it set out to fix.
+    refused: list[str] = []
+    displaced: list[str] = []
+    for key in list(corrections):
+        ids = [aai for _n, aai in corrections[key].values()]
+        if len(ids) != len(set(ids)):
+            refused.append(f"   {key[0][:40]} {key[2]} {key[3]} {key[4]}: "
+                           f"the bracket names one archer for two places")
+            del corrections[key]
+            continue
+        # Whoever the bracket does not name anywhere in this event loses the
+        # place the printed column gave them, and gets no other. Say so.
+        keeps = set(ids)
+        keeps |= {aai for p, (_n, aai) in held_at[key].items()
+                  if p not in corrections[key]}
+        for position in sorted(corrections[key]):
+            was = held_at[key].get(position)
+            if was and was[1] and was[1] not in keeps:
+                displaced.append(
+                    f"   {was[0][:24]:26} {was[1]:<12} was {position:>3} at "
+                    f"{key[0][:32]} {key[2]} {key[3]} {key[4]}")
 
     added: list[tuple] = []
     conflicts: list[str] = []
@@ -218,13 +286,44 @@ def main() -> int:
             print(line)
 
     if disagreements:
-        print(f"\n   {len(disagreements)} place(s) where the bracket and the "
-              f"recorded column name different archers.")
-        print("   Nothing is changed here; this is for a human to settle:")
+        verb = ("will be corrected to the bracket"
+                if args.overwrite_disagreements
+                else "left exactly as recorded")
+        print(f"\n   {len(disagreements)} place(s) held by a different archer "
+              f"in the bracket, by AAI id - {verb}:")
         for line in disagreements[:12]:
             print(line)
         if len(disagreements) > 12:
             print(f"      ... and {len(disagreements) - 12} more")
+
+    if repairs:
+        print(f"\n   {len(repairs)} place(s) where it is the same archer under "
+              f"a shorter name; the bracket prints it in full"
+              + (":" if args.overwrite_disagreements else ", left alone:"))
+        for line in repairs[:8]:
+            print(line)
+        if len(repairs) > 8:
+            print(f"      ... and {len(repairs) - 8} more")
+
+    if undecided:
+        print(f"\n   {len(undecided)} place(s) undecidable - no AAI id on one "
+              f"side, so nothing can say whether it is one archer or two:")
+        for line in undecided[:6]:
+            print(line)
+
+    if refused:
+        print(f"\n   {len(refused)} event(s) not corrected, the bracket "
+              f"contradicting itself:")
+        for line in refused:
+            print(line)
+
+    if displaced and args.overwrite_disagreements:
+        print(f"\n   {len(displaced)} archer(s) lose a placing the printed "
+              f"column gave them and the bracket does not:")
+        for line in displaced[:12]:
+            print(line)
+        if len(displaced) > 12:
+            print(f"      ... and {len(displaced) - 12} more")
 
     if unresolved:
         by_round: dict[str, int] = defaultdict(int)
@@ -241,16 +340,45 @@ def main() -> int:
         for key, position, who, _aai in missing_id[:10]:
             print(f"      {position:>3}  {who[:30]} at {key[0][:42]}")
 
+    if args.overwrite_disagreements:
+        for key, fixes in renames.items():
+            corrections[key].update(fixes)
+    to_correct = (sum(len(v) for v in corrections.values())
+                  if args.overwrite_disagreements else 0)
     print(f"\n   {len(added)} placing(s) to add across "
           f"{len({a[0] for a in added})} event(s)")
+    if args.overwrite_disagreements:
+        print(f"   {to_correct} placing(s) to correct across "
+              f"{len(corrections)} event(s) "
+              f"({len(disagreements)} a different archer, "
+              f"{len(repairs)} a fuller name)")
     if args.dry_run:
         print("\n--dry-run: nothing written")
         book.close()
         return 0
-    if not added:
+    if not added and not to_correct:
         book.close()
         print("\nnothing to add")
         return 0
+
+    corrected = 0
+    if args.overwrite_disagreements:
+        for index, row in enumerate(
+                ranks.iter_rows(min_row=2, values_only=True), start=2):
+            record = dict(zip(r_head, row))
+            position = record.get("Position")
+            if not isinstance(position, int):
+                continue
+            wanted = corrections.get(event_key(record), {}).get(position)
+            if not wanted:
+                continue
+            who, aai = wanted
+            ranks.cell(row=index, column=r_at["Athlete Name"] + 1).value = who
+            ranks.cell(row=index, column=r_at["AAI ID"] + 1).value = aai
+            if position in MEDAL:
+                ranks.cell(row=index,
+                           column=r_at["Medal"] + 1).value = MEDAL[position]
+            corrected += 1
 
     for key, position, who, aai in added:
         source = template[key]
@@ -275,7 +403,8 @@ def main() -> int:
         shutil.copy(PATH, backup)
     book.save(PATH)
     book.close()
-    print(f"\n{len(added)} placing(s) added")
+    print(f"\n{len(added)} placing(s) added"
+          + (f", {corrected} corrected to the bracket" if corrected else ""))
     print("now run: python build_database.py --refresh")
     return 0
 

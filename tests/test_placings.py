@@ -7,7 +7,7 @@ import sys
 import pytest
 from openpyxl import Workbook, load_workbook
 
-import derive_nrt_placings as placings
+import derive_placings as placings
 from extractors.archery.competition import classify_competition
 
 MATCH_COLUMNS = [
@@ -138,18 +138,25 @@ class TestDerivation:
         medals = {r["Position"]: r["Medal"] for r in written}
         assert medals == {1: "Gold", 2: "Silver", 3: "Bronze", 4: None}
 
-    def test_a_non_ranking_competition_is_left_alone(self, book) -> None:
-        """Selection trials shoot placement matches too, and are out of scope."""
+    def test_a_selection_trial_is_settled_to_eighth(self, book) -> None:
         trial = "Selection Trial for the World Cup Stage - 4"
-        assert classify_competition(trial) not in placings.NRT_TYPES
         _code, written = book(
-            [match("5th-6th", "Winner", "Loser", "Winner", comp=trial)], [], [])
-        assert written == []
+            [match("5th-6th", "Winner", "Loser", "Winner", comp=trial),
+             match("9th-10th", "Ninth", "Tenth", "Ninth", comp=trial)], [], [])
+        assert {r["Position"] for r in written} == {5, 6}, "8 is the ceiling"
 
-    def test_all_types_reaches_them(self, book) -> None:
-        trial = "Selection Trial for the World Cup Stage - 4"
+    def test_elsewhere_only_the_podium_is_recorded(self, book) -> None:
+        """A 3rd-4th match decides fourth, and fourth is not wanted here."""
+        champs = "44th NTPC Junior National Archery Championship"
         _code, written = book(
-            [match("5th-6th", "Winner", "Loser", "Winner", comp=trial)],
+            [match("3rd-4th", "Bronze", "Fourth", "Bronze", comp=champs),
+             match("5th-6th", "Fifth", "Sixth", "Fifth", comp=champs)], [], [])
+        assert {r["Position"] for r in written} == {3}
+
+    def test_all_types_lifts_the_ceiling(self, book) -> None:
+        champs = "44th NTPC Junior National Archery Championship"
+        _code, written = book(
+            [match("5th-6th", "Winner", "Loser", "Winner", comp=champs)],
             [], ["--all-types"])
         assert {r["Position"] for r in written} == {5, 6}
 
@@ -170,12 +177,17 @@ class TestMapping:
                          for p in pair)
         assert decided == list(range(1, 17))
 
-    def test_the_ranking_tournaments_are_the_scope(self) -> None:
-        for name in ("4th NTPC National Ranking Archery Tournament",
-                     "FINAL NTPC NATIONAL RANKING ARCHERY TOURNAMENT",
-                     "Final NTPC Khelo India National Ranking for Women",
-                     "1st NTPC Khelo India National Ranking for Women"):
-            assert classify_competition(name) in placings.NRT_TYPES, name
-        for name in ("44th NTPC Junior National Archery Championship",
-                     "38th National Games"):
-            assert classify_competition(name) not in placings.NRT_TYPES, name
+    def test_how_deep_each_kind_of_competition_goes(self) -> None:
+        deep = {
+            "4th NTPC National Ranking Archery Tournament": 16,
+            "FINAL NTPC NATIONAL RANKING ARCHERY TOURNAMENT": 16,
+            "Final NTPC Khelo India National Ranking for Women": 16,
+            "1st NTPC Khelo India National Ranking for Women": 16,
+            "Selection Trial for the World Cup Stage - 4": 8,
+            "44th NTPC Junior National Archery Championship": 3,
+            "38th National Games": 3,
+        }
+        for name, expected in deep.items():
+            got = placings.CEILING.get(classify_competition(name),
+                                       placings.DEFAULT_CEILING)
+            assert got == expected, name

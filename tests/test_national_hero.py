@@ -356,7 +356,7 @@ class TestChainDefinition:
             # The placings come after the medals and read the same brackets:
             # they fill 4th to 16th and leave every recorded position alone,
             # including the three the medals stage has just derived.
-            "derive NRT placings",
+            "derive placings",
         ]
 
     def test_medals_are_derived_after_every_identifier_is_settled(self):
