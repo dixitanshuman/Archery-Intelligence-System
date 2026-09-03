@@ -124,16 +124,32 @@ class TestScoreGroupLayouts:
             (342, 344, 686)]
         assert groups[0].split_counts
 
-    def test_that_layout_yields_a_rank_but_no_counts(self) -> None:
-        """After the total it prints 10+X then X, not X then 10.
+    def test_that_layout_recovers_the_tens_by_subtraction(self) -> None:
+        """After the total it prints the combined 10+X, then X.
 
-        Reading them positionally would file one count as the other, so only
-        the rank - last in both layouts - is taken.
+        The archive stores tens and Xs apart, so the tens are the difference:
+        46 - 18 = 28.
         """
         from extractors.archery.rows import find_score_groups
         words = _words(342, 344, 23, 10, 686, 46, 18, 1)
         groups = find_score_groups(words)
-        assert _trailing_counts(words, groups) == (1, None, None)
+        assert _trailing_counts(words, groups) == (1, 18, 28)
+
+    def test_the_layouts_cannot_be_told_apart_by_size(self) -> None:
+        """Which number is larger says nothing: a Bokaro row runs X 38, tens 20.
+
+        So the reading rests on the column layout, never on comparing the two.
+        """
+        from extractors.archery.rows import find_score_groups
+        words = _words(356, 354, 710, 38, 20, 5)
+        assert _trailing_counts(words, find_score_groups(words)) == (5, 38, 20)
+
+    def test_an_impossible_subtraction_is_refused(self) -> None:
+        """X above the combined count means the columns were misread."""
+        from extractors.archery.rows import find_score_groups
+        words = _words(342, 344, 23, 10, 686, 18, 46, 1)
+        assert _trailing_counts(words, find_score_groups(words)) == (
+            None, None, None)
 
     def test_the_ordinary_layout_still_yields_its_counts(self) -> None:
         from extractors.archery.rows import find_score_groups

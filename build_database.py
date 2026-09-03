@@ -114,6 +114,46 @@ def print_status(settings: DatabaseSettings) -> int:
     return 0
 
 
+
+def fill_computed_ranks(conn) -> int:
+    """Derive the finishing order, and say how many rows got one.
+
+    Total first, then the X count, then the 10 count - the archery convention,
+    and the one the documents themselves use where they print a rank. Ties
+    that survive all three are genuinely tied and share a position, which is
+    why this is `rank()` and not `row_number()`.
+
+    Ranked within (event, round). A selection trial publishes two or three
+    rounds per archer and each is its own standing; ranking across the event
+    would put one archer's rounds in competition with each other.
+
+    A round with no total is a single distance, and `coalesce` ranks it on the
+    distance instead. That is consistent because the format is a property of
+    the event: every archer in it shot the same thing, so the scale is the
+    same for all of them even though it is not a 720.
+    """
+    with conn.cursor() as cur:
+        cur.execute("""
+            with ordered as (
+                select result_id,
+                       rank() over (
+                           partition by event_id, round_no
+                           order by coalesce(total, score_1) desc,
+                                    x_count desc nulls last,
+                                    ten_count desc nulls last
+                       ) as position
+                  from qualification_results
+                 where coalesce(total, score_1) is not null
+            )
+            update qualification_results q
+               set computed_rank = ordered.position
+              from ordered
+             where ordered.result_id = q.result_id
+               and q.computed_rank is distinct from ordered.position
+        """)
+        return cur.rowcount
+
+
 def run_load() -> int:
     settings = Settings.from_env()
     print(_RULE)
@@ -122,8 +162,10 @@ def run_load() -> int:
     with connect() as conn:
         loader = DatabaseLoader(conn, settings)
         report = loader.run()
+        ranked = fill_computed_ranks(conn)
     for line in report.lines():
         print(line)
+    print(f"   {'computed ranks':<38}{ranked:>10,} row(s)")
     if report.issues:
         print(f"\n  {len(report.issues)} issue(s) recorded in data_quality_issues:")
         seen: dict[str, int] = {}

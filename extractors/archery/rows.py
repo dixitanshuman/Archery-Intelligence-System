@@ -138,12 +138,10 @@ class ScoreGroup:
     positions: tuple[float, float, float] = (0.0, 0.0, 0.0)
     #: What the document printed, when that disagrees with the computed total.
     printed_total: int | None = None
-    #: True where the counts sit between the halves and the total, so the
-    #: columns *after* the total are not the usual "X then 10". In that layout
-    #: the page prints "10+X" first and "X" second, which is different data
-    #: under the same position - so those two are left unread rather than
-    #: stored as something they are not. The rank is unaffected: it is last in
-    #: both layouts.
+    #: True where the counts sit between the halves and the total. That layout
+    #: also prints the combined "10+X" and then "X" after the total, where the
+    #: others print "X" and then "10" - so the tens are recovered by
+    #: subtracting, not read. The rank is last in both layouts either way.
     split_counts: bool = False
 
     @property
@@ -597,12 +595,24 @@ def _trailing_counts(
     if len(after) < 2:
         return None, None, None
     if groups[0].split_counts:
-        # This layout prints "10+X" then "X" after the total, not "X" then
-        # "10". Reading them positionally would file one count as the other,
-        # so only the rank - last in both layouts - is taken.
+        # This layout prints the combined "10+X" and then "X", where the
+        # others print "X" and then "10". The archive stores tens and Xs
+        # separately, so the tens are recovered by subtraction:
+        #
+        #     686   46      18     ->  X 18, tens 28
+        #           10+X    X
+        #
+        # The two cannot be told apart by size - a Bokaro row runs X 38
+        # against 20 tens - so this rests on the layout, not on which
+        # number is larger.
+        combined, only_x = after[0], after[1]
+        tens = combined - only_x
         rank = after[2] if len(after) > 2 else None
+        if not (0 <= only_x <= _MAX_ARROWS and 0 <= tens <= _MAX_ARROWS
+                and combined <= _MAX_ARROWS):
+            return None, None, None
         return (rank if rank is not None and 1 <= rank <= 500 else None,
-                None, None)
+                only_x, tens)
     x_count, ten_count = after[0], after[1]
     # Both are counts of arrows in one round, so a value beyond any round in
     # this archive means the column was misread and neither can be trusted.
