@@ -138,6 +138,13 @@ class ScoreGroup:
     positions: tuple[float, float, float] = (0.0, 0.0, 0.0)
     #: What the document printed, when that disagrees with the computed total.
     printed_total: int | None = None
+    #: True where the counts sit between the halves and the total, so the
+    #: columns *after* the total are not the usual "X then 10". In that layout
+    #: the page prints "10+X" first and "X" second, which is different data
+    #: under the same position - so those two are left unread rather than
+    #: stored as something they are not. The rank is unaffected: it is last in
+    #: both layouts.
+    split_counts: bool = False
 
     @property
     def total(self) -> int | None:
@@ -226,25 +233,51 @@ def find_score_groups(words: Sequence[Word]) -> tuple[ScoreGroup, ...]:
 
     Each stride is therefore tried in turn and the one explaining the most
     groups wins - stride 1 for the compact layouts, stride 3 for this one.
+
+    **The gap to the total is not always the gap between the halves.** A third
+    layout keeps the two distances side by side and puts the counts after
+    them, before the total::
+
+        342  344  23 10  686  46 18  1
+        S1   S2   10+x x  Total 10+X X  Rank
+
+    Here the halves are adjacent and the total is three columns past the
+    second, so no single stride finds it: the whole of the 3rd NTPC 2025
+    senior compound women's table and the 41st NTPC recurve boys' table were
+    discarded row by row, 23 issues on a page that reads perfectly. The two
+    offsets are therefore searched independently, and a layout where they
+    differ is remembered on the group - see :attr:`ScoreGroup.split_counts`.
     """
     best: tuple[ScoreGroup, ...] = ()
     for stride in range(1, _MAX_STRIDE + 1):
-        found = _groups_for_stride(words, stride)
-        if len(found) > len(best):
-            best = found
+        for total_at in range(1, _MAX_STRIDE + 1):
+            found = _groups_for_stride(words, stride, total_at)
+            # Ties go to the layout already preferred: a plain stride, and the
+            # smallest one that explains this many groups.
+            if len(found) > len(best):
+                best = found
     return best
 
 
-def _groups_for_stride(words: Sequence[Word], stride: int) -> tuple[ScoreGroup, ...]:
-    """Score groups whose three values sit *stride* columns apart."""
+def _groups_for_stride(
+    words: Sequence[Word], stride: int, total_at: int | None = None
+) -> tuple[ScoreGroup, ...]:
+    """Score groups whose halves sit *stride* apart and total *total_at* past.
+
+    *total_at* defaults to *stride*, which is the square layout the corpus
+    mostly uses.
+    """
+    if total_at is None:
+        total_at = stride
     values = [int(word.text) for word in words]
     groups: list[ScoreGroup] = []
     index = 0
+    span = stride + total_at
 
-    while index + 2 * stride < len(values):
+    while index + span < len(values):
         first = values[index]
         second = values[index + stride]
-        third = values[index + 2 * stride]
+        third = values[index + span]
         if (
             # Both components must be non-zero here. "0 + X = X" holds for any
             # X, so a zero would match trivially and turn round-robin match
@@ -268,14 +301,15 @@ def _groups_for_stride(words: Sequence[Word], stride: int) -> tuple[ScoreGroup, 
                     (
                         words[index].x1,
                         words[index + stride].x1,
-                        words[index + 2 * stride].x1,
+                        words[index + span].x1,
                     ),
                     printed_total=third,
+                    split_counts=total_at != stride,
                 )
             )
             # Consume the whole span, including the counts interleaved in it,
             # so no value can be re-used by a later group.
-            index += 2 * stride + 1
+            index += span + 1
         else:
             index += 1
 
@@ -562,6 +596,13 @@ def _trailing_counts(
     after = [int(w.text) for w in integer_words if w.x1 > rightmost + 0.5]
     if len(after) < 2:
         return None, None, None
+    if groups[0].split_counts:
+        # This layout prints "10+X" then "X" after the total, not "X" then
+        # "10". Reading them positionally would file one count as the other,
+        # so only the rank - last in both layouts - is taken.
+        rank = after[2] if len(after) > 2 else None
+        return (rank if rank is not None and 1 <= rank <= 500 else None,
+                None, None)
     x_count, ten_count = after[0], after[1]
     # Both are counts of arrows in one round, so a value beyond any round in
     # this archive means the column was misread and neither can be trusted.

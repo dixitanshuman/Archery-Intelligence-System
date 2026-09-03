@@ -84,3 +84,62 @@ class TestShootOffArrow:
 
     def test_a_row_with_no_marker(self) -> None:
         assert _shoot_off_arrow("... 688 18 23") is None
+
+
+# ---------------------------------------------------------------------------
+# Where the counts sit between the halves and the total
+# ---------------------------------------------------------------------------
+
+
+class TestScoreGroupLayouts:
+    """The gap to the total is not always the gap between the halves."""
+
+    @staticmethod
+    def _find(*values: int):
+        from extractors.archery.rows import find_score_groups
+        return find_score_groups(_words(*values))
+
+    def test_the_compact_layout(self) -> None:
+        """S1 S2 Total, side by side."""
+        groups = self._find(341, 341, 682)
+        assert [(g.score_1, g.score_2, g.total) for g in groups] == [
+            (341, 341, 682)]
+        assert not groups[0].split_counts
+
+    def test_counts_after_each_distance(self) -> None:
+        """S1 10s X  S2 10s X  Total - one stride throughout."""
+        groups = self._find(319, 12, 5, 324, 14, 3, 643, 26, 8, 1)
+        assert [(g.score_1, g.score_2, g.total) for g in groups] == [
+            (319, 324, 643)]
+        assert not groups[0].split_counts
+
+    def test_counts_between_the_halves_and_the_total(self) -> None:
+        """S1 S2 10+x x Total - the layout that lost 217 rows.
+
+        The halves are adjacent and the total is three columns past the
+        second, so no single stride reaches it.
+        """
+        groups = self._find(342, 344, 23, 10, 686, 46, 18, 1)
+        assert [(g.score_1, g.score_2, g.total) for g in groups] == [
+            (342, 344, 686)]
+        assert groups[0].split_counts
+
+    def test_that_layout_yields_a_rank_but_no_counts(self) -> None:
+        """After the total it prints 10+X then X, not X then 10.
+
+        Reading them positionally would file one count as the other, so only
+        the rank - last in both layouts - is taken.
+        """
+        from extractors.archery.rows import find_score_groups
+        words = _words(342, 344, 23, 10, 686, 46, 18, 1)
+        groups = find_score_groups(words)
+        assert _trailing_counts(words, groups) == (1, None, None)
+
+    def test_the_ordinary_layout_still_yields_its_counts(self) -> None:
+        from extractors.archery.rows import find_score_groups
+        words = _words(356, 354, 710, 31, 31, 1)
+        groups = find_score_groups(words)
+        assert _trailing_counts(words, groups) == (1, 31, 31)
+
+    def test_a_row_with_no_group_finds_nothing(self) -> None:
+        assert self._find(12, 5, 3) == ()
