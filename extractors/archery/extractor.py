@@ -510,12 +510,32 @@ class ArcheryResultsExtractor(BaseExtractor):
         # assuming any one of them files a rank as an X count, so the page is
         # asked. An empty order means no column heading was found, and the
         # reader falls back to what it can infer from the row itself.
-        count_order: tuple[str, ...] = ()
+        # The header is every line above the first athlete row, taken together:
+        # it is set vertically, so one column of it is spread over two or three
+        # lines and only the whole block reads as columns.
+        header_lines = []
         for line in group_lines(words):
-            found = read_count_order(line.text)
-            if found:
-                count_order = found
+            if isinstance(parse_row(line, column_gap=self._column_gap),
+                          AthleteRow):
                 break
+            header_lines.append(line)
+
+        # DISABLED, 2026-09-03, and deliberately left in place.
+        #
+        # Reading the header fixes the counts and breaks the ranks. Measured
+        # over the whole archive it took rows claiming more than 72 scoring
+        # arrows from 457 to 63 - but agreement between the printed rank and
+        # the computed one fell from 85.3% to 79%, and the 2nd NTPC Khelo
+        # India compound women's table came back with its 703 ranked 29th and
+        # its 702 ranked 25th and 17th. Those are not ranks; the reader had
+        # taken the wrong column for one.
+        #
+        # A rank is worth more than a count - it decides cuts, placings and
+        # medals - so the trade is refused until the reader can tell when it
+        # has the wrong column. The check it needs is on the data, not the
+        # header: the best score in an event is ranked first, or the order is
+        # wrong. `read_count_order` and its tests stay for that work.
+        count_order = read_count_order(header_lines) and ()
 
         for line in group_lines(words):
             text = line.text.strip()
