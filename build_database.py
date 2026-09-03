@@ -118,10 +118,28 @@ def print_status(settings: DatabaseSettings) -> int:
 def fill_computed_ranks(conn) -> int:
     """Derive the finishing order, and say how many rows got one.
 
-    Total first, then the X count, then the 10 count - the archery convention,
-    and the one the documents themselves use where they print a rank. Ties
-    that survive all three are genuinely tied and share a position, which is
-    why this is `rank()` and not `row_number()`.
+    Total first, then the shoot-off arrow, then the X and 10 counts. Ties that
+    survive all of them are genuinely tied and share a position, which is why
+    this is `rank()` and not `row_number()` - the operator's rule is that
+    archers level on total and undecided share a place.
+
+    **A shoot-off puts its loser one place below its winner.** The page marks
+    both - 674 with a 9 ranks above 674 with an 8 - so the arrow orders them
+    where it is known for the whole tie. Where only one archer in a tie has an
+    arrow the partner was not read, and one arrow alone cannot say whether it
+    won or lost, so that tie stands.
+
+    **Two archers on the same arrow are not tied either, and this cannot tell
+    them apart.** A shoot-off level on score is decided by which arrow sits
+    closer to the centre, which the judges measure and the document does not
+    print: two 8s come back as 31st and 32nd with nothing in the data to say
+    why. So they share a computed place - and `final_rank` takes the printed
+    one, which knows. That is the ordinary case for this column rather than an
+    exception: the computed rank is for the archers the page left unranked.
+
+    The X and 10 counts are not currently read at all, so they contribute
+    nothing today; they stay in the ordering so the tie-break resumes on its
+    own if they come back.
 
     Ranked within (event, round). A selection trial publishes two or three
     rounds per archer and each is its own standing; ranking across the event
@@ -134,15 +152,32 @@ def fill_computed_ranks(conn) -> int:
     """
     with conn.cursor() as cur:
         cur.execute("""
-            with ordered as (
+            with marked as (
+                select result_id, event_id, round_no, total, score_1,
+                       x_count, ten_count,
+                       -- A shoot-off only decides the tie when every archer in
+                       -- it carries an arrow. Both do where the page was read
+                       -- properly - 674 with a 9 ranks above 674 with an 8 -
+                       -- but 95 markers sit alone in their tie, their partner
+                       -- unread, and a lone arrow cannot say whether it won or
+                       -- lost. Those stay tied rather than guess.
+                       case when count(shoot_off_arrow) over w
+                                 = count(*) over w
+                            then shoot_off_arrow end as decisive
+                  from qualification_results
+                window w as (partition by event_id, round_no,
+                                          coalesce(total, score_1))
+            ),
+            ordered as (
                 select result_id,
                        rank() over (
                            partition by event_id, round_no
                            order by coalesce(total, score_1) desc,
+                                    decisive desc nulls last,
                                     x_count desc nulls last,
                                     ten_count desc nulls last
                        ) as position
-                  from qualification_results
+                  from marked
                  where coalesce(total, score_1) is not null
             )
             update qualification_results q
