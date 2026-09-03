@@ -190,8 +190,16 @@ def print_status(pipeline: Pipeline) -> None:
         print("                        (no fields defined yet - nothing will be extracted)")
     print(f"  waiting in Incomplete: {len(files)}")
     print(f"  processed previously : {len(pipeline.ledger)}")
-    print(f"  questions unanswered : {store.pending_count()}")
-    if store.pending_count():
+    pending = store.pending_count()
+    print(f"  questions unanswered : {pending}")
+    if pending:
+        # The store keeps a question until answered, whether or not the problem
+        # behind it still exists, so this is a running total and not a report
+        # on the last run. The date says which.
+        last = store.pending_last_asked()
+        if last:
+            print(f"  newest of them asked : {last}  (older ones may already "
+                  f"be fixed)")
         print(f"  answer them in       : {store.path}")
     print(_RULE + "\n")
 

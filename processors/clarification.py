@@ -119,6 +119,22 @@ class ClarificationStore:
     def pending_count(self) -> int:
         return sum(1 for e in self._entries.values() if e.get("answer") is None)
 
+    def pending_last_asked(self) -> str:
+        """The most recent day an unanswered question was first asked.
+
+        The store keeps a question until it is answered, whether or not the
+        problem behind it still exists - so the pending count is a running
+        total over the life of the archive, not a report on the last run. On
+        2026-09-02 it stood at 598 while the run that had just finished raised
+        none of them: every one dated from August, and the bracket fixes made
+        since had already resolved them. Reading that number as "the last
+        extraction left 598 problems" cost an afternoon, so the date is now
+        printed beside it.
+        """
+        days = [str(e.get("first_asked_at") or "")[:10]
+                for e in self._entries.values() if e.get("answer") is None]
+        return max((d for d in days if d), default="")
+
     def save(self) -> None:
         """Persist the store atomically."""
         try:
