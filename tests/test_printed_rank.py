@@ -30,33 +30,28 @@ def _group() -> tuple[ScoreGroup, ...]:
 
 
 class TestTrailingCounts:
-    def test_reads_x_ten_and_rank_in_that_order(self) -> None:
-        assert _trailing_counts(_words(31, 31, 1), _group()) == (1, 31, 31)
+    def test_reads_the_rank_and_no_counts(self) -> None:
+        """The counts are not read at all, by decision of 2026-09-03.
 
-    def test_keeps_x_and_ten_when_the_rank_runs_out(self) -> None:
-        """The defect that cost 9,211 rows their counts.
-
-        Most documents print a rank only down to the bracket cut. Below it the
-        row still carries its X and 10 and the rank column is simply empty.
-        Requiring all three discarded both counts along with the absent rank.
+        Three column orders follow the total and nothing in a row separates
+        them, so a stored count was as likely to be a rank or a 10+X as an X.
+        An absent count says "not known"; a wrong one is believed.
         """
-        assert _trailing_counts(_words(18, 23), _group()) == (None, 18, 23)
+        assert _trailing_counts(_words(31, 31, 1), _group()) == (1, None, None)
+
+    def test_two_trailing_integers_are_not_a_rank(self) -> None:
+        """The rank sits third. Two numbers cannot say which."""
+        assert _trailing_counts(_words(18, 23), _group()) == (None, None, None)
 
     def test_a_lone_trailing_integer_is_not_enough(self) -> None:
         assert _trailing_counts(_words(18), _group()) == (None, None, None)
 
-    def test_an_impossible_rank_does_not_cost_the_counts(self) -> None:
-        """A misread rank column says nothing about X and 10.
-
-        They are read positionally from the two columns straight after the
-        total, which is sound whatever follows them.
-        """
-        assert _trailing_counts(_words(26, 32, 9999), _group()) == (None, 26, 32)
-        assert _trailing_counts(_words(26, 32, 0), _group()) == (None, 26, 32)
-
-    def test_counts_beyond_any_round_are_a_misread(self) -> None:
-        """No round in this archive is longer than 90 arrows."""
-        assert _trailing_counts(_words(910, 23), _group()) == (None, None, None)
+    def test_an_impossible_rank_is_refused(self) -> None:
+        """A position in a field, not a score - and never a zero."""
+        assert _trailing_counts(_words(26, 32, 9999), _group()) == (
+            None, None, None)
+        assert _trailing_counts(_words(26, 32, 0), _group()) == (
+            None, None, None)
 
     def test_a_multi_round_table_yields_no_rank(self) -> None:
         """Selection trials carry three groups and no per-round placing."""
@@ -124,38 +119,18 @@ class TestScoreGroupLayouts:
             (342, 344, 686)]
         assert groups[0].split_counts
 
-    def test_that_layout_recovers_the_tens_by_subtraction(self) -> None:
-        """After the total it prints the combined 10+X, then X.
-
-        The archive stores tens and Xs apart, so the tens are the difference:
-        46 - 18 = 28.
-        """
+    def test_this_layout_still_yields_its_rank(self) -> None:
+        """The group is found and the rank read; the counts are not."""
         from extractors.archery.rows import find_score_groups
         words = _words(342, 344, 23, 10, 686, 46, 18, 1)
         groups = find_score_groups(words)
-        assert _trailing_counts(words, groups) == (1, 18, 28)
+        assert _trailing_counts(words, groups) == (1, None, None)
 
-    def test_the_layouts_cannot_be_told_apart_by_size(self) -> None:
-        """Which number is larger says nothing: a Bokaro row runs X 38, tens 20.
-
-        So the reading rests on the column layout, never on comparing the two.
-        """
-        from extractors.archery.rows import find_score_groups
-        words = _words(356, 354, 710, 38, 20, 5)
-        assert _trailing_counts(words, find_score_groups(words)) == (5, 38, 20)
-
-    def test_an_impossible_subtraction_is_refused(self) -> None:
-        """X above the combined count means the columns were misread."""
-        from extractors.archery.rows import find_score_groups
-        words = _words(342, 344, 23, 10, 686, 18, 46, 1)
-        assert _trailing_counts(words, find_score_groups(words)) == (
-            None, None, None)
-
-    def test_the_ordinary_layout_still_yields_its_counts(self) -> None:
+    def test_the_ordinary_layout_still_yields_its_rank(self) -> None:
         from extractors.archery.rows import find_score_groups
         words = _words(356, 354, 710, 31, 31, 1)
         groups = find_score_groups(words)
-        assert _trailing_counts(words, groups) == (1, 31, 31)
+        assert _trailing_counts(words, groups) == (1, None, None)
 
     def test_a_row_with_no_group_finds_nothing(self) -> None:
         assert self._find(12, 5, 3) == ()
@@ -220,35 +195,28 @@ class TestCountOrder:
 
 
 class TestCountsFromOrder:
+    """The helper kept for a future attempt at reading the header.
+
+    Nothing calls it: the extractor leaves the counts unread, because reading
+    the header fixed them and broke the ranks. These pin what it does so the
+    next attempt starts from something known rather than from scratch.
+    """
+
     @staticmethod
-    def _read(values, order):
-        from extractors.archery.rows import find_score_groups, _trailing_counts
-        words = _words(*values)
-        return _trailing_counts(words, find_score_groups(words), order)
+    def _read(after, order):
+        from extractors.archery.rows import _counts_from_order
+        return _counts_from_order(after, order)
 
     def test_rank_first_with_the_combined_count(self) -> None:
-        """335 335 670 | rank 44 | 10+X 31 | X 7  ->  tens are 31 - 7."""
-        assert self._read((335, 335, 670, 44, 31, 7),
-                          ("rank", "sum", "x")) == (44, 7, 24)
+        """rank 44 | 10+X 31 | X 7  ->  the tens are 31 - 7."""
+        assert self._read((44, 31, 7), ("rank", "sum", "x")) == (44, 7, 24)
 
-    def test_the_common_order_is_unchanged(self) -> None:
-        assert self._read((356, 354, 710, 31, 31, 1),
-                          ("x", "ten", "rank")) == (1, 31, 31)
-
-    def test_the_header_beats_the_layout_guess(self) -> None:
-        """Without the header this row reads as X 44, tens 31 - and it is wrong.
-
-        The columns are small integers that no pattern separates, so the page
-        saying which is which has to win over anything inferred from the row.
-        """
-        unguided = self._read((335, 335, 670, 44, 31, 7), ())
-        guided = self._read((335, 335, 670, 44, 31, 7), ("rank", "sum", "x"))
-        assert unguided != guided
-        assert guided == (44, 7, 24)
+    def test_the_common_order(self) -> None:
+        assert self._read((31, 31, 1), ("x", "ten", "rank")) == (1, 31, 31)
 
     def test_a_count_beyond_the_round_is_refused(self) -> None:
         """The rank survives; the impossible counts do not."""
-        rank, x, ten = self._read((335, 335, 670, 44, 91, 7),
-                                  ("rank", "sum", "x"))
-        assert rank == 44
-        assert (x, ten) == (None, None)
+        assert self._read((44, 91, 7), ("rank", "sum", "x")) == (44, None, None)
+
+    def test_nothing_is_derived_when_both_parts_are_named(self) -> None:
+        assert self._read((5, 20, 30), ("rank", "x", "ten")) == (5, 20, 30)

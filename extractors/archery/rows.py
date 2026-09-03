@@ -735,69 +735,45 @@ def _trailing_counts(
     groups: tuple[ScoreGroup, ...],
     order: Sequence[str] = (),
 ) -> tuple[int | None, int | None, int | None]:
-    """``(rank, x_count, ten_count)`` read from the columns after the score.
+    """``(rank, None, None)`` - the printed rank, and no counts.
 
-    Every qualification table in this corpus prints ``X``, ``10`` and ``Rank``
-    to the right of the total, in that order. They are taken positionally from
-    the first three integers past the group rather than by pattern, because all
-    three are small numbers that no pattern can tell apart.
+    **The X and 10 counts are not read, by decision of 2026-09-03.** They were,
+    and they were wrong: three different column orders follow the total in this
+    corpus and nothing in a row distinguishes them, so 457 rows ended up
+    claiming more scoring arrows than the 72 a round has. Reading the header
+    instead fixed the counts and broke the ranks - one table came back with its
+    703 ranked 29th - and a rank is worth more than a count, because it decides
+    cuts, placings and medals.
+
+    So the counts are left out entirely rather than stored wrong. An absent
+    count says "not known"; a wrong one says nothing and is believed.
+
+    **The rank is still read**, from the third integer past the group, which is
+    where all but one document prints it. That is unchanged and measured: it
+    agrees with the independently computed rank on 85.3% of rows, and the
+    disagreements are a known and separate defect.
 
     Only for a single-group row. A multi-round table carries three groups and
     no per-round rank, and guessing at one would invent a placing.
 
-    **The rank runs out before the X and 10 do.** Most documents print a rank
-    only down to the bracket cut: below it the row still carries its X and 10
-    and the rank column is simply empty, or holds a "(SO=10)" marker for an
-    archer who tied the cut. Requiring all three threw away both counts on
-    every row below the cut. Reading two trailing integers as X and 10 with no
-    rank recovered 1,793 rows, taking the documents that print these columns
-    from 72.3% to 92.1% (8,086 of 8,781). The archive-wide figure is lower
-    only because selection trials are two thirds of it and have none to give.
+    `read_count_order` and its tests remain, unused, for the attempt that can
+    tell when it has picked the wrong column. What that attempt needs is a
+    check on the data rather than the header: the best score in an event is
+    ranked first, or the order is wrong.
     """
     if len(groups) != 1:
         return None, None, None
     rightmost = max(groups[0].positions)
     after = [int(w.text) for w in integer_words if w.x1 > rightmost + 0.5]
-    if not after:
-        return None, None, None
-    # The page said what these columns are. Nothing below is a better guess.
-    if order:
-        return _counts_from_order(after, order)
-    if len(after) < 2:
-        return None, None, None
-    if groups[0].split_counts:
-        # This layout prints the combined "10+X" and then "X", where the
-        # others print "X" and then "10". The archive stores tens and Xs
-        # separately, so the tens are recovered by subtraction:
-        #
-        #     686   46      18     ->  X 18, tens 28
-        #           10+X    X
-        #
-        # The two cannot be told apart by size - a Bokaro row runs X 38
-        # against 20 tens - so this rests on the layout, not on which
-        # number is larger.
-        combined, only_x = after[0], after[1]
-        tens = combined - only_x
-        rank = after[2] if len(after) > 2 else None
-        if not (0 <= only_x <= _MAX_ARROWS and 0 <= tens <= _MAX_ARROWS
-                and combined <= _MAX_ARROWS):
-            return None, None, None
-        return (rank if rank is not None and 1 <= rank <= 500 else None,
-                only_x, tens)
-    x_count, ten_count = after[0], after[1]
-    # Both are counts of arrows in one round, so a value beyond any round in
-    # this archive means the column was misread and neither can be trusted.
-    if not (0 <= x_count <= _MAX_ARROWS and 0 <= ten_count <= _MAX_ARROWS):
-        return None, None, None
     if len(after) < 3:
-        return None, x_count, ten_count
+        return None, None, None
     # A rank is a position in a field, not a score. Anything larger than the
     # biggest field in this archive is a misread column, and a zero is not a
-    # placing at all. The counts stay: they are positionally sound either way.
+    # placing at all.
     rank = after[2]
     if not 1 <= rank <= 500:
-        return None, x_count, ten_count
-    return rank, x_count, ten_count
+        return None, None, None
+    return rank, None, None
 
 
 def _cell_containing_aai(cells: Sequence[Cell]) -> int | None:
