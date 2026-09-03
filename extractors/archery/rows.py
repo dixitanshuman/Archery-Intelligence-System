@@ -245,13 +245,27 @@ def find_score_groups(words: Sequence[Word]) -> tuple[ScoreGroup, ...]:
     discarded row by row, 23 issues on a page that reads perfectly. The two
     offsets are therefore searched independently, and a layout where they
     differ is remembered on the group - see :attr:`ScoreGroup.split_counts`.
+
+    **The square strides are tried first, and alone where they succeed.**
+    Searching all sixteen combinations on every line took extraction from 35
+    minutes to 135 for the sake of seven documents. Nearly every row in the
+    corpus is explained by a stride that steps the same distance twice, so the
+    four square ones are tried first and the twelve asymmetric ones only when
+    none of them explains anything at all.
     """
     best: tuple[ScoreGroup, ...] = ()
     for stride in range(1, _MAX_STRIDE + 1):
+        found = _groups_for_stride(words, stride, stride)
+        if len(found) > len(best):
+            best = found
+    if best:
+        return best
+
+    for stride in range(1, _MAX_STRIDE + 1):
         for total_at in range(1, _MAX_STRIDE + 1):
+            if total_at == stride:
+                continue                    # already tried, and it found none
             found = _groups_for_stride(words, stride, total_at)
-            # Ties go to the layout already preferred: a plain stride, and the
-            # smallest one that explains this many groups.
             if len(found) > len(best):
                 best = found
     return best
@@ -421,7 +435,8 @@ def heading_shows_single_distance(lines: Sequence[str]) -> bool:
     return bool(_DISTANCE_HEADING.search(text)) and not _SECOND_DISTANCE.search(text)
 
 
-def read_single_distance(issue: RowIssue) -> AthleteRow | RowIssue:
+def read_single_distance(issue: RowIssue,
+                         count_order: Sequence[str] = ()) -> AthleteRow | RowIssue:
     """Recover a row that carries one distance and no total.
 
     Called only for pages `heading_shows_single_distance` has already accepted.
@@ -441,7 +456,7 @@ def read_single_distance(issue: RowIssue) -> AthleteRow | RowIssue:
             # them. Without this the single-distance events came back with no
             # rank at all - which is how Paras Hooda, printed 27th, had none.
             rank, x_count, ten_count = _trailing_counts(
-                issue.integer_words, groups)
+                issue.integer_words, groups, count_order)
             return AthleteRow(
                 aai_id=issue.aai_id,
                 kid=issue.kid,
@@ -468,7 +483,8 @@ def _word_at(words: Sequence[Word], x: float) -> Word | None:
     return best
 
 
-def parse_row(line: Line, *, column_gap: float) -> AthleteRow | RowIssue | None:
+def parse_row(line: Line, *, column_gap: float,
+              count_order: Sequence[str] = ()) -> AthleteRow | RowIssue | None:
     """Interpret one visual row.
 
     Returns:
@@ -541,7 +557,8 @@ def parse_row(line: Line, *, column_gap: float) -> AthleteRow | RowIssue | None:
             integer_words=integer_words,
         )
 
-    rank, x_count, ten_count = _trailing_counts(integer_words, groups)
+    rank, x_count, ten_count = _trailing_counts(integer_words, groups,
+                                                count_order)
     return AthleteRow(
         aai_id=aai_id, kid=kid, name=name, groups=groups, page=line.page, raw=raw,
         printed_rank=rank, x_count=x_count, ten_count=ten_count,
@@ -561,13 +578,162 @@ def _shoot_off_arrow(text: str) -> int | None:
     return int(match.group(1)) if match else None
 
 
+#: The columns a qualification table prints to the right of its total, and the
+#: order they come in - which is not the same in every document::
+#:
+#:     TOTAL  X     10   RANK      Bokaro, and most of the corpus
+#:     Score  10+X  X    Rank      the Indian Round championships
+#:     TOTAL  RANK  X+10 X         4th NTPC 2025 at Indora
+#:
+#: Assuming one of these and reading the others positionally files a rank as
+#: an X count. It did: Shubham Sharma's rank of 44 was stored as 44 Xs, his
+#: X+10 of 31 as his tens, and his 7 Xs as his rank - and 457 rows across the
+#: archive ended up claiming more scoring arrows than the round has. So the
+#: header is read, and only guessed at when there is none.
+_COUNT_TOKEN = re.compile(
+    # No closing boundary: one header runs the columns together as "X+10X",
+    # and requiring one there read the sum as a bare rank and an X.
+    r"(?P<sum>\b(?:X\s*\+\s*10|10\s*\+\s*X|1\s*\+\s*[Xx]))"
+    r"|(?P<rank>\bRANK\b)"
+    r"|(?P<ten>\b10\b)"
+    # Trailing boundary only, for the same reason: in "X+10X" the last column
+    # begins hard against a digit, where there is no word boundary at all.
+    r"|(?P<x>X\b)",
+    re.IGNORECASE,
+)
+
+#: Where the counts start: everything before this is name, unit and scores.
+#: No word boundaries: a stacked heading arrives as one run of letters, and
+#: this has to find "Total" inside "TotalScore".
+_AFTER_TOTAL = re.compile(r"(?:TOTAL|SCORE)", re.IGNORECASE)
+
+
+#: How far apart two header words may sit and still be the same column.
+_HEADER_COLUMN_TOLERANCE = 9.0
+
+
+def _header_columns(lines: "Sequence[Line]") -> list[tuple[float, str]]:
+    """Header words gathered into columns, left to right.
+
+    A column heading is set vertically and the text layer flattens it a row at
+    a time, so "10+X" arrives as "0 1" on one line and "+ X" on the next. Read
+    as text those are two different lines saying nothing; read as geometry they
+    are one column. Words are therefore grouped by where they sit across the
+    page, and each group joined top to bottom.
+    """
+    words = [w for line in lines for w in line.words if w.text.strip()]
+    if not words:
+        return []
+    columns: list[list] = []
+    for word in sorted(words, key=lambda w: (w.x0 + w.x1) / 2):
+        centre = (word.x0 + word.x1) / 2
+        if columns:
+            last = columns[-1][-1]
+            if centre - (last.x0 + last.x1) / 2 <= _HEADER_COLUMN_TOLERANCE:
+                columns[-1].append(word)
+                continue
+        columns.append([word])
+    out: list[tuple[float, str]] = []
+    for group in columns:
+        text = "".join(w.text for w in sorted(group, key=lambda w: w.top))
+        out.append(((group[0].x0 + group[-1].x1) / 2, text))
+    return out
+
+
+def read_count_order(lines: "Sequence[Line]") -> tuple[str, ...]:
+    """Which of Rank, X, 10 and the combined 10+X follow the total, in order.
+
+    Three orders appear in this corpus and assuming any one of them misfiles
+    the others - a rank of 44 was stored as 44 Xs, and 457 rows ended up
+    claiming more scoring arrows than the round has. So the page is asked.
+
+    *lines* are the lines above the first athlete row. Returns ``()`` when no
+    total column is found or fewer than two count columns follow it, because a
+    partial reading is worse than none: taking a lone "Rank" at face value
+    reads the first trailing number as a rank whatever it is.
+    """
+    columns = _header_columns(lines)
+    total_at = next((i for i, (_x, text) in enumerate(columns)
+                     if _AFTER_TOTAL.search(text)), None)
+    if total_at is None:
+        return ()
+    order: list[str] = []
+    for _x, text in columns[total_at + 1:]:
+        cleaned = text.strip()
+        if not cleaned:
+            continue
+        name = _classify_count_column(cleaned)
+        if name is None:
+            # Something that is not a count column: the header has ended.
+            break
+        if name not in order:
+            order.append(name)
+    return tuple(order) if len(order) >= 2 else ()
+
+
+def _classify_count_column(text: str) -> "str | None":
+    """``rank``, ``x``, ``ten``, ``sum`` - or None when it is none of them."""
+    squashed = re.sub(r"[\s.]+", "", text).upper()
+    if not squashed:
+        return None
+    if squashed.startswith("RANK") or squashed == "RK":
+        return "rank"
+    if "+" in squashed:
+        return "sum"
+    if squashed == "X":
+        return "x"
+    if squashed == "10":
+        return "ten"
+    return None
+
+
 #: The longest round in this archive is 90 arrows, so an X or 10 count above
 #: it is a column misread rather than a tally.
 _MAX_ARROWS = 90
 
 
+def _counts_from_order(
+    after: Sequence[int], order: Sequence[str]
+) -> tuple[int | None, int | None, int | None]:
+    """``(rank, x, ten)`` where the header said which column is which.
+
+    The header is believed over any guess: the columns are small integers that
+    no pattern tells apart, and reading them positionally under the wrong
+    assumption is how a rank of 44 came to be stored as 44 Xs.
+
+    Where the header names the combined ``10+X`` and one of its parts, the
+    other part is the difference. Where it names both parts, nothing is
+    derived.
+    """
+    got: dict[str, int] = {}
+    for token, value in zip(order, after):
+        got[token] = value
+
+    rank = got.get("rank")
+    x_count = got.get("x")
+    ten_count = got.get("ten")
+    combined = got.get("sum")
+    if combined is not None:
+        if x_count is not None and ten_count is None:
+            ten_count = combined - x_count
+        elif ten_count is not None and x_count is None:
+            x_count = combined - ten_count
+
+    for value in (x_count, ten_count):
+        if value is not None and not 0 <= value <= _MAX_ARROWS:
+            return (rank if rank is not None and 1 <= rank <= 500 else None,
+                    None, None)
+    if combined is not None and combined > _MAX_ARROWS:
+        return (rank if rank is not None and 1 <= rank <= 500 else None,
+                None, None)
+    return (rank if rank is not None and 1 <= rank <= 500 else None,
+            x_count, ten_count)
+
+
 def _trailing_counts(
-    integer_words: Sequence[Word], groups: tuple[ScoreGroup, ...]
+    integer_words: Sequence[Word],
+    groups: tuple[ScoreGroup, ...],
+    order: Sequence[str] = (),
 ) -> tuple[int | None, int | None, int | None]:
     """``(rank, x_count, ten_count)`` read from the columns after the score.
 
@@ -592,6 +758,11 @@ def _trailing_counts(
         return None, None, None
     rightmost = max(groups[0].positions)
     after = [int(w.text) for w in integer_words if w.x1 > rightmost + 0.5]
+    if not after:
+        return None, None, None
+    # The page said what these columns are. Nothing below is a better guess.
+    if order:
+        return _counts_from_order(after, order)
     if len(after) < 2:
         return None, None, None
     if groups[0].split_counts:

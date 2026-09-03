@@ -75,6 +75,7 @@ from extractors.archery.rows import (
     build_template,
     heading_shows_single_distance,
     read_single_distance,
+    read_count_order,
     has_data_at_score_columns,
     parse_row,
 )
@@ -504,6 +505,18 @@ class ArcheryResultsExtractor(BaseExtractor):
         single_distance = heading_shows_single_distance(
             [line.text for line in group_lines(words)])
 
+        # Which of Rank, X, 10 and the combined 10+X this page prints after
+        # its total, and in what order. Three orders appear in the corpus and
+        # assuming any one of them files a rank as an X count, so the page is
+        # asked. An empty order means no column heading was found, and the
+        # reader falls back to what it can infer from the row itself.
+        count_order: tuple[str, ...] = ()
+        for line in group_lines(words):
+            found = read_count_order(line.text)
+            if found:
+                count_order = found
+                break
+
         for line in group_lines(words):
             text = line.text.strip()
             if not text:
@@ -519,7 +532,8 @@ class ArcheryResultsExtractor(BaseExtractor):
                 events.append((parsed, opens, _NewSection()))
                 continue
 
-            parsed_row = parse_row(line, column_gap=self._column_gap)
+            parsed_row = parse_row(line, column_gap=self._column_gap,
+                                   count_order=count_order)
             if parsed_row is None:
                 continue
             if isinstance(parsed_row, AthleteRow):
@@ -552,7 +566,7 @@ class ArcheryResultsExtractor(BaseExtractor):
             recovered: list[tuple[_Heading, bool, object]] = []
             for heading, opens, item in events:
                 if isinstance(item, RowIssue):
-                    item = read_single_distance(item)
+                    item = read_single_distance(item, count_order)
                 recovered.append((heading, opens, item))
             events = recovered
 

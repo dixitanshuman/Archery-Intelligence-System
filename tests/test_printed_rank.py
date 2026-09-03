@@ -159,3 +159,96 @@ class TestScoreGroupLayouts:
 
     def test_a_row_with_no_group_finds_nothing(self) -> None:
         assert self._find(12, 5, 3) == ()
+
+
+# ---------------------------------------------------------------------------
+# The page says which column is which
+# ---------------------------------------------------------------------------
+
+
+class TestCountOrder:
+    """Three orders appear in the corpus; assuming one misfiles the others.
+
+    The header is set vertically and the text layer flattens it a row at a
+    time, so these are built as positioned words rather than as a line of
+    text: "10+X" reaches the parser as "0 1" above "+ X".
+    """
+
+    @staticmethod
+    def _header(*columns: tuple[float, str]):
+        """A header line per row of the stack, from (x, text) columns."""
+        from extractors.archery.layout import Line
+        from extractors.archery.rows import read_count_order
+        rows: dict[int, list] = {}
+        for x, text in columns:
+            for depth, piece in enumerate(text.split("|")):
+                rows.setdefault(depth, []).append(
+                    Word(text=piece, x0=x, x1=x + 8.0,
+                         top=depth * 10.0, bottom=depth * 10.0 + 8.0, page=1))
+        lines = [Line(page=1, top=depth * 10.0, words=words)
+                 for depth, words in sorted(rows.items())]
+        return read_count_order(lines)
+
+    def test_the_common_order(self) -> None:
+        assert self._header((100, "Total"), (120, "X"), (140, "10"),
+                            (160, "Rank")) == ("x", "ten", "rank")
+
+    def test_the_combined_count_first(self) -> None:
+        """The corpus's most common layout: 19 documents print this."""
+        assert self._header((100, "Total"), (120, "10+X"), (140, "X"),
+                            (160, "Rank")) == ("sum", "x", "rank")
+
+    def test_a_stacked_heading_is_read_down_its_column(self) -> None:
+        """"10+X" arrives as "0 1" on one line and "+ X" on the next."""
+        assert self._header((100, "Total|Score"), (120, "01|+X"),
+                            (140, "|X"), (160, "|Rank")) == (
+            "sum", "x", "rank")
+
+    def test_the_rank_first_order(self) -> None:
+        assert self._header((100, "TOTAL"), (120, "RANK"), (140, "X+10"),
+                            (160, "X")) == ("rank", "sum", "x")
+
+    def test_one_column_alone_is_not_trusted(self) -> None:
+        """A lone "Rank" would read the first trailing number as a rank.
+
+        Whatever it is. A partial reading is worse than none, so it is none.
+        """
+        assert self._header((100, "Total"), (120, "Rank")) == ()
+
+    def test_a_header_with_no_total_column(self) -> None:
+        assert self._header((100, "Name"), (120, "State")) == ()
+
+
+class TestCountsFromOrder:
+    @staticmethod
+    def _read(values, order):
+        from extractors.archery.rows import find_score_groups, _trailing_counts
+        words = _words(*values)
+        return _trailing_counts(words, find_score_groups(words), order)
+
+    def test_rank_first_with_the_combined_count(self) -> None:
+        """335 335 670 | rank 44 | 10+X 31 | X 7  ->  tens are 31 - 7."""
+        assert self._read((335, 335, 670, 44, 31, 7),
+                          ("rank", "sum", "x")) == (44, 7, 24)
+
+    def test_the_common_order_is_unchanged(self) -> None:
+        assert self._read((356, 354, 710, 31, 31, 1),
+                          ("x", "ten", "rank")) == (1, 31, 31)
+
+    def test_the_header_beats_the_layout_guess(self) -> None:
+        """Without the header this row reads as X 44, tens 31 - and it is wrong.
+
+        The columns are small integers that no pattern separates, so the page
+        saying which is which has to win over anything inferred from the row.
+        """
+        unguided = self._read((335, 335, 670, 44, 31, 7), ())
+        guided = self._read((335, 335, 670, 44, 31, 7), ("rank", "sum", "x"))
+        assert unguided != guided
+        assert guided == (44, 7, 24)
+
+    def test_a_count_beyond_the_round_is_refused(self) -> None:
+        """The rank survives; the impossible counts do not."""
+        rank, x, ten = self._read((335, 335, 670, 44, 91, 7),
+                                  ("rank", "sum", "x"))
+        assert rank == 44
+        assert (x, ten) == (None, None)
