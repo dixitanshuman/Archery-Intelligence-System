@@ -166,7 +166,7 @@ def _print_result(result: ReportResult) -> None:
         )
         print(
             f"      improved {summary.improved:3}   declined {summary.declined:3}   "
-            f"in line {summary.in_line:3}   no baseline {summary.no_baseline:3}"
+            f"no baseline {summary.no_baseline:3}"
         )
         if summary.absent:
             print(f"      squad members not in this competition: {summary.absent}")

@@ -522,7 +522,8 @@ class TestDeltaAgreesWithTheCounts:
     This is what the report actually did: five entries with green up-arrows
     against their one-year average, under an overview tile reading "Improved 0".
     The arrow was sign-based and the count threshold-based, so both were right
-    and the page contradicted itself. One rule now, tested at the seam.
+    and the page contradicted itself. One rule now - above the reference or
+    below it, no middle band - tested at the seam.
     """
 
     @staticmethod
@@ -530,32 +531,44 @@ class TestDeltaAgreesWithTheCounts:
         return Comparison(label="One-year average", reference=660.0,
                           current=660.0 + difference, sample=4)
 
-    @pytest.mark.parametrize("difference", [0.0, 2.0, -2.0, 7.9, -7.9])
-    def test_a_difference_below_the_threshold_is_in_line(self, difference):
-        cell = _cell_delta(self._comparison(difference))
-        assert "level" in cell
-        assert "up" not in cell and "down" not in cell
-
-    @pytest.mark.parametrize("difference", [8.0, 11.0, 40.0])
-    def test_a_material_gain_is_an_improvement(self, difference):
+    @pytest.mark.parametrize("difference", [0.1, 2.0, 7.9, 8.0, 40.0])
+    def test_any_gain_is_an_improvement(self, difference):
+        """No materiality band: a gain of 2 points is an improvement."""
         assert 'class="up"' in _cell_delta(self._comparison(difference))
 
-    @pytest.mark.parametrize("difference", [-8.0, -11.0, -40.0])
-    def test_a_material_shortfall_is_a_decline(self, difference):
+    @pytest.mark.parametrize("difference", [-0.1, -2.0, -7.9, -8.0, -40.0])
+    def test_any_shortfall_is_a_decline(self, difference):
         assert 'class="down"' in _cell_delta(self._comparison(difference))
 
+    def test_matching_the_average_exactly_is_not_below_it(self):
+        """Two bands leave nowhere else for a difference of zero to go."""
+        assert self._comparison(0.0).direction == "up"
+        assert 'class="up"' in _cell_delta(self._comparison(0.0))
+
+    def test_nothing_is_ever_in_line(self):
+        for tenths in range(-400, 401):
+            assert self._comparison(tenths / 10).direction in {"up", "down"}
+
     def test_the_arrow_never_disagrees_with_the_direction_that_is_counted(self):
-        """Whatever the threshold is set to, the two must not diverge."""
-        for tenths in range(-200, 201):
+        """However the rule is set, the cell and the tally must not diverge."""
+        for tenths in range(-400, 401):
             comparison = self._comparison(tenths / 10)
             cell = _cell_delta(comparison)
-            expected = {"up": 'class="up"', "down": 'class="down"',
-                        "level": 'class="level"'}[comparison.direction]
+            expected = {"up": 'class="up"', "down": 'class="down"'}[comparison.direction]
             assert expected in cell, comparison.difference
 
-    def test_the_number_shown_cannot_round_across_the_threshold(self):
-        """7.6 must not print as "+8" beside an in-line dot."""
-        assert "+7.6" in _cell_delta(self._comparison(7.6))
+    def test_the_counts_add_up_to_the_entries_that_have_a_baseline(self):
+        """No third bucket means improved + declined is the whole rated field."""
+        from reporting.summary import _direction
+
+        class _Entry:
+            def __init__(self, difference):
+                self.one_year_comparison = TestDeltaAgreesWithTheCounts._comparison(
+                    difference)
+
+        entries = [_Entry(d) for d in (-9.0, -1.0, 0.0, 1.0, 9.0)]
+        directions = [_direction(e) for e in entries]
+        assert directions.count("up") + directions.count("down") == len(entries)
 
     def test_no_baseline_shows_a_dash(self):
         assert "&ndash;" in _cell_delta(

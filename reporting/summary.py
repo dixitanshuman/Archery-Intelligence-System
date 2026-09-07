@@ -10,10 +10,10 @@ three qualification rounds and produced three results, so counting them once
 would understate the squad's output; counting the archer three times would
 overstate the squad's size. Both figures appear, labelled.
 
-"Improved" and "declined" are judged against each entry's own one-year average
-and only when the difference clears the materiality threshold - so an athlete who
-shot within a few points of their year's standard is counted as neither, rather
-than being pushed into whichever bucket a strict inequality happened to favour.
+"Improved" and "declined" are judged against each entry's own one-year average,
+and every rated entry is one or the other. There is no middle band: the operator's
+rule of 2026-09-07 is that an archer either beat their year's standard or did
+not, so the two counts always add up to the entries that have a standard at all.
 """
 
 from __future__ import annotations
@@ -89,7 +89,7 @@ class SquadSummary:
     personal_bests: int = 0
     improved: int = 0
     declined: int = 0
-    in_line: int = 0
+    #: Entries with no one-year average to be measured against at all.
     no_baseline: int = 0
 
     #: Entries at or above their category's world top-32 anchor, and the band
@@ -132,7 +132,7 @@ class SquadSummary:
 
 
 def _direction(entry: EntryAnalysis) -> str:
-    """``up`` / ``down`` / ``level`` / ``none`` against the one-year average."""
+    """``up`` / ``down`` / ``none`` against the one-year average."""
     comparison = entry.one_year_comparison
     if comparison is None or not comparison.available:
         return "none"
@@ -204,8 +204,6 @@ def summarise(
             summary.improved += 1
         elif direction == "down":
             summary.declined += 1
-        elif direction == "level":
-            summary.in_line += 1
         else:
             summary.no_baseline += 1
 

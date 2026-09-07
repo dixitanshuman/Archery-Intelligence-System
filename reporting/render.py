@@ -84,10 +84,12 @@ _RECOMMENDATION_DETAIL_LIMIT = 6
 #: evidence chain is in that archer's own report.
 _CARD_EVIDENCE_LIMIT = 88
 
+#: Two bands and an unknown. There is no "in line": an entry is above its
+#: reference or below it, which is the rule the counts, the cells, the athlete
+#: badges and the squad scatter all read from here.
 _DIRECTION = {
     "up": ("&#9650;", "up"),
     "down": ("&#9660;", "down"),
-    "level": ("&#9679;", "level"),
     "unknown": ("&ndash;", "none"),
 }
 
@@ -96,32 +98,19 @@ def _delta(value: float | None, places: int = 1,
            direction: str | None = None) -> str:
     """A signed difference, arrowed by the same rule that counts it.
 
-    This used to be sign-based, on the reasoning that a reader looking at a
-    single cell reads the minus sign first. It was the wrong call, and the
-    report said so out loud: five entries carried a green up-arrow against their
-    one-year average while the overview tile above them said 0 improved, because
-    the tile counts only differences of
-    :data:`~reporting.rules.MATERIAL_SCORE_DIFFERENCE` points or more. Both
-    numbers were right and the page contradicted itself.
+    The arrow is the comparison's own ``direction`` wherever the caller has one,
+    so a cell can never claim an improvement the tile above it does not count.
+    That is not hypothetical: the two once disagreed on five of six entries,
+    because the arrow followed the sign and the count followed a threshold.
 
-    So the arrow is now the comparison's own ``direction`` wherever the caller
-    has one - the same value the improved / declined counts are made of, and the
-    same one the athlete cards have always used - and a difference too small to
-    count takes the amber "in line" dot. The number keeps its sign, so nothing
-    is hidden: a +2 still reads as +2, it simply no longer claims to be an
-    improvement.
-
-    Shown to one decimal for the same reason. A difference of 7.6 rounds to 8,
-    and "+8" beside an in-line dot under a note that says arrows start at 8
-    would recreate the contradiction one decimal place further down.
+    Shown to one decimal, because these differences are means and a whole number
+    hides which side of zero a small one is on.
     """
     if value is None:
         return '<span class="none">&ndash;</span>'
     if direction is None:
-        direction = ("up" if value >= rules.MATERIAL_SCORE_DIFFERENCE
-                     else "down" if value <= -rules.MATERIAL_SCORE_DIFFERENCE
-                     else "level")
-    icon, css = _DIRECTION.get(direction, _DIRECTION["level"])
+        direction = "up" if value >= 0 else "down"
+    icon, css = _DIRECTION.get(direction, _DIRECTION["unknown"])
     return f'<span class="{css}">{icon} {value:+.{places}f}</span>'
 
 
@@ -588,13 +577,12 @@ def _executive_summary(
     if summary.entries == 0:
         headline = "No VBF athletes were identified in this competition."
     else:
-        # The first clause present names the baseline; the rest say "it". The
-        # improved clause is not always there - a squad where nobody gained
+        # The first clause present names the baseline; the second says "it".
+        # The improved clause is not always there - a squad where nobody gained
         # opened on "1 fell below it", with nothing for "it" to refer to.
         movement = []
         for count, verb in ((summary.improved, "improved on"),
-                            (summary.declined, "fell below"),
-                            (summary.in_line, "matched")):
+                            (summary.declined, "fell below")):
             if not count:
                 continue
             baseline = "it" if movement else "their one-year average"
@@ -730,7 +718,7 @@ def _overview_body(summary: SquadSummary, brand: Brand) -> str:
         ("Entries", f"{summary.entries}", f"from {summary.athletes} archers"),
         ("2-year bests", str(summary.personal_bests), "beaten here"),
         ("Improved / decl.", f"{summary.improved} / {summary.declined}",
-         f"vs one-year avg, {rules.MATERIAL_SCORE_DIFFERENCE:.0f}+ pts"),
+         "vs one-year avg"),
         ("World top-32", f"{summary.at_elite_standard}/{summary.rated_entries}",
          "of the rated entries"),
     ]
@@ -811,10 +799,7 @@ def _overview(summary: SquadSummary, entries: Sequence[EntryAnalysis], brand: Br
         (
             "Improved / declined",
             f"{summary.improved} / {summary.declined}",
-            # The threshold belongs on the tile. Without it a reader sees "0
-            # improved" beside a table of entries that beat their average by a
-            # point or two, and reasonably concludes one of them is wrong.
-            f"vs one-year average, {rules.MATERIAL_SCORE_DIFFERENCE:.0f}+ pts",
+            "vs one-year average",
         ),
     ]
     tile_html = "".join(
@@ -948,10 +933,8 @@ def _team_analysis(
     and gender across the entire field, not just the squad &mdash; the rank the
     result sheet printed, or, where it printed none, the position on total score;
     &ldquo;=&rdquo; marks a position genuinely shared.
-    The <strong>vs</strong> columns carry a green or red arrow only at a difference
-    of {rules.MATERIAL_SCORE_DIFFERENCE:.0f} points or more, which is the threshold
-    the improved / declined counts use; a smaller difference is in line and takes
-    the amber dot.
+    The <strong>vs</strong> columns are green above the reference and red below
+    it, the same split the improved / declined counts use.
     <strong>Bench</strong> places the score on the 0&ndash;100 world scale, where 50
     is the top-32 qualification standard for that category.
   </p>
@@ -1105,10 +1088,10 @@ def _entry_section(entry: EntryAnalysis) -> str:
     comparison = entry.one_year_comparison
     if comparison and comparison.available:
         direction = comparison.direction
-        word = {"up": "Improved", "down": "Declined", "level": "Stable"}[direction]
+        word = {"up": "Improved", "down": "Declined"}[direction]
         icon, css = _DIRECTION[direction]
         indicator = (
-            f'<span class="badge {"positive" if direction == "up" else "negative" if direction == "down" else "neutral"}">'
+            f'<span class="badge {"positive" if direction == "up" else "negative"}">'
             f"{icon} {word} &middot; {_signed(comparison.difference)} vs one-year average</span>"
         )
     else:
@@ -1477,7 +1460,7 @@ def _appendix(
       <tr><td class="strong">Trend</td><td>Ordinary least squares fit of score against date. Reported as improving or declining only when the slope exceeds {rules.TREND_SLOPE_POINTS_PER_YEAR:.0f} points per year <em>and</em> the correlation reaches {rules.TREND_MIN_CORRELATION:.2f}, over at least {rules.TREND_MIN_COMPETITIONS} competitions.</td></tr>
       <tr><td class="strong">Consistency</td><td>Standard deviation of the athlete's scores. Bands: excellent under {rules.CONSISTENCY_BANDS[0][0]:.0f}, good under {rules.CONSISTENCY_BANDS[1][0]:.0f}, moderate under {rules.CONSISTENCY_BANDS[2][0]:.0f}, variable above. Change compares the recent half of the record with the earlier half.</td></tr>
       <tr><td class="strong">Benchmark points</td><td>The score converted onto the 0&ndash;100 benchmark scale for the athlete's category by piecewise-linear interpolation through the anchors, where 100 is the world number one's typical qualification score and 50 is the world top-32 cut.</td></tr>
-      <tr><td class="strong">Improved / declined</td><td>Against the one-year average, counted only when the difference reaches {rules.MATERIAL_SCORE_DIFFERENCE:.0f} points. Smaller differences are counted as in line.</td></tr>
+      <tr><td class="strong">Improved / declined</td><td>Against the one-year average. Every rated entry is one or the other: above its own average or below it, with no middle band.</td></tr>
     </tbody>
   </table>
 
@@ -1618,10 +1601,12 @@ def _closing_page(
     belongs to one section. History is matched on <em>distance</em>, not section:
     a 70m round is the same round whether shot as a Senior or a Junior.</p>
 
-    <p><strong>Rank.</strong> Derived from total score within the same event, age
-    section and gender, across the whole field &mdash; not just the squad. The
-    source documents do not publish the 10 and X counts that break ties, so equal
-    scores share a position, marked &ldquo;=&rdquo;.</p>
+    <p><strong>Rank.</strong> The qualification placing within the same event, age
+    section and gender, across the whole field &mdash; not just the squad. The rank
+    the result sheet printed is used wherever it printed one. Where it did not,
+    the position is derived from total score, and because the 10 and X counts that
+    break a tie are not published, equal scores then share a position, marked
+    &ldquo;=&rdquo;.</p>
 
     <p><strong>Potential / Form / Average.</strong> Mean of the best
     {charts.rules_best()} prior scores, the latest {charts.rules_latest()} by
@@ -1637,9 +1622,9 @@ def _closing_page(
     World Youth Championships, where 50 is the world top-32 qualification standard
     and 100 a world number one's score.</p>
 
-    <p><strong>Improved / declined.</strong> Against the one-year average, counted
-    only when the difference reaches {rules.MATERIAL_SCORE_DIFFERENCE:.0f} points.
-    Smaller differences count as in line.</p>
+    <p><strong>Improved / declined.</strong> Against the one-year average. Every
+    rated entry is one or the other: above its own average or below it. There is
+    no middle band, so the two counts always add up to the rated entries.</p>
 
     <p><strong>&ldquo;Best in last 2 years&rdquo; is not a career best.</strong> The
     project's datasets begin on {_e(f"{summary.record_from:%d %B %Y}" if summary.record_from else "the earliest competition held")}

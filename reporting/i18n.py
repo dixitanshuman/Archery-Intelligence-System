@@ -140,10 +140,8 @@ PHRASES: Final[dict[str, str]] = {
     # The executive summary names the baseline on whichever clause comes first,
     # so any of the three can open the sentence.
     "fell below their one-year average": "1년 평균 미달",
-    "matched their one-year average": "1년 평균과 동일",
-    # The squad scatter's legend, which now splits three ways.
+    # The squad scatter's legend.
     "Improved on the one-year average": "1년 평균 대비 향상",
-    "In line with the one-year average": "1년 평균과 동일 수준",
     "Below the one-year average": "1년 평균 미달",
     "Equal to the one-year average": "1년 평균과 동일",
     "no prior results in this window": "해당 기간의 이전 기록 없음",
@@ -359,7 +357,6 @@ PHRASES: Final[dict[str, str]] = {
 #: the figure or the sentence.
 PATTERNS: Final[tuple[tuple[re.Pattern[str], str], ...]] = (
     (re.compile(r"\bfrom (\d+) archers?\b"), r"선수 \1명"),
-    (re.compile(r"(\d+)\+ pts\b"), r"\1점 이상"),
     (re.compile(r"\bbest (\d+) of\b"), r"상위 \1개"),
     (re.compile(r"\blatest (\d+)\b"), r"최근 \1개"),
     (re.compile(r"(\d+) round\(s\) averaged"), r"\1개 라운드 평균"),

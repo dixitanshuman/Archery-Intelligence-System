@@ -839,10 +839,9 @@ def squad_scatter_chart(entries: Sequence[EntryAnalysis]) -> str:
     than the year, below it a shortfall - which makes the squad's overall
     direction readable at a glance without ranking anyone.
 
-    The colours follow :data:`~reporting.rules.MATERIAL_SCORE_DIFFERENCE`, not
-    which side of the line a point falls on, so the legend's counts are the same
-    improved / declined figures the overview tiles report. A point three points
-    above the line is drawn as in line, because that is what it is.
+    The colours are the comparison's own direction, so the legend's counts are
+    the same improved / declined figures the overview tiles report and the two
+    cannot drift apart.
     """
     plotted = [
         e
@@ -884,13 +883,10 @@ def squad_scatter_chart(entries: Sequence[EntryAnalysis]) -> str:
         f'stroke="{PALETTE.BENCHMARK}" stroke-width="2"/>'
     )
 
-    # Split three ways, by the same direction the report counts everywhere else.
-    # Splitting on the sign instead put five entries "at or above the one-year
-    # average" beside an overview tile reading "0 improved" - both true, and the
-    # page arguing with itself. A point a couple of points above the line has
-    # not improved on anything; it is where it was.
-    counts = {"up": 0, "level": 0, "down": 0}
-    colours = {"up": PALETTE.GOOD, "level": PALETTE.MUTED, "down": PALETTE.CRITICAL}
+    # Coloured by the same direction the report counts everywhere else, so the
+    # legend below cannot disagree with the tile above.
+    counts = {"up": 0, "down": 0}
+    colours = {"up": PALETTE.GOOD, "down": PALETTE.CRITICAL}
     for entry in plotted:
         reference = entry.one_year_comparison.reference or 0
         x = _scale(reference, low, high, plot_left, plot_right)
@@ -923,7 +919,6 @@ def squad_scatter_chart(entries: Sequence[EntryAnalysis]) -> str:
         # too common a string to substitute safely and too short to be read on
         # its own beside a chart.
         (PALETTE.GOOD, f"Improved on the one-year average  ({counts['up']})"),
-        (PALETTE.MUTED, f"In line with the one-year average  ({counts['level']})"),
         (PALETTE.CRITICAL, f"Below the one-year average  ({counts['down']})"),
         (PALETTE.BENCHMARK, "Equal to the one-year average"),
     )

@@ -101,13 +101,25 @@ class Comparison:
 
     @property
     def direction(self) -> str:
-        """``up`` / ``down`` / ``level`` at the materiality threshold."""
+        """``up`` or ``down``; ``unknown`` when there is nothing to compare to.
+
+        Two bands, by the operator's rule of 2026-09-07: an entry is above its
+        reference or below it, and there is no "in line" middle. A third band
+        set at :data:`~reporting.rules.MATERIAL_SCORE_DIFFERENCE` put most of a
+        squad in it and made the report's headline count read 0 improved beside
+        a table of entries that had all gained a point or two.
+
+        A difference of exactly zero is ``up``: matching the reference is not
+        falling below it, and with two bands it has to be one or the other.
+
+        The threshold still governs whether a difference is *worth writing a
+        sentence about* - see :func:`reporting.insights._material` - which is
+        what it was defined for. It no longer decides who improved.
+        """
         difference = self.difference
         if difference is None:
             return "unknown"
-        if abs(difference) < rules.MATERIAL_SCORE_DIFFERENCE:
-            return "level"
-        return "up" if difference > 0 else "down"
+        return "up" if difference >= 0 else "down"
 
 
 @dataclass(frozen=True, slots=True)
