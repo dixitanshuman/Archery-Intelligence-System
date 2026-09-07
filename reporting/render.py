@@ -29,6 +29,7 @@ from reporting import charts, rules
 from reporting.branding import Brand
 from reporting.competition_extras import (
     CompetitionExtras, EXTRAS_CSS, extras_count, extras_sections,
+    single_distance_section,
 )
 from reporting.extraction import CompetitionDocument
 from reporting.insights import Insight, Recommendation, Tone, insights_for
@@ -661,6 +662,17 @@ def _executive_summary(
             + "."
         )
 
+    # First, and named. Four of Bokaro's ten shot a single distance, and a
+    # reader who does not know that reads six ratings under a heading that
+    # says ten athletes and concludes the report has lost four of them.
+    if summary.uncomparable:
+        who = ", ".join(_e(name) for name in summary.uncomparable)
+        points.insert(0,
+            f"<strong>{len(summary.uncomparable)}</strong> athlete(s) shot only "
+            f"one scoring distance, so they have no comparable total and no "
+            f"rating: {who}. Their scores and results are reported in full, "
+            f"and they are excluded from every rating and average.")
+
     bullets = "".join(f"<li>{point}</li>" for point in points)
 
     return f"""
@@ -669,12 +681,12 @@ def _executive_summary(
   <h2>1. Executive summary</h2>
   <p class="lead">{headline}</p>
   {f'<ul class="tight">{bullets}</ul>' if bullets else ""}
-  {_overview_body(summary)}
 </section>
+{_overview_body(summary, brand)}
 """
 
 
-def _overview_body(summary: SquadSummary) -> str:
+def _overview_body(summary: SquadSummary, brand: Brand) -> str:
     """The competition's headline figures and its category breakdown.
 
     Six tiles, not eight: the two that were dropped (lowest score, best rating's
@@ -724,7 +736,9 @@ def _overview_body(summary: SquadSummary) -> str:
     )
 
     return f"""
-  <h3>2. Competition overview</h3>
+<section>
+  {_mark(brand, summary.competition_name)}
+  <h2>2. Competition overview</h2>
   <p class="factline">
     <strong>{_e(summary.competition_name)}</strong> &middot; {_e(day)} &middot;
     {_e(summary.venue or "venue not recorded")}
@@ -752,6 +766,7 @@ def _overview_body(summary: SquadSummary) -> str:
     mean and lowest are therefore given per row, where every score is directly
     comparable. Archers who entered more than one section appear in each.
   </p>
+</section>
 """
 
 
@@ -875,13 +890,14 @@ def _squad_table(entries: Sequence[EntryAnalysis]) -> str:
 
 
 def _team_analysis(
-    summary: SquadSummary, entries: Sequence[EntryAnalysis], brand: Brand
+    summary: SquadSummary, entries: Sequence[EntryAnalysis], brand: Brand,
+    number: int = 3,
 ) -> str:
     scatter = charts.squad_scatter_chart(entries)
     return f"""
 <section>
   {_mark(brand, summary.competition_name)}
-  <h2>3. Squad results &mdash; every entry, level by level</h2>
+  <h2>{number}. Squad results &mdash; every entry, level by level</h2>
   <table class="compact">
     <thead>
       <tr>
@@ -1263,7 +1279,8 @@ def _card(entry: EntryAnalysis) -> str:
 
 
 def _athlete_cards(
-    entries: Sequence[EntryAnalysis], brand: Brand, competition: str
+    entries: Sequence[EntryAnalysis], brand: Brand, competition: str,
+    number: int = 4,
 ) -> str:
     """Every entry as a compact card, strongest score first."""
     ordered = sorted(entries, key=lambda e: -e.current_score)
@@ -1271,7 +1288,7 @@ def _athlete_cards(
     return f"""
 <section>
   {_mark(brand, competition)}
-  <h2>4. Athlete detail</h2>
+  <h2>{number}. Athlete detail</h2>
   <div class="chartkey">
     <span class="k">
       <svg width="26" height="10" viewBox="0 0 26 10" xmlns="http://www.w3.org/2000/svg">
@@ -1786,15 +1803,27 @@ def render_report(
         # and the recommendations, so the report still ends on what the coach
         # should do about it. Their headings are numbered on from 5, and the
         # recommendations move down by however many were added.
-        added = extras_count(extras)
+        # The uncomparable rounds are lifted out of the extras and placed
+        # third, straight after the overview. They say which archers the
+        # rating tables cannot describe, and a reader who meets those tables
+        # first has already read a field with four archers missing from it.
+        mark = _mark(brand, competition)
+        has_single = extras is not None and extras.has_single_distance
+        single = (single_distance_section(extras, mark, 3) if has_single
+                  else "")
+        after_single = 4 if has_single else 3
+        added = extras_count(extras) - (1 if has_single else 0)
         sections = [
             _executive_summary(summary, entries, recommendations, brand),
-            _team_analysis(summary, entries, brand),
-            _athlete_cards(entries, brand, competition),
-            (extras_sections(extras, _mark(brand, competition), 5)
+            single,
+            _team_analysis(summary, entries, brand, number=after_single),
+            _athlete_cards(entries, brand, competition,
+                           number=after_single + 1),
+            (extras_sections(extras, mark, after_single + 2,
+                             include_single_distance=False)
              if extras is not None else ""),
             _closing_page(summary, document, recommendations, brand, generated,
-                          number=5 + added),
+                          number=after_single + 2 + added),
         ]
 
     body = _cover(summary, brand, generated, variant) + "".join(sections)

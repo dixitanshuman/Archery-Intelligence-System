@@ -32,6 +32,7 @@ from html import escape
 __all__ = [
     "NearMiss",
     "MatchLine", "AthleteRun", "Placing", "DayConditions", "CompetitionExtras",
+    "single_distance_section",
     "EXTRAS_CSS", "extras_sections", "extras_count",
 ]
 
@@ -382,8 +383,7 @@ def _single_distance_section(extras: CompetitionExtras, mark: str,
 
     return f"""
     <section class="extras">
-      <h2><span class="num">{number}</span> Entrants whose round cannot be
-        compared</h2>
+      <h2>{number}. Entrants whose round cannot be compared</h2>
       <p class="note">This event's qualification was shot over a single
         distance rather than the standard two, so there is no 720 total. The
         scores below are a true record of what was shot and are held in the
@@ -448,8 +448,7 @@ def _near_miss_section(extras: CompetitionExtras, mark: str,
 
     return f"""
     <section class="extras">
-      <h2><span class="num">{number}</span> Knockout stage &mdash; how close
-        the squad came</h2>
+      <h2>{number}. Knockout stage &mdash; how close the squad came</h2>
       <div class="tiles">{tile_html}</div>
       <table class="nearmiss">
         <thead><tr><th>Athlete</th><th>Event</th><th>Score</th>
@@ -569,11 +568,14 @@ def _placings_section(extras: CompetitionExtras, mark: str,
     ordered = sorted(extras.placings,
                      key=lambda p: (p.final_position is None,
                                     p.final_position or 999))
+    # Qualification rank, then where they finished, then the movement
+    # between the two - the columns read left to right in the order the
+    # sentence does, instead of ending on the number they started from.
     rows = "".join(
-        f"<tr><td class='num strong'>{p.final_position or '&ndash;'}</td>"
-        f"<td class='strong'>{_proper(p.name)}</td>"
+        f"<tr><td class='strong'>{_proper(p.name)}</td>"
         f"<td>{_e(p.event)}</td>"
         f"<td class='num'>{p.seed or '&ndash;'}</td>"
+        f"<td class='num strong'>{p.final_position or '&ndash;'}</td>"
         f"<td class='num'>{_movement(p.movement)}</td>"
         f"<td>{_medal_pill(p.medal)}</td></tr>"
         for p in ordered)
@@ -583,13 +585,14 @@ def _placings_section(extras: CompetitionExtras, mark: str,
   {mark}
   <h2>{number}. Final placings</h2>
   <p class="lead">Where each entry finished, against where qualification
-  seeded them. Movement reflects the draw as well as the shooting, so it is
+  qualification ranked them. Movement reflects the draw as well as the
+  shooting, so it is
   reported as movement and not as improvement.</p>
   <div class="tiles">{tile_html}</div>
   <table>
-    <thead><tr><th>Final</th><th>Athlete</th><th>Event</th>
-      <th class="num">Seed</th><th class="num">Movement</th>
-      <th>Medal</th></tr></thead>
+    <thead><tr><th>Athlete</th><th>Event</th>
+      <th class="num">Qualification rank</th><th class="num">Final</th>
+      <th class="num">Movement</th><th>Medal</th></tr></thead>
     <tbody>{rows}</tbody>
   </table>
 </section>"""
@@ -691,8 +694,23 @@ def extras_count(extras: CompetitionExtras | None) -> int:
             + int(extras.has_single_distance) + int(extras.has_placings) + 1)
 
 
+def single_distance_section(extras: CompetitionExtras | None, mark: str,
+                            number: int) -> str:
+    """The uncomparable rounds, rendered wherever the report wants them.
+
+    It sits high in the report rather than among the elimination sections,
+    because it says which archers the rating tables cannot describe - and a
+    reader who meets those tables first has already drawn conclusions from a
+    field with four archers silently missing from it.
+    """
+    if extras is None:
+        return ""
+    return _single_distance_section(extras, mark, number)
+
+
 def extras_sections(extras: CompetitionExtras, mark: str,
-                    first_number: int = 6) -> str:
+                    first_number: int = 6, *,
+                    include_single_distance: bool = True) -> str:
     """The three sections, numbered on from the report's existing headings."""
     if extras is None:
         return ""
@@ -701,9 +719,12 @@ def extras_sections(extras: CompetitionExtras, mark: str,
     # Near misses are their own section, not a fallback. Three archers
     # reaching the bracket does not make the other six missing it by a
     # shoot-off less worth reporting - at Bokaro both were true at once.
-    for builder in (_elimination_section, _single_distance_section,
-                    _near_miss_section, _placings_section,
-                    _weather_section):
+    builders = (_elimination_section, _near_miss_section,
+                _placings_section, _weather_section)
+    if include_single_distance:
+        builders = (_elimination_section, _single_distance_section,
+                    *builders[1:])
+    for builder in builders:
         html = builder(extras, mark, number)
         if html:
             out.append(html)
