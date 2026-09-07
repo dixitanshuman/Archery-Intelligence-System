@@ -27,6 +27,7 @@ and every section that would have used them omits the environmental line.
 from __future__ import annotations
 
 import json
+import re
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -202,6 +203,81 @@ def resolve_venue(venue: str) -> tuple[str, float, float] | None:
     return None
 
 
+#: Open-Meteo's geocoder, used only when the gazetteer has no entry.
+_GEOCODE_URL = "https://geocoding-api.open-meteo.com/v1/search"
+
+#: Parts of a venue string that name no place and should not be looked up.
+_NOT_A_PLACE = re.compile(
+    r"^(stadium|ground|grounds|range|complex|academy|university|institute|"
+    r"college|school|club|centre|center|field|sai|ncoe)$", re.IGNORECASE)
+
+
+def _place_candidates(venue: str) -> list[str]:
+    """The parts of a venue worth asking a geocoder about, best first.
+
+    A venue reads "Mohan Kumar Mangalam Stadium, Bokaro, Jharkhand": the
+    stadium is too specific to be found, the state too broad to be useful, and
+    the city in the middle is the one that answers. So the second-to-last part
+    is tried first, then the rest from the right, and the state last of all.
+    """
+    parts = [p.strip() for p in venue.split(",") if p.strip()]
+    if not parts:
+        return []
+    if len(parts) == 1:
+        return parts
+    ordered = [parts[-2], *reversed(parts[:-2]), parts[-1]]
+    return [p for p in ordered
+            if len(p) > 2 and not _NOT_A_PLACE.match(p)]
+
+
+def geocode_place(venue: str, *, timeout: int = 20,
+                  use_cache: bool = True) -> tuple[str, float, float] | None:
+    """Locate a venue by its city, when the gazetteer does not know it.
+
+    The gazetteer stays the authority: it is hand-checked, and it pins the
+    exact shooting ground where that matters. This is the fallback for the
+    venues nobody has added yet - Bokaro among them - and it asks for a named
+    place rather than guessing at one, which is the distinction that makes it
+    safe. Results are cached like the observations themselves.
+
+    Restricted to India. Every competition in this archive is Indian, and
+    "Bokaro" unqualified would otherwise be free to match anywhere.
+    """
+    cache = _load_cache() if use_cache else {}
+    for name in _place_candidates(venue):
+        key = f"geocode:{name.lower()}"
+        hit = cache.get(key)
+        if hit == "none":
+            continue
+        if isinstance(hit, list) and len(hit) == 3:
+            return str(hit[0]), float(hit[1]), float(hit[2])
+
+        query = urllib.parse.urlencode(
+            {"name": name, "count": 5, "language": "en", "format": "json"})
+        try:
+            with urllib.request.urlopen(f"{_GEOCODE_URL}?{query}",
+                                        timeout=timeout) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+        except Exception as exc:                            # noqa: BLE001
+            logger.warning("Geocoding %r failed: %s", name, exc)
+            continue
+
+        for row in payload.get("results") or []:
+            if row.get("country_code") != "IN":
+                continue
+            found = (str(row.get("name") or name),
+                     float(row["latitude"]), float(row["longitude"]))
+            if use_cache:
+                cache[key] = list(found)
+                _save_cache(cache)
+            return found
+
+        if use_cache:
+            cache[key] = "none"
+            _save_cache(cache)
+    return None
+
+
 def _load_cache() -> dict:
     try:
         return json.loads(_CACHE.read_text(encoding="utf-8"))
@@ -237,10 +313,16 @@ def fetch_weather(venue: str, start: date, end: date | None = None, *,
     end = end or start
     resolved = resolve_venue(venue)
     if resolved is None:
+        # The gazetteer pins the exact ground where somebody has checked one.
+        # Where nobody has, the city is asked for by name - which is a lookup
+        # and not a guess, and the place found is printed in the report so the
+        # reader can see which one it was.
+        resolved = geocode_place(venue, use_cache=use_cache, timeout=timeout)
+    if resolved is None:
         return Conditions(venue=venue,
-                          error=f"'{venue}' is not in the venue gazetteer, and "
-                                f"guessing at a location would risk reporting "
-                                f"another city's weather")
+                          error=f"'{venue}' is not in the venue gazetteer and "
+                                f"no place in it could be located, so no "
+                                f"conditions are reported for it")
 
     place, latitude, longitude = resolved
     key = f"{latitude:.4f},{longitude:.4f},{start.isoformat()},{end.isoformat()}"

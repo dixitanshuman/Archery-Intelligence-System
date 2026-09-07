@@ -94,12 +94,14 @@ def _add_brackets(competition: Competition, aai_ids: set[str],
                (select count(distinct q2.athlete_id)
                   from qualification_results q2
                  where q2.event_id = e.event_id) as entries,
-               (select count(*) + 1 from qualification_results q3
+               -- The qualification rank itself, not a re-derivation of it.
+               -- final_rank is the printed rank where the document gave one
+               -- and the computed rank where it did not, so this is the
+               -- number the archer actually carried into the draw.
+               (select q3.final_rank from qualification_results q3
                  where q3.event_id = e.event_id
-                   and q3.total > coalesce(
-                         (select q4.total from qualification_results q4
-                           where q4.event_id = e.event_id
-                             and q4.athlete_id = a.athlete_id), -1)) as seed,
+                   and q3.athlete_id = a.athlete_id
+                 order by q3.round_no limit 1) as seed,
                exists (select 1 from qualification_results q5
                         where q5.event_id = e.event_id
                           and q5.athlete_id = a.athlete_id
@@ -124,7 +126,11 @@ def _add_brackets(competition: Competition, aai_ids: set[str],
             name=str(row["display_name"]),
             aai_id=str(row["aai_id"] or ""),
             event=f"{row['bow_style']} {row['gender']} {row['age_level']}",
-            seed=row["seed"] if row["has_qualification"] else None,
+            # The rank stands even where the score cannot be compared:
+            # a single-distance round has no total, but the document
+            # still ranked those archers against the field that shot
+            # it. Paras Hooda is 27th on a round with no 720.
+            seed=row["seed"],
             entries=row["entries"],
             expected_matches=extras.expected_matches,
         )
@@ -141,7 +147,7 @@ def _add_brackets(competition: Competition, aai_ids: set[str],
             extras.single_distance.append((
                 str(row["display_name"]), str(row["aai_id"] or ""),
                 f"{row['bow_style']} {row['gender']} {row['age_level']}",
-                row["single_score"],
+                row["single_score"], row["seed"],
             ))
 
 
@@ -173,13 +179,20 @@ def _attach_placing(run: AthleteRun, extras: CompetitionExtras,
         select position, medal from final_ranks
         where event_id = %s and athlete_id = %s
     """, (event_id, athlete_id))
-    if not rows:
-        return
-    run.final_position = rows[0]["position"]
-    run.medal = rows[0]["medal"]
+    if rows:
+        run.final_position = rows[0]["position"]
+        run.medal = rows[0]["medal"]
+
+    # Every entry is listed, not only those who reached the bracket. An archer
+    # who qualified and went no further is part of the squad's competition and
+    # reads as an omission when the table skips them. Their final place is left
+    # empty rather than filled with a dash that could be mistaken for a result.
     extras.placings.append(Placing(
         name=run.name, event=run.event, seed=run.seed,
         final_position=run.final_position, medal=run.medal))
+
+    if not rows:
+        return
 
     # Did the recorded matches actually produce the recorded placing? Some
     # documents print the medal table and the early rounds but not the

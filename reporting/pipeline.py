@@ -273,7 +273,7 @@ class ReportPipeline:
                 competition_date=parse_competition_date(document.competition_date),
                 venue=document.venue,
                 uncomparable=[(name, aai_id)
-                              for name, aai_id, _, _ in extras_now.single_distance],
+                              for name, aai_id, *_ in extras_now.single_distance],
             )
             result.summary = summary
 

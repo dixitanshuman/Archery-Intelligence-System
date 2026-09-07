@@ -194,7 +194,8 @@ class CompetitionExtras:
     runs: list[AthleteRun] = field(default_factory=list)
     near_misses: list[NearMiss] = field(default_factory=list)
     #: (name, aai_id, event, score) for entrants whose round has no total.
-    single_distance: list[tuple[str, str, str, int | None]] = field(
+    #: name, AAI id, event, the single-distance score, qualification rank.
+    single_distance: list[tuple[str, str, str, int | None, int | None]] = field(
         default_factory=list)
     placings: list[Placing] = field(default_factory=list)
     days: list[DayConditions] = field(default_factory=list)
@@ -364,13 +365,19 @@ def _single_distance_section(extras: CompetitionExtras, mark: str,
     # Placings key on the printed name; there is no id on them.
     placings = {p.name: p for p in extras.placings} if extras.placings else {}
     body = []
-    for name, aai_id, event, score in sorted(rows, key=lambda r: -(r[3] or 0)):
+    for name, aai_id, event, score, rank in sorted(rows,
+                                                   key=lambda r: -(r[3] or 0)):
         placed = placings.get(name)
         finish = (f"{placed.final_position}"
                   if placed and placed.final_position else "&mdash;")
+        # The score cannot be compared; the rank can. The document ranked
+        # these archers against the field that shot the same single distance,
+        # so it says exactly where they came - Paras Hooda 27th - where the
+        # score alone says nothing that any other round can be read against.
         body.append(
             f'<tr><td class="who">{_e(name)}</td><td>{_e(event)}</td>'
             f'<td class="num">{"&mdash;" if score is None else score}</td>'
+            f'<td class="num">{"&mdash;" if rank is None else rank}</td>'
             f'<td class="num">{finish}</td></tr>')
 
     return f"""
@@ -386,7 +393,7 @@ def _single_distance_section(extras: CompetitionExtras, mark: str,
         comparable, appear in the sections above.</p>
       <table class="nearmiss">
         <thead><tr><th>Athlete</th><th>Event</th><th>Single distance</th>
-          <th>Finished</th></tr></thead>
+          <th>Qualification rank</th><th>Finished</th></tr></thead>
         <tbody>{"".join(body)}</tbody>
       </table>
       {mark}
