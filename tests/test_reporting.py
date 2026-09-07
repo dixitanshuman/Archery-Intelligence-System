@@ -13,6 +13,7 @@ from datetime import date
 
 import pytest
 
+from analysis.merge import merge_qualifications
 from analysis.records import AthleteScore, CompetitionKey
 from analysis.scoring import BenchmarkRow
 from processors.clarification import (
@@ -22,7 +23,8 @@ from processors.clarification import (
 )
 from reporting import rules
 from reporting.history import build_history
-from reporting.metrics import Season, analyse_entry, season_of
+from reporting.metrics import Comparison, Season, analyse_entry, season_of
+from reporting.render import _cell_delta
 from reporting.ranking import RankKey, rank_competitions
 from reporting.squad import MatchOutcome, find_squad_entries, load_squad
 
@@ -33,16 +35,19 @@ from reporting.squad import MatchOutcome, find_squad_entries, load_squad
 
 
 def _score(aai_id, name, day, score, *, level="Senior", distance="70m",
-           event="Recurve", gender="Male", competition="Trial", rounds=1):
+           event="Recurve", gender="Male", competition="Trial", rounds=1,
+           printed_rank=None):
     key = CompetitionKey(competition, day, level)
     return AthleteScore(
         aai_id=aai_id, name=name, gender=gender, distance=distance, event=event,
         level=level, competition=key, score=score, rounds=rounds,
+        printed_rank=printed_rank,
     )
 
 
 def _master_row(aai_id, name, day, total, *, level="Senior", distance="70m",
-                event="Recurve", competition="Trial", gender="Male", rnd=1):
+                event="Recurve", competition="Trial", gender="Male", rnd=1,
+                rank=None):
     return {
         "record_type": "Results",
         "AAI_ID": aai_id,
@@ -55,6 +60,7 @@ def _master_row(aai_id, name, day, total, *, level="Senior", distance="70m",
         "Event Distance": distance,
         "Round": rnd,
         "Total": total,
+        "Rank": rank,
     }
 
 
@@ -119,6 +125,86 @@ def test_ties_share_a_position_and_consume_the_ones_below():
     assert table[RankKey("B", key, "70m")].shared is True
     assert table[RankKey("D", key, "70m")].rank == 4
     assert table[RankKey("A", key, "70m")].shared is False
+
+
+def test_a_printed_rank_is_used_in_place_of_the_derived_one():
+    """The page broke the tie on X counts; the totals cannot.
+
+    Five archers on 706 derive as five equal 15ths. The result sheet ranked
+    them 15 to 19, and that is the rank the report must show - deriving one
+    would move four archers to a place they did not finish in.
+    """
+    day = date(2026, 8, 18)
+    scores = [
+        _score("A", "A", day, 710.0, printed_rank=1),
+        _score("B", "B", day, 706.0, printed_rank=2),
+        _score("C", "C", day, 706.0, printed_rank=3),
+        _score("D", "D", day, 706.0, printed_rank=4),
+    ]
+    table = rank_competitions(scores)
+    key = scores[0].competition
+    assert table[RankKey("C", key, "70m")].rank == 3
+    assert table[RankKey("D", key, "70m")].rank == 4
+    # Level on score but not tied: the page said which came first.
+    assert table[RankKey("C", key, "70m")].shared is False
+    assert table[RankKey("C", key, "70m")].describe() == "3 of 4"
+    assert table[RankKey("C", key, "70m")].printed is True
+
+
+def test_an_unprinted_rank_is_still_derived():
+    """Most tables print a rank only down to the bracket cut."""
+    day = date(2026, 8, 18)
+    scores = [
+        _score("A", "A", day, 710.0, printed_rank=1),
+        _score("B", "B", day, 706.0, printed_rank=2),
+        _score("C", "C", day, 700.0),
+        _score("D", "D", day, 700.0),
+    ]
+    table = rank_competitions(scores)
+    key = scores[0].competition
+    assert table[RankKey("C", key, "70m")].rank == 3
+    assert table[RankKey("D", key, "70m")].rank == 3
+    assert table[RankKey("C", key, "70m")].shared is True
+    assert table[RankKey("C", key, "70m")].printed is False
+
+
+def test_an_averaged_multi_round_entry_carries_no_printed_rank():
+    """A selection trial's rounds each have their own standing.
+
+    The merged score is their mean, and no printed rank belongs to a mean, so
+    the rank is derived from the merged field instead.
+    """
+    day = date(2026, 1, 4)
+    rows = [
+        _master_row("A", "A", day, 660, rnd=1, rank=1),
+        _master_row("A", "A", day, 640, rnd=2, rank=9),
+        _master_row("B", "B", day, 655, rnd=1, rank=2),
+        _master_row("B", "B", day, 655, rnd=2, rank=2),
+    ]
+    merged = merge_qualifications(rows, [])
+    by_id = {s.aai_id: s for s in merged.scores}
+    assert by_id["A"].printed_rank is None
+    assert by_id["B"].printed_rank is None
+    table = rank_competitions(merged.scores)
+    key = by_id["A"].competition
+    # A averages 650, B averages 655, so B leads on the merged field.
+    assert table[RankKey("B", key, "70m")].rank == 1
+    assert table[RankKey("A", key, "70m")].rank == 2
+
+
+def test_a_single_round_entry_keeps_the_rank_the_page_printed():
+    day = date(2026, 8, 18)
+    rows = [
+        _master_row("A", "A", day, 706, rank=18),
+        _master_row("B", "B", day, 706, rank=15),
+    ]
+    merged = merge_qualifications(rows, [])
+    by_id = {s.aai_id: s for s in merged.scores}
+    assert by_id["A"].printed_rank == 18
+    table = rank_competitions(merged.scores)
+    key = by_id["A"].competition
+    assert table[RankKey("A", key, "70m")].rank == 18
+    assert table[RankKey("B", key, "70m")].rank == 15
 
 
 def test_men_and_women_are_ranked_separately():
@@ -423,3 +509,55 @@ def test_entry_title_always_states_the_age_section():
     analysis = _analyse([(date(2026, 6, 1), 660.0)])
     assert "Senior" in analysis.entry_title
     assert "70m" in analysis.entry_title
+
+
+# ---------------------------------------------------------------------------
+# The table cell and the count that summarises it
+# ---------------------------------------------------------------------------
+
+
+class TestDeltaAgreesWithTheCounts:
+    """A cell that claims an improvement the tile above it does not count.
+
+    This is what the report actually did: five entries with green up-arrows
+    against their one-year average, under an overview tile reading "Improved 0".
+    The arrow was sign-based and the count threshold-based, so both were right
+    and the page contradicted itself. One rule now, tested at the seam.
+    """
+
+    @staticmethod
+    def _comparison(difference: float) -> Comparison:
+        return Comparison(label="One-year average", reference=660.0,
+                          current=660.0 + difference, sample=4)
+
+    @pytest.mark.parametrize("difference", [0.0, 2.0, -2.0, 7.9, -7.9])
+    def test_a_difference_below_the_threshold_is_in_line(self, difference):
+        cell = _cell_delta(self._comparison(difference))
+        assert "level" in cell
+        assert "up" not in cell and "down" not in cell
+
+    @pytest.mark.parametrize("difference", [8.0, 11.0, 40.0])
+    def test_a_material_gain_is_an_improvement(self, difference):
+        assert 'class="up"' in _cell_delta(self._comparison(difference))
+
+    @pytest.mark.parametrize("difference", [-8.0, -11.0, -40.0])
+    def test_a_material_shortfall_is_a_decline(self, difference):
+        assert 'class="down"' in _cell_delta(self._comparison(difference))
+
+    def test_the_arrow_never_disagrees_with_the_direction_that_is_counted(self):
+        """Whatever the threshold is set to, the two must not diverge."""
+        for tenths in range(-200, 201):
+            comparison = self._comparison(tenths / 10)
+            cell = _cell_delta(comparison)
+            expected = {"up": 'class="up"', "down": 'class="down"',
+                        "level": 'class="level"'}[comparison.direction]
+            assert expected in cell, comparison.difference
+
+    def test_the_number_shown_cannot_round_across_the_threshold(self):
+        """7.6 must not print as "+8" beside an in-line dot."""
+        assert "+7.6" in _cell_delta(self._comparison(7.6))
+
+    def test_no_baseline_shows_a_dash(self):
+        assert "&ndash;" in _cell_delta(
+            Comparison(label="One-year average", reference=None, current=660.0))
+        assert "&ndash;" in _cell_delta(None)

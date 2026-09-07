@@ -835,9 +835,14 @@ def level_summary_chart(groups: Sequence[tuple[str, int, float, float, float]]) 
 def squad_scatter_chart(entries: Sequence[EntryAnalysis]) -> str:
     """Each entry's score against its one-year average.
 
-    The diagonal is "matched the year's standard". Above it is an improvement on
-    the year, below it a shortfall - which makes the squad's overall direction
-    readable at a glance without ranking anyone.
+    The diagonal is "matched the year's standard". Above it is a score better
+    than the year, below it a shortfall - which makes the squad's overall
+    direction readable at a glance without ranking anyone.
+
+    The colours follow :data:`~reporting.rules.MATERIAL_SCORE_DIFFERENCE`, not
+    which side of the line a point falls on, so the legend's counts are the same
+    improved / declined figures the overview tiles report. A point three points
+    above the line is drawn as in line, because that is what it is.
     """
     plotted = [
         e
@@ -879,16 +884,22 @@ def squad_scatter_chart(entries: Sequence[EntryAnalysis]) -> str:
         f'stroke="{PALETTE.BENCHMARK}" stroke-width="2"/>'
     )
 
-    improved_count = 0
+    # Split three ways, by the same direction the report counts everywhere else.
+    # Splitting on the sign instead put five entries "at or above the one-year
+    # average" beside an overview tile reading "0 improved" - both true, and the
+    # page arguing with itself. A point a couple of points above the line has
+    # not improved on anything; it is where it was.
+    counts = {"up": 0, "level": 0, "down": 0}
+    colours = {"up": PALETTE.GOOD, "level": PALETTE.MUTED, "down": PALETTE.CRITICAL}
     for entry in plotted:
         reference = entry.one_year_comparison.reference or 0
         x = _scale(reference, low, high, plot_left, plot_right)
         y = _scale(entry.current_score, low, high, plot_bottom, plot_top)
-        improved = entry.current_score >= reference
-        improved_count += improved
+        direction = entry.one_year_comparison.direction
+        counts[direction] = counts.get(direction, 0) + 1
         parts.append(
             f'<circle cx="{x:.1f}" cy="{y:.1f}" r="4.5" '
-            f'fill="{PALETTE.CURRENT if improved else PALETTE.HISTORY}" '
+            f'fill="{colours.get(direction, PALETTE.MUTED)}" '
             f'stroke="{PALETTE.SURFACE}" stroke-width="1.8"/>'
         )
 
@@ -907,8 +918,13 @@ def squad_scatter_chart(entries: Sequence[EntryAnalysis]) -> str:
     # Colour alone never carries the split - each key is spelled out.
     legend_x = plot_right + 30
     keys = (
-        (PALETTE.CURRENT, f"At or above the one-year average  ({improved_count})"),
-        (PALETTE.HISTORY, f"Below it  ({len(plotted) - improved_count})"),
+        # Each key names the baseline in full rather than saying "it". The
+        # Korean edition translates whole phrases, and a bare "Below it" is both
+        # too common a string to substitute safely and too short to be read on
+        # its own beside a chart.
+        (PALETTE.GOOD, f"Improved on the one-year average  ({counts['up']})"),
+        (PALETTE.MUTED, f"In line with the one-year average  ({counts['level']})"),
+        (PALETTE.CRITICAL, f"Below the one-year average  ({counts['down']})"),
         (PALETTE.BENCHMARK, "Equal to the one-year average"),
     )
     for index, (colour, label) in enumerate(keys):

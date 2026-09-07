@@ -136,6 +136,23 @@ def _clean(value: Any) -> str:
     return "" if text.lower() in {"none", "nan"} else text
 
 
+def _rank(value: Any) -> int | None:
+    """The printed placing, or ``None`` where the page printed none.
+
+    Blank is the ordinary case below a bracket cut and means "not printed",
+    never "placed nowhere". Anything that is not a plausible position is read as
+    a misread column rather than believed.
+    """
+    text = _clean(value)
+    if not text:
+        return None
+    try:
+        rank = int(float(text))
+    except (TypeError, ValueError):
+        return None
+    return rank if 1 <= rank <= 500 else None
+
+
 def _numeric(value: Any) -> float | None:
     try:
         number = float(value)
@@ -339,6 +356,8 @@ def merge_qualifications(
 
     # (athlete, competition, distance) -> the round totals published for it.
     grouped: dict[tuple, list[float]] = defaultdict(list)
+    # The same key -> the rank printed beside each of those rounds.
+    ranks: dict[tuple, list[int | None]] = defaultdict(list)
     meta: dict[tuple, dict] = {}
     origin: dict[CompetitionKey, set[str]] = defaultdict(set)
 
@@ -355,6 +374,7 @@ def merge_qualifications(
 
             group = (_clean(row.get("AAI_ID")), key, _clean(row.get("Event Distance")))
             grouped[group].append(float(row["Total"]))
+            ranks[group].append(_rank(row.get("Rank")))
             meta.setdefault(group, row)
 
     result.shared_competitions = [
@@ -396,6 +416,11 @@ def merge_qualifications(
                 competition=key,
                 score=score,
                 rounds=len(totals),
+                # Only a single-round entry carries its printed rank forward.
+                # Where two or three rounds were averaged the score is a mean of
+                # as many separate standings, and each round's printed rank
+                # belongs to that round rather than to the mean.
+                printed_rank=(ranks[group][0] if len(totals) == 1 else None),
             )
         )
 

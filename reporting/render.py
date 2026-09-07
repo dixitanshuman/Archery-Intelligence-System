@@ -92,23 +92,44 @@ _DIRECTION = {
 }
 
 
-def _delta(value: float | None, places: int = 0) -> str:
-    """A signed difference with an arrow whose colour follows its sign.
+def _delta(value: float | None, places: int = 1,
+           direction: str | None = None) -> str:
+    """A signed difference, arrowed by the same rule that counts it.
 
-    Deliberately sign-based rather than threshold-based. The materiality
-    threshold still governs the *counts* - how many archers are reported as
-    improved or declined - but a reader looking at a single cell reads the minus
-    sign first, and an amber dot beside a negative number reads as a
-    contradiction. So any shortfall gets a red arrow here, however small, and the
-    threshold does its work where it belongs, in the aggregates.
+    This used to be sign-based, on the reasoning that a reader looking at a
+    single cell reads the minus sign first. It was the wrong call, and the
+    report said so out loud: five entries carried a green up-arrow against their
+    one-year average while the overview tile above them said 0 improved, because
+    the tile counts only differences of
+    :data:`~reporting.rules.MATERIAL_SCORE_DIFFERENCE` points or more. Both
+    numbers were right and the page contradicted itself.
+
+    So the arrow is now the comparison's own ``direction`` wherever the caller
+    has one - the same value the improved / declined counts are made of, and the
+    same one the athlete cards have always used - and a difference too small to
+    count takes the amber "in line" dot. The number keeps its sign, so nothing
+    is hidden: a +2 still reads as +2, it simply no longer claims to be an
+    improvement.
+
+    Shown to one decimal for the same reason. A difference of 7.6 rounds to 8,
+    and "+8" beside an in-line dot under a note that says arrows start at 8
+    would recreate the contradiction one decimal place further down.
     """
     if value is None:
         return '<span class="none">&ndash;</span>'
-    if value > 0:
-        return f'<span class="up">&#9650; +{value:.{places}f}</span>'
-    if value < 0:
-        return f'<span class="down">&#9660; {value:.{places}f}</span>'
-    return f'<span class="level">&#9679; {value:.{places}f}</span>'
+    if direction is None:
+        direction = ("up" if value >= rules.MATERIAL_SCORE_DIFFERENCE
+                     else "down" if value <= -rules.MATERIAL_SCORE_DIFFERENCE
+                     else "level")
+    icon, css = _DIRECTION.get(direction, _DIRECTION["level"])
+    return f'<span class="{css}">{icon} {value:+.{places}f}</span>'
+
+
+def _cell_delta(comparison: "Comparison | None") -> str:
+    """One comparison as a table cell: its difference, arrowed by its direction."""
+    if comparison is None or not comparison.available:
+        return _delta(None)
+    return _delta(comparison.difference, direction=comparison.direction)
 
 
 def _e(value: object) -> str:
@@ -567,13 +588,17 @@ def _executive_summary(
     if summary.entries == 0:
         headline = "No VBF athletes were identified in this competition."
     else:
+        # The first clause present names the baseline; the rest say "it". The
+        # improved clause is not always there - a squad where nobody gained
+        # opened on "1 fell below it", with nothing for "it" to refer to.
         movement = []
-        if summary.improved:
-            movement.append(f"{summary.improved} improved on their one-year average")
-        if summary.declined:
-            movement.append(f"{summary.declined} fell below it")
-        if summary.in_line:
-            movement.append(f"{summary.in_line} matched it")
+        for count, verb in ((summary.improved, "improved on"),
+                            (summary.declined, "fell below"),
+                            (summary.in_line, "matched")):
+            if not count:
+                continue
+            baseline = "it" if movement else "their one-year average"
+            movement.append(f"{count} {verb} {baseline}")
         # Named separately when they differ. Saying "10 athletes" and then
         # rating six of them, with no word about the other four, reads as an
         # arithmetic error rather than as two different measurements.
@@ -704,7 +729,8 @@ def _overview_body(summary: SquadSummary, brand: Brand) -> str:
         ("Best rating", _num(summary.best_rating, 1), _shorten(summary.best_rating_athlete, 24)),
         ("Entries", f"{summary.entries}", f"from {summary.athletes} archers"),
         ("2-year bests", str(summary.personal_bests), "beaten here"),
-        ("Improved / decl.", f"{summary.improved} / {summary.declined}", "vs one-year avg"),
+        ("Improved / decl.", f"{summary.improved} / {summary.declined}",
+         f"vs one-year avg, {rules.MATERIAL_SCORE_DIFFERENCE:.0f}+ pts"),
         ("World top-32", f"{summary.at_elite_standard}/{summary.rated_entries}",
          "of the rated entries"),
     ]
@@ -785,7 +811,10 @@ def _overview(summary: SquadSummary, entries: Sequence[EntryAnalysis], brand: Br
         (
             "Improved / declined",
             f"{summary.improved} / {summary.declined}",
-            "vs one-year average",
+            # The threshold belongs on the tile. Without it a reader sees "0
+            # improved" beside a table of entries that beat their average by a
+            # point or two, and reasonably concludes one of them is wrong.
+            f"vs one-year average, {rules.MATERIAL_SCORE_DIFFERENCE:.0f}+ pts",
         ),
     ]
     tile_html = "".join(
@@ -877,10 +906,10 @@ def _squad_table(entries: Sequence[EntryAnalysis]) -> str:
             f"<td>{_e(entry.entry_title)}</td>"
             f"<td class='num strong'>{entry.current_score:.0f}</td>"
             f"<td class='num'>{_e(ranking.describe()) if ranking else '&ndash;'}</td>"
-            f"<td class='num'>{_delta(comparison.difference if comparison else None)}</td>"
-            f"<td class='num'>{_delta(season.difference if season else None)}</td>"
-            f"<td class='num'>{_delta(potential.difference if potential else None)}</td>"
-            f"<td class='num'>{_delta(form.difference if form else None)}</td>"
+            f"<td class='num'>{_cell_delta(comparison)}</td>"
+            f"<td class='num'>{_cell_delta(season)}</td>"
+            f"<td class='num'>{_cell_delta(potential)}</td>"
+            f"<td class='num'>{_cell_delta(form)}</td>"
             f"<td class='num'>{_num(entry.personal_best)}</td>"
             f"<td class='num'>{_num(benchmark.current_points if benchmark else None, 1)}</td>"
             f"<td class='num'>{entry.competition_count}</td>"
@@ -915,16 +944,22 @@ def _team_analysis(
     section appears once per section. <strong>Rating</strong> /100 blends the score
     against the world benchmark (35%), the finishing position (25%), and the result
     against the archer's own potential (15%), form (15%) and last season (10%).
-    <strong>Rank</strong> is the position on total score out of 720 within that
-    event, section and gender across the entire field, not just the squad;
-    &ldquo;=&rdquo; marks a position shared on equal score.
+    <strong>Rank</strong> is the qualification placing within that event, section
+    and gender across the entire field, not just the squad &mdash; the rank the
+    result sheet printed, or, where it printed none, the position on total score;
+    &ldquo;=&rdquo; marks a position genuinely shared.
+    The <strong>vs</strong> columns carry a green or red arrow only at a difference
+    of {rules.MATERIAL_SCORE_DIFFERENCE:.0f} points or more, which is the threshold
+    the improved / declined counts use; a smaller difference is in line and takes
+    the amber dot.
     <strong>Bench</strong> places the score on the 0&ndash;100 world scale, where 50
     is the top-32 qualification standard for that category.
   </p>
 
   <figure>{scatter}<figcaption>
-    Each entry against its own twelve-month standard. Distance above the line is
-    the improvement on that standard; below it, the shortfall.
+    Each entry against its own twelve-month standard. Distance from the line is
+    the gain or the shortfall against it; the colours follow the same
+    {rules.MATERIAL_SCORE_DIFFERENCE:.0f}-point threshold as the counts above.
   </figcaption></figure>
 </section>
 """
@@ -1266,10 +1301,10 @@ def _card(entry: EntryAnalysis) -> str:
   <div class="kv">
     <span>Score <b>{entry.current_score:.0f}</b></span>
     <span>Rank <b>{_e(ranking.describe()) if ranking else '&ndash;'}</b></span>
-    <span>vs 1yr {_delta(comparison.difference if comparison else None)}</span>
-    <span>vs season {_delta(season.difference if season else None)}</span>
-    <span>vs potential {_delta(potential.difference if potential else None)}</span>
-    <span>vs form {_delta(form.difference if form else None)}</span>
+    <span>vs 1yr {_cell_delta(comparison)}</span>
+    <span>vs season {_cell_delta(season)}</span>
+    <span>vs potential {_cell_delta(potential)}</span>
+    <span>vs form {_cell_delta(form)}</span>
     <span>2yr best <b>{_num(entry.personal_best)}</b></span>
     <span>Bench <b>{_num(benchmark.current_points if benchmark else None, 1)}</b></span>
   </div>

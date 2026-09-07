@@ -110,6 +110,12 @@ class AthleteScore:
     *rounds* is how many qualification rounds were averaged to get *score*.
     Multi-round selection trials publish two or three rounds per athlete and the
     agreed rule is to average them, so keeping the count makes that auditable.
+
+    *printed_rank* is the placing the result sheet itself printed, carried
+    through so a report can show the archer's real qualification rank instead of
+    re-deriving one from the totals. It is ``None`` where the page printed none,
+    and also where *rounds* is more than one: the score is then a mean of two or
+    three standings and no single printed rank belongs to it.
     """
 
     aai_id: str
@@ -121,3 +127,4 @@ class AthleteScore:
     competition: CompetitionKey
     score: float
     rounds: int
+    printed_rank: int | None = None
