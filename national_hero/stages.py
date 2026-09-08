@@ -124,6 +124,13 @@ CORRECTIONS: tuple[Stage, ...] = (
           "the finishing order below the podium, read from the placement "
           "matches: sixteen deep at a ranking tournament, eight at a "
           "selection trial; reset by re-extraction as the medals are"),
+    # Last of all, and only for selection trials: a trial is decided on the sum
+    # of its three events, and the table that adds them up is a different
+    # ordering from the bracket the two stages above read. It has to run after
+    # them, because it replaces what they wrote for those competitions.
+    Stage("trial final ranks", [PYTHON, "apply_trial_final_ranks.py"],
+          "a selection trial's final rank is its combined standing, the last "
+          "table of eight, not its elimination podium"),
 )
 
 #: The refresh. `--refresh`, never `--load`: a plain load can add and correct
