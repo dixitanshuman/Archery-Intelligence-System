@@ -436,7 +436,9 @@ def heading_shows_single_distance(lines: Sequence[str]) -> bool:
 
 
 def read_single_distance(issue: RowIssue,
-                         count_order: Sequence[str] = ()) -> AthleteRow | RowIssue:
+                         count_order: Sequence[str] = (),
+                         rank_at: "RankColumn | None" = None,
+                         ) -> AthleteRow | RowIssue:
     """Recover a row that carries one distance and no total.
 
     Called only for pages `heading_shows_single_distance` has already accepted.
@@ -456,7 +458,7 @@ def read_single_distance(issue: RowIssue,
             # them. Without this the single-distance events came back with no
             # rank at all - which is how Paras Hooda, printed 27th, had none.
             rank, x_count, ten_count = _trailing_counts(
-                issue.integer_words, groups, count_order)
+                issue.integer_words, groups, count_order, rank_at)
             return AthleteRow(
                 aai_id=issue.aai_id,
                 kid=issue.kid,
@@ -484,7 +486,9 @@ def _word_at(words: Sequence[Word], x: float) -> Word | None:
 
 
 def parse_row(line: Line, *, column_gap: float,
-              count_order: Sequence[str] = ()) -> AthleteRow | RowIssue | None:
+              count_order: Sequence[str] = (),
+              rank_at: "RankColumn | None" = None,
+              ) -> AthleteRow | RowIssue | None:
     """Interpret one visual row.
 
     Returns:
@@ -558,7 +562,7 @@ def parse_row(line: Line, *, column_gap: float,
         )
 
     rank, x_count, ten_count = _trailing_counts(integer_words, groups,
-                                                count_order)
+                                                count_order, rank_at)
     return AthleteRow(
         aai_id=aai_id, kid=kid, name=name, groups=groups, page=line.page, raw=raw,
         printed_rank=rank, x_count=x_count, ten_count=ten_count,
@@ -730,10 +734,100 @@ def _counts_from_order(
             x_count, ten_count)
 
 
+@dataclass(frozen=True, slots=True)
+class RankColumn:
+    """Where the page prints its rank, and what stands either side of it.
+
+    The neighbours are the point. A number belongs to the heading nearest it,
+    and how near "near" is depends on how tightly that page is set: one table
+    here puts TOTAL, X, 10 and RANK 17 points apart, another spreads them over
+    25. A fixed tolerance was tried and it read the 10 count as a rank wherever
+    the rank cell was empty, which is every archer below a bracket cut.
+    """
+
+    x: float
+    #: Every other heading from the total rightwards, so a number under one of
+    #: them can never be mistaken for a rank.
+    others: tuple[float, ...] = ()
+
+    @property
+    def reach(self) -> float:
+        """How far a number may sit from the heading and still be its own."""
+        if not self.others:
+            return _HEADER_COLUMN_TOLERANCE
+        return min(abs(self.x - other) for other in self.others)
+
+    def holds(self, word: Word) -> bool:
+        centre = (word.x0 + word.x1) / 2
+        distance = abs(centre - self.x)
+        if distance >= self.reach:
+            return False
+        return all(distance < abs(centre - other) for other in self.others)
+
+
+def rank_column(lines: "Sequence[Line]") -> "RankColumn | None":
+    """Where the page's RANK heading sits, or ``None`` if it names none.
+
+    The one piece of the header worth reading. `read_count_order` reads the
+    whole order and stays disabled, because placing the X and 10 counts from
+    the header made the counts right and the ranks wrong. This asks a narrower
+    question - *which column is the rank* - and a wrong answer to it is
+    detectable in the data, because the best score in an event is ranked first.
+
+    Only headings from the total rightwards count. "Ranking" appears in these
+    documents as a word in the tournament's own name, and none of the columns
+    left of the total is a placing.
+    """
+    columns = _header_columns(lines)
+    total_at = next((i for i, (_x, text) in enumerate(columns)
+                     if _AFTER_TOTAL.search(text)), None)
+    if total_at is None:
+        return None
+    tail = columns[total_at:]
+    found = next((i for i, (_x, text) in enumerate(tail)
+                  if _classify_count_column(text.strip()) == "rank"), None)
+    if found is None:
+        return None
+    return RankColumn(
+        x=tail[found][0],
+        others=tuple(x for i, (x, _t) in enumerate(tail) if i != found),
+    )
+
+
+#: Two numbers this close to equidistant from the heading are straddling it,
+#: and nothing in the geometry says which one the column holds.
+_AMBIGUOUS = 2.0
+
+
+def _integer_under(words: Sequence[Word], column: "RankColumn") -> Word | None:
+    """The integer word this column holds, if it holds exactly one.
+
+    One row in the archive prints four numbers where its neighbours print
+    three, and two of them straddle the Rank heading 12.2 points either side.
+    Taking the nearer of two numbers that are the same distance away is not
+    reading a column, it is a coin toss - and it came up wrong, ranking a 690
+    tenth in a field where 690 finished sixteenth.
+
+    So a straddled heading yields nothing. An absent rank says "not printed"
+    and the computed rank fills in behind it; a wrong one is believed.
+    """
+    ranked = sorted(
+        ((abs((w.x0 + w.x1) / 2 - column.x), w) for w in words
+         if column.holds(w)),
+        key=lambda pair: pair[0],
+    )
+    if not ranked:
+        return None
+    if len(ranked) > 1 and ranked[1][0] - ranked[0][0] < _AMBIGUOUS:
+        return None
+    return ranked[0][1]
+
+
 def _trailing_counts(
     integer_words: Sequence[Word],
     groups: tuple[ScoreGroup, ...],
     order: Sequence[str] = (),
+    rank_at: "RankColumn | None" = None,
 ) -> tuple[int | None, int | None, int | None]:
     """``(rank, None, None)`` - the printed rank, and no counts.
 
@@ -748,29 +842,46 @@ def _trailing_counts(
     So the counts are left out entirely rather than stored wrong. An absent
     count says "not known"; a wrong one says nothing and is believed.
 
-    **The rank is still read**, from the third integer past the group, which is
-    where all but one document prints it. That is unchanged and measured: it
-    agrees with the independently computed rank on 85.3% of rows, and the
-    disagreements are a known and separate defect.
+    **The rank is read from the column the page puts it in.** Where the header
+    names a RANK column, *rank_at* is that column and the number it holds is
+    the rank - which is the only way to read a page whose order is
+    TOTAL RANK X+10 X, because there the third integer is the X count. Uday
+    kamboj's `355 358 713 1 65 40` is ranked first and was stored as 40th.
+
+    Where the header names none - a scan with no text layer, or a heading the
+    column reader cannot resolve - the rank is the third integer past the
+    group, which is where the rest of the corpus prints it.
+
+    A named RANK column with nothing under it means the row was not ranked,
+    which is ordinary below a bracket cut. That returns no rank rather than
+    falling back to the positional guess: falling back would put the X count
+    there on exactly the pages this exists to fix.
 
     Only for a single-group row. A multi-round table carries three groups and
     no per-round rank, and guessing at one would invent a placing.
 
-    `read_count_order` and its tests remain, unused, for the attempt that can
-    tell when it has picked the wrong column. What that attempt needs is a
-    check on the data rather than the header: the best score in an event is
-    ranked first, or the order is wrong.
+    `read_count_order` and `_counts_from_order` remain, unused: the counts are
+    still not read, and reading them is a separate decision from reading the
+    rank.
     """
     if len(groups) != 1:
         return None, None, None
     rightmost = max(groups[0].positions)
-    after = [int(w.text) for w in integer_words if w.x1 > rightmost + 0.5]
-    if len(after) < 3:
+    trailing = [w for w in integer_words if w.x1 > rightmost + 0.5]
+
+    if rank_at is not None:
+        word = _integer_under(trailing, rank_at)
+        if word is None:
+            return None, None, None
+        rank = int(word.text)
+        return (rank if 1 <= rank <= 500 else None), None, None
+
+    if len(trailing) < 3:
         return None, None, None
     # A rank is a position in a field, not a score. Anything larger than the
     # biggest field in this archive is a misread column, and a zero is not a
     # placing at all.
-    rank = after[2]
+    rank = int(trailing[2].text)
     if not 1 <= rank <= 500:
         return None, None, None
     return rank, None, None

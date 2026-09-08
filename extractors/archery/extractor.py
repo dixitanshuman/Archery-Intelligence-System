@@ -75,6 +75,7 @@ from extractors.archery.rows import (
     build_template,
     heading_shows_single_distance,
     read_single_distance,
+    rank_column,
     read_count_order,
     has_data_at_score_columns,
     parse_row,
@@ -537,6 +538,12 @@ class ArcheryResultsExtractor(BaseExtractor):
         # wrong. `read_count_order` and its tests stay for that work.
         count_order = read_count_order(header_lines) and ()
 
+        # The rank is a different question from the counts, and this one the
+        # header answers safely: where it names a RANK column, the number under
+        # that column is the rank whatever order the page uses. None means the
+        # page names no such column and the positional rule below applies.
+        rank_at = rank_column(header_lines)
+
         for line in group_lines(words):
             text = line.text.strip()
             if not text:
@@ -553,7 +560,7 @@ class ArcheryResultsExtractor(BaseExtractor):
                 continue
 
             parsed_row = parse_row(line, column_gap=self._column_gap,
-                                   count_order=count_order)
+                                   count_order=count_order, rank_at=rank_at)
             if parsed_row is None:
                 continue
             if isinstance(parsed_row, AthleteRow):
@@ -586,7 +593,7 @@ class ArcheryResultsExtractor(BaseExtractor):
             recovered: list[tuple[_Heading, bool, object]] = []
             for heading, opens, item in events:
                 if isinstance(item, RowIssue):
-                    item = read_single_distance(item, count_order)
+                    item = read_single_distance(item, count_order, rank_at)
                 recovered.append((heading, opens, item))
             events = recovered
 

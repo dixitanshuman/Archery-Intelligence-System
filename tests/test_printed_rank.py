@@ -6,7 +6,10 @@ along with them. Both are pinned here.
 
 from __future__ import annotations
 
+import pytest
+
 from extractors.archery.rows import (
+    RankColumn,
     ScoreGroup,
     _shoot_off_arrow,
     _trailing_counts,
@@ -220,3 +223,141 @@ class TestCountsFromOrder:
 
     def test_nothing_is_derived_when_both_parts_are_named(self) -> None:
         assert self._read((5, 20, 30), ("rank", "x", "ten")) == (5, 20, 30)
+
+
+# ---------------------------------------------------------------------------
+# The page says which column holds the rank
+# ---------------------------------------------------------------------------
+
+
+class TestRankColumn:
+    """`TOTAL RANK X+10 X` puts the rank first, not third.
+
+    One document in the corpus is set that way, and every rank in it was
+    stored as an X count: Uday kamboj's `355 358 713 1 65 40` is ranked first
+    and came out 40th. Positional reading cannot tell the two layouts apart,
+    so the heading is asked where its rank column is.
+    """
+
+    @staticmethod
+    def _header(*columns: tuple[float, str]):
+        """A header line per row of the stack, from (x, text) columns."""
+        from extractors.archery.layout import Line
+        rows: dict[int, list] = {}
+        for x, text in columns:
+            for depth, piece in enumerate(text.split("|")):
+                rows.setdefault(depth, []).append(
+                    Word(text=piece, x0=x, x1=x + 8.0,
+                         top=depth * 10.0, bottom=depth * 10.0 + 8.0, page=1))
+        return [Line(page=1, top=depth * 10.0, words=words)
+                for depth, words in sorted(rows.items())]
+
+    def test_the_rank_first_layout_is_found(self) -> None:
+        from extractors.archery.rows import rank_column
+        found = rank_column(self._header((480, "TOTAL"), (520, "RANK"),
+                                       (560, "X+10"), (600, "X")))
+        assert found is not None and 516 <= found.x <= 532
+
+    def test_the_common_layout_is_found_too(self) -> None:
+        from extractors.archery.rows import rank_column
+        found = rank_column(self._header((480, "TOTAL"), (520, "X"),
+                                       (560, "10"), (600, "RANK")))
+        assert found is not None and 596 <= found.x <= 612
+
+    def test_a_stacked_heading_is_read_down_its_column(self) -> None:
+        """"10+X" arrives as "0 1" on one line and "+ X" on the next."""
+        from extractors.archery.rows import rank_column
+        found = rank_column(self._header((480, "Total|Score"), (520, "01|+X"),
+                                       (560, "|X"), (600, "|Rank")))
+        assert found is not None and 596 <= found.x <= 612
+
+    def test_a_header_naming_no_rank_returns_nothing(self) -> None:
+        from extractors.archery.rows import rank_column
+        assert rank_column(self._header((480, "TOTAL"), (520, "X"),
+                                          (560, "10"))) is None
+
+    def test_a_rank_left_of_the_total_is_not_the_rank_column(self) -> None:
+        """These documents name a "Ranking Tournament" in their own heading."""
+        from extractors.archery.rows import rank_column
+        assert rank_column(self._header((100, "RANKING"), (480, "TOTAL"),
+                                          (520, "X"), (560, "10"))) is None
+
+    def test_the_number_under_the_column_is_the_rank(self) -> None:
+        """The Indora row, read by column instead of by position."""
+        words = _words(713, 1, 65, 40, start=500.0, step=20.0)
+        groups = (ScoreGroup(score_1=355, score_2=358,
+                             positions=(440.0, 470.0, 505.0)),)
+        # 713 sits at 500-510, so the trailing numbers start at 520.
+        column = RankColumn(x=525.0, others=(495.0, 555.0))
+        assert _trailing_counts(words, groups, (), column) == (1, None, None)
+
+    def test_the_positional_rule_still_applies_with_no_header(self) -> None:
+        words = _words(31, 31, 18)
+        groups = (ScoreGroup(score_1=356, score_2=354,
+                             positions=(400.0, 440.0, 480.0)),)
+        assert _trailing_counts(words, groups) == (18, None, None)
+
+    def test_a_named_column_with_nothing_under_it_yields_no_rank(self) -> None:
+        """Ordinary below a bracket cut - and never the neighbouring count."""
+        words = _words(31, 31, 18)
+        groups = (ScoreGroup(score_1=356, score_2=354,
+                             positions=(400.0, 440.0, 480.0)),)
+        column = RankColumn(x=900.0, others=(870.0,))
+        assert _trailing_counts(words, groups, (), column) == (None, None, None)
+
+    def test_an_impossible_value_under_the_column_is_refused(self) -> None:
+        words = _words(9999, 31, 18)
+        groups = (ScoreGroup(score_1=356, score_2=354,
+                             positions=(400.0, 440.0, 480.0)),)
+        column = RankColumn(x=505.0, others=(475.0, 535.0))
+        assert _trailing_counts(words, groups, (), column) == (None, None, None)
+
+    def test_a_tightly_set_page_does_not_reach_into_the_next_column(self) -> None:
+        """The page states its own spacing, so no constant can be too wide.
+
+        Real geometry, from the table that broke a fixed 18-point tolerance:
+        TOTAL 478, X 501, 10 518, RANK 535, columns 17 points apart. Muskan
+        Kirar's row prints no rank, and its 10 count sits 16.6 points from the
+        RANK heading - inside any tolerance loose enough to be useful, and
+        belonging unmistakably to the heading directly above it.
+        """
+        from extractors.archery.rows import RankColumn, _integer_under
+        column = RankColumn(x=534.7, others=(477.8, 501.5, 518.1))
+
+        def word(text: str, centre: float) -> Word:
+            return Word(text=text, x0=centre - 4.0, x1=centre + 4.0,
+                        top=0.0, bottom=10.0, page=1)
+
+        # Ranked: the rank cell is filled and sits under the heading.
+        assert _integer_under(
+            [word("24", 501.5), word("31", 518.1), word("1", 534.8)],
+            column).text == "1"
+        # Unranked: nothing under the heading, and the 10 count is not it.
+        assert _integer_under(
+            [word("19", 501.5), word("24", 518.1)], column) is None
+
+    def test_the_reach_comes_from_the_page_not_a_constant(self) -> None:
+        tight = RankColumn(x=535.0, others=(478.0, 501.0, 518.0))
+        wide = RankColumn(x=538.0, others=(512.8, 563.7))
+        assert tight.reach == 17.0
+        assert wide.reach == pytest.approx(25.2, abs=0.1)
+
+    def test_two_numbers_straddling_the_heading_yield_no_rank(self) -> None:
+        """Real geometry: Rank at 545.8, numbers 12.2 points either side.
+
+        The row prints four trailing numbers where its neighbours print three.
+        Picking the nearer of two equal distances ranked a 690 tenth in a field
+        where 690 finished sixteenth, so an ambiguous cell is read as no rank
+        and the computed rank fills in behind it.
+        """
+        from extractors.archery.rows import RankColumn, _integer_under
+        column = RankColumn(x=545.8, others=(478.8, 500.1, 513.9))
+
+        def word(text: str, centre: float) -> Word:
+            return Word(text=text, x0=centre - 4.0, x1=centre + 4.0,
+                        top=0.0, bottom=10.0, page=1)
+
+        assert _integer_under([word("15", 533.6), word("10", 558.0)],
+                              column) is None
+        # One number clearly under the heading is still read.
+        assert _integer_under([word("12", 547.2)], column).text == "12"
