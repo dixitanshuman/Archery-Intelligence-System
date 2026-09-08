@@ -360,6 +360,11 @@ class TestChainDefinition:
             # they fill 4th to 16th and leave every recorded position alone,
             # including the three the medals stage has just derived.
             "derive placings",
+            # Last, and for selection trials only: a trial is decided on the
+            # sum of its three events, and that table is a different ordering
+            # from the bracket the two stages above read. It replaces what
+            # they wrote for those competitions, so it cannot run before them.
+            "trial final ranks",
         ]
 
     def test_medals_are_derived_after_every_identifier_is_settled(self):
