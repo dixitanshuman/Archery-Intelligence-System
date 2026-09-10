@@ -172,6 +172,51 @@ PER_COMPETITION = (
           from v_events where competition_id = %(cid)s
          order by category_label
     """),
+    # Everybody the competition mentions, once, with where it mentions them.
+    # The result sheets carry a name per row; this carries a person per row,
+    # which is the shape an identity mistake shows up in - one archer under two
+    # ids, or two archers under one.
+    ("Athletes", """
+        with appearing as (
+            select q.athlete_id, 'qualification' as part
+              from qualification_results q
+              join events e on e.event_id = q.event_id
+             where e.competition_id = %(cid)s
+            union all
+            select m.athlete1_id, 'match' from elimination_matches m
+              join events e on e.event_id = m.event_id
+             where e.competition_id = %(cid)s
+            union all
+            select m.athlete2_id, 'match' from elimination_matches m
+              join events e on e.event_id = m.event_id
+             where e.competition_id = %(cid)s
+            union all
+            select f.athlete_id, 'final rank' from final_ranks f
+              join events e on e.event_id = f.event_id
+             where e.competition_id = %(cid)s
+            union all
+            select r.athlete_id, 'round robin' from round_robin_matches r
+              join events e on e.event_id = r.event_id
+             where e.competition_id = %(cid)s
+            union all
+            select t.athlete_id, 'trial standing' from trial_standings t
+              join events e on e.event_id = t.event_id
+             where e.competition_id = %(cid)s
+        )
+        select a.aai_id, a.display_name, a.state_association,
+               a.gender::text as gender, a.date_of_birth, a.is_provisional,
+               count(*) filter (where p.part = 'qualification') as qualification,
+               count(*) filter (where p.part = 'match') as matches,
+               count(*) filter (where p.part = 'final rank') as final_ranks,
+               count(*) filter (where p.part = 'round robin') as round_robin,
+               count(*) filter (where p.part = 'trial standing') as trial_standings,
+               a.athlete_id
+          from appearing p
+          join athletes a on a.athlete_id = p.athlete_id
+         group by a.athlete_id, a.aai_id, a.display_name, a.state_association,
+                  a.gender, a.date_of_birth, a.is_provisional
+         order by a.aai_id nulls last, a.display_name
+    """),
 )
 
 _HEADER_FILL = PatternFill("solid", fgColor="1F3864")
@@ -189,7 +234,7 @@ def _view_sql(name: str) -> str:
     return f"select * from {name}"
 
 
-def _safe(name: str, limit: int = 90) -> str:
+def safe_name(name: str, limit: int = 90) -> str:
     """A filename Windows will accept, short enough to survive a deep path."""
     cleaned = re.sub(r'[<>:"/\\|?*]', "", name)
     cleaned = re.sub(r"\s+", " ", cleaned).strip(" .")
@@ -267,7 +312,7 @@ def _export_one(conn, name: str, sql: str, out_dir: Path, *, as_csv: bool) -> tu
     return path, count
 
 
-def _competitions(conn) -> list[dict]:
+def competitions(conn) -> list[dict]:
     with conn.cursor() as cur:
         cur.execute("""
             select c.competition_id, c.name, c.comp_date, c.date_to, c.venue,
@@ -281,23 +326,21 @@ def _competitions(conn) -> list[dict]:
         return cur.fetchall()
 
 
-def _export_competition(conn, comp: dict, out_dir: Path) -> tuple[Path, dict[str, int]]:
-    """One workbook for one PDF."""
+def export_competition(conn, comp: dict, out_dir: Path, *,
+                       stem: str | None = None) -> tuple[Path, dict[str, int]]:
+    """One workbook for one PDF.
+
+    *stem* names the file, defaulting to the id and the document's own name.
+    `build_verification_packs.py` passes the name of the folder it is putting
+    the workbook in, so the workbook and the PDF beside it read alike.
+    """
     out_dir.mkdir(parents=True, exist_ok=True)
-    stem = f"{comp['competition_id']:02d} {_safe(Path(comp['filename']).stem)}"
+    stem = stem or f"{comp['competition_id']:02d} {safe_name(Path(comp['filename']).stem)}"
     path = out_dir / f"{stem}.xlsx"
 
     book = Workbook()
     cover = book.active
     cover.title = "Competition"
-    cover.append(["field", "value"])
-    for key in ("competition_id", "name", "comp_date", "date_to", "venue",
-                "competition_type", "season", "pages", "bracket_pages",
-                "source_document_id", "filename"):
-        cover.append([key, _cell(comp.get(key))])
-    _style(cover, 2)
-    cover.column_dimensions["A"].width = 22
-    cover.column_dimensions["B"].width = 110
 
     counts: dict[str, int] = {}
     for title, sql in PER_COMPETITION:
@@ -314,6 +357,25 @@ def _export_competition(conn, comp: dict, out_dir: Path) -> tuple[Path, dict[str
             sheet.append([_cell(v) for v in row.values()])
         _style(sheet, len(headers))
         counts[title] = len(rows)
+
+    # The cover is filled last because it states the row counts, and those are
+    # not known until the sheets are written. It stays the first sheet
+    # regardless: `book.active` exists before any of them.
+    cover.append(["field", "value"])
+    for key in ("competition_id", "name", "comp_date", "date_to", "venue",
+                "competition_type", "season", "pages", "bracket_pages",
+                "source_document_id", "filename"):
+        cover.append([key, _cell(comp.get(key))])
+    cover.append([])
+    cover.append(["rows in this workbook", ""])
+    for title, _sql in PER_COMPETITION:
+        # Every sheet is named even where it holds nothing, so an absent sheet
+        # reads as "this competition has none of these" rather than as an
+        # export that quietly skipped a table.
+        cover.append([title, counts.get(title, 0)])
+    _style(cover, 2)
+    cover.column_dimensions["A"].width = 22
+    cover.column_dimensions["B"].width = 110
 
     book.save(path)
     return path, counts
@@ -410,7 +472,7 @@ def main(argv: list[str] | None = None) -> int:
                         cur.execute(f"select count(*) as n from ({sql}) as c")
                         print(f"  {group:5}  {name:28} {int(cur.fetchone()['n']):>10,}")
             print(f"  {'pdf':5}  {'per-competition workbooks':28} "
-                  f"{len(_competitions(conn)):>10,}")
+                  f"{len(competitions(conn)):>10,}")
             print(f"{rule}\n")
             return 0
 
@@ -437,8 +499,8 @@ def main(argv: list[str] | None = None) -> int:
         comps: list[tuple[dict, Path, dict]] = []
         if not args.skip_per_competition:
             print("\n  per competition")
-            for comp in _competitions(conn):
-                comp_path, counts = _export_competition(
+            for comp in competitions(conn):
+                comp_path, counts = export_competition(
                     conn, comp, out / "by_competition")
                 comps.append((comp, comp_path, counts))
                 print(f"    {sum(counts.values()):>10,}  {comp_path.name}")

@@ -26,6 +26,12 @@ Logs/
 # export_national.py so somebody can read it. Regenerate it, do not commit it.
 Downloads/
 
+# Verify/ is the same data a third time - one folder per competition holding a
+# copy of its PDF and a workbook of its rows, written by
+# build_verification_packs.py for checking the archive by hand. ~165 MB of
+# copied PDFs. Regenerate it, do not commit it.
+Verify/
+
 # Framework state
 .*.lock
 .*.tmp
