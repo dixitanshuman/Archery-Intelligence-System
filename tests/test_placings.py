@@ -191,3 +191,99 @@ class TestMapping:
             got = placings.CEILING.get(classify_competition(name),
                                        placings.DEFAULT_CEILING)
             assert got == expected, name
+
+
+def _jaipur(extra_matches: list[dict] = (), extra_ranks: list[dict] = ()):
+    """The shape of 1st NTPC Jaipur 2025 Compound Women Junior: the top eight
+    agree with their labels, and from the 9th-10th match down the published
+    ranking has closed a gap, so each archer is recorded one place higher."""
+    matches = [
+        match("5th-6th", "Fifth", "Sixth", "Fifth"),
+        match("7th-8th", "Seventh", "Eighth", "Seventh"),
+        match("9th-10th", "Sharanya", "Shivani", "Sharanya"),
+        match("11th-12th", "Akshata", "Chetna", "Akshata"),
+        *extra_matches,
+    ]
+    ranks = [
+        rank(5, "Fifth"), rank(6, "Sixth"), rank(7, "Seventh"),
+        rank(8, "Sharanya"), rank(9, "Shivani"),
+        rank(10, "Akshata"), rank(11, "Chetna"),
+        *extra_ranks,
+    ]
+    return matches, ranks
+
+
+class TestClosedGaps:
+    """The operator's decision of 2026-09-14: a round keeps its draw label, and
+    a ranking that closes the gap left by an absent or disqualified archer is
+    not a disagreement with it."""
+
+    def test_the_shifted_ranking_is_reported_once_and_not_as_disagreements(
+            self, book, capsys) -> None:
+        matches, ranks = _jaipur()
+        book(matches, ranks, ["--dry-run"])
+        out = capsys.readouterr().out
+        assert "1 event(s) whose published ranking closes a gap" in out
+        assert "from 9" in out
+        assert "contradiction" not in out
+
+    def test_no_place_is_derived_below_the_gap(self, book) -> None:
+        """The 13th-14th match is the draw's; its archers finished 12th and
+        13th, so writing them 13th and 14th would be wrong by one."""
+        matches, ranks = _jaipur([match("13th-14th", "Ekta", "Nidhi", "Ekta")])
+        _code, written = book(matches, ranks, [])
+        assert {r["Athlete Name"] for r in written} == {
+            "Fifth", "Sixth", "Seventh", "Sharanya", "Shivani", "Akshata", "Chetna"}
+
+    def test_places_above_the_gap_are_still_derived(self, book) -> None:
+        matches, ranks = _jaipur([match("3rd-4th", "Bronze", "Fourth", "Bronze")])
+        _code, written = book(matches, ranks, [])
+        placed = {r["Position"]: r["Athlete Name"] for r in written}
+        assert (placed[3], placed[4]) == ("Bronze", "Fourth")
+
+    def test_nothing_recorded_is_changed(self, book) -> None:
+        matches, ranks = _jaipur()
+        _code, written = book(matches, ranks, ["--overwrite-disagreements"])
+        placed = {r["Position"]: r["Athlete Name"] for r in written}
+        assert (placed[8], placed[9], placed[10], placed[11]) == (
+            "Sharanya", "Shivani", "Akshata", "Chetna")
+
+
+class TestWhatIsNotAGap:
+    def pairs(self, *matches: tuple[str, int, str, str]):
+        """(round, winner label position, winner, loser)"""
+        return [(r, [(p, w, None), (p + 1, l, None)]) for r, p, w, l in matches]
+
+    def test_a_swapped_winner_is_not_a_gap(self) -> None:
+        """Puri 2025: the page ranks Bhagwan Das 13th and Priyansh 14th, and
+        the bracket names Priyansh the winner. Opposite directions."""
+        pairs = self.pairs(("13th-14th", 13, "Priyansh", "Bhagwan Das"))
+        recorded = {13: ("Bhagwan Das", None), 14: ("Priyansh", None)}
+        assert placings.closed_gap(pairs, recorded) is None
+
+    def test_one_archer_a_place_off_is_not_enough(self) -> None:
+        """Could as easily be a misplaced name; it stays a contradiction."""
+        pairs = self.pairs(("9th-10th", 9, "Krishna", "Other"))
+        assert placings.closed_gap(pairs, {8: ("Krishna", None)}) is None
+
+    def test_a_ranking_cannot_close_a_gap_downward(self) -> None:
+        pairs = self.pairs(("9th-10th", 9, "Winner", "Loser"))
+        recorded = {10: ("Winner", None), 11: ("Loser", None)}
+        assert placings.closed_gap(pairs, recorded) is None
+
+    def test_a_shift_cannot_shrink_further_down(self) -> None:
+        """Vacancies above a place only accumulate."""
+        pairs = self.pairs(("9th-10th", 9, "A", "B"), ("11th-12th", 11, "C", "D"))
+        recorded = {7: ("A", None), 8: ("B", None), 10: ("C", None), 11: ("D", None)}
+        assert placings.closed_gap(pairs, recorded) is None
+
+    def test_an_agreeing_event_has_no_gap(self) -> None:
+        pairs = self.pairs(("9th-10th", 9, "A", "B"))
+        assert placings.closed_gap(pairs, {9: ("A", None), 10: ("B", None)}) is None
+
+    def test_the_id_decides_before_the_name(self) -> None:
+        """The ranking column prints shorter names than the bracket."""
+        pairs = [("9th-10th", [(9, "VINAYA BABA NARNAWARE", "AAI-1"),
+                               (10, "Other Archer", "AAI-2")])]
+        recorded = {8: ("VINAYA BABA", "AAI-1"), 9: ("Other", "AAI-2")}
+        assert placings.closed_gap(pairs, recorded) == 9

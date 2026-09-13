@@ -26,8 +26,21 @@ shoot-off is decided by the shoot-off and not by the total. Two matches
 claiming one position, or one archer claiming two, are reported and both are
 skipped: that is a contradiction in the bracket and wants a human.
 
-    python derive_nrt_placings.py --dry-run
-    python derive_nrt_placings.py
+**A round's label is its slot in the draw, and the ranking can close a gap.**
+When an archer is absent or disqualified, the page's published ranking closes
+the gap they leave, so everyone below finishes one place higher than the draw
+slot they shot in. At the 1st NTPC Jaipur 2025 Compound Women Junior, M#29 is
+the draw's 9th-10th match and its winner is published 8th; the labels are left
+as the draw has them, by the operator's decision of 2026-09-14. So wherever
+both archers of a placement match are recorded one place higher than its label
+- by the same amount, and never less further down - the event is read as a
+closed gap: from that place down the recorded ranking is not compared against
+the labels and no place is derived from them. A match whose winner and loser
+moved in *different* directions is a swapped winner, not a gap, and is still
+reported.
+
+    python derive_placings.py --dry-run
+    python derive_placings.py
 """
 
 from __future__ import annotations
@@ -86,6 +99,54 @@ def event_key(row: dict) -> tuple:
         clean_text(row.get("Event Name")), clean_text(row.get("Gender")),
         clean_text(row.get("Event Level")),
     )
+
+
+def closed_gap(pairs: list[tuple[str, list[tuple[int, str, str | None]]]],
+               recorded: dict[int, tuple[str, str | None]]) -> int | None:
+    """The first place from which a published ranking has closed a gap.
+
+    *pairs* is one event's placement matches, each as its round and its
+    ``(label position, archer, aai)`` sides, winner first. *recorded* is the
+    event's Final Ranks, position to ``(archer, aai)``. Returns the label
+    position of the first match that sits below the gap, or ``None`` where the
+    event shows no closed gap.
+
+    The shift a match shows is its label's place minus the place the archer is
+    recorded at. A gap reads as a shift of at least one, the same for winner
+    and loser, and never smaller further down the ranking - vacancies above a
+    place only accumulate. It must be seen on at least one match with *both*
+    archers recorded: one archer a place off is as likely a misplaced name as a
+    closed gap, and that stays a contradiction.
+    """
+    by_aai = {aai: p for p, (_n, aai) in recorded.items() if aai}
+    by_name = {name_key(n): p for p, (n, _a) in recorded.items() if n}
+
+    def found(name: str, aai: str | None) -> int | None:
+        if aai and aai in by_aai:
+            return by_aai[aai]
+        return by_name.get(name_key(name))
+
+    observed: list[tuple[int, int, bool]] = []
+    for _round, sides in pairs:
+        places = [(position, found(who, aai)) for position, who, aai in sides]
+        shifts = {label - at for label, at in places if at is not None}
+        if not shifts:
+            continue
+        if len(shifts) > 1:
+            return None  # winner and loser moved differently: a swap, not a gap
+        (shift,) = shifts
+        if shift < 0:
+            return None  # a closed gap moves archers up, never down
+        both = len(sides) == 2 and all(at is not None for _l, at in places)
+        observed.append((sides[0][0], shift, both))
+
+    observed.sort()
+    in_order = [shift for _p, shift, _b in observed]
+    if in_order != sorted(in_order):
+        return None
+    if not any(shift > 0 and both for _p, shift, both in observed):
+        return None
+    return min(p for p, shift, _b in observed if shift > 0)
 
 
 def main() -> int:
@@ -196,8 +257,20 @@ def main() -> int:
     #: Same archer, fuller name. Safe to take whatever the operator decided
     #: about the disagreements, so these are applied by --overwrite too.
     renames: dict[tuple, dict[int, tuple[str, str | None]]] = defaultdict(dict)
+
+    # Events whose published ranking closes a gap, and the place it starts at.
+    # From there down a label is a draw slot, not a finishing place, so it is
+    # neither compared against the ranking nor used to derive one.
+    gaps = {key: first for key, pairs in decided.items()
+            if (first := closed_gap(pairs, held_at[key])) is not None}
+
+    def below_gap(key: tuple, sides: list) -> bool:
+        return key in gaps and sides[0][0] >= gaps[key]
+
     for key, pairs in sorted(decided.items()):
         for _round_name, sides in pairs:
+            if below_gap(key, sides):
+                continue
             for position, who, aai in sides:
                 recorded = held_at[key].get(position)
                 if not recorded or name_key(who) == name_key(recorded[0]):
@@ -245,6 +318,8 @@ def main() -> int:
         taken = set(held_names[key])
         claimed: dict[int, str] = {}
         for round_name, sides in sorted(pairs, key=lambda p: p[1][0][0]):
+            if below_gap(key, sides):
+                continue
             where = f"{key[0][:38]} {key[2]} {key[3]} {key[4]}"
             trouble = ""
             for position, who, _aai in sides:
@@ -279,6 +354,14 @@ def main() -> int:
         print(f"   {key[0][:38]:40} {key[2][:8]:9}{key[3][:6]:7}"
               f"{key[4][:10]:11} {position:>3}  {who[:28]:30} "
               f"{str(aai or '-')}")
+
+    if gaps:
+        print(f"\n   {len(gaps)} event(s) whose published ranking closes a gap "
+              f"left by an absent or disqualified archer - from the place "
+              f"shown, the matches keep their draw labels and decide no place:")
+        for key, first in sorted(gaps.items()):
+            print(f"   {key[0][:38]:40} {key[2][:8]:9}{key[3][:6]:7}"
+                  f"{key[4][:10]:11} from {first}")
 
     if conflicts:
         print(f"\n   {len(conflicts)} contradiction(s), all skipped:")
