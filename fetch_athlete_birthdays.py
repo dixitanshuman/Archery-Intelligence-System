@@ -68,19 +68,30 @@ def everyone(limit: int | None) -> list[str]:
 
 
 def store(biographies) -> tuple[int, int]:
-    """Write what came back. Returns (rows touched, dates found)."""
+    """Write what came back. Returns (rows touched, dates found).
+
+    **The date is cast explicitly, and it has to be.** ``%(dob)s`` appears once
+    inside `coalesce`, where the server can infer its type from the column
+    beside it, and once inside ``is not null``, where it cannot infer anything
+    at all. An archer whose biography carries no date sends that second one as an
+    untyped NULL and PostgreSQL refuses the whole statement with
+    ``IndeterminateDatatype``. Every one of the first 502 archers asked had a
+    date, so the fault stayed hidden until a sweep of the whole archive reached
+    the first archer who did not - and took 7,833 replies down with it, because
+    this writes in one transaction.
+    """
     touched = found = 0
     with connect() as conn, conn.cursor() as cur:
         for bio in biographies:
             cur.execute("""
                 update wa_athletes
-                   set date_of_birth = coalesce(%s, date_of_birth),
-                       birthday_source = case when %s is not null
+                   set date_of_birth = coalesce(%(dob)s::date, date_of_birth),
+                       birthday_source = case when %(dob)s::date is not null
                                               then 'ATHLETEBIOGRAPHY'
                                               else birthday_source end,
                        birthday_checked_at = now()
-                 where wa_athlete_id = %s
-            """, (bio.date_of_birth, bio.date_of_birth, bio.wa_athlete_id))
+                 where wa_athlete_id = %(id)s
+            """, {"dob": bio.date_of_birth, "id": bio.wa_athlete_id})
             touched += cur.rowcount
             if bio.has_birthday:
                 found += 1
