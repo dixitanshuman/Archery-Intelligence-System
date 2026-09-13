@@ -53,6 +53,7 @@ from pathlib import Path
 
 from openpyxl import load_workbook
 
+from apply_trial_final_ranks import RECORD_TYPE as TRIAL_STANDING
 from database.loader import clean_text, name_key
 from extractors.archery.competition import classify_competition
 
@@ -220,6 +221,7 @@ def main() -> int:
     # Positions already recorded, so nothing is overwritten.
     held: dict[tuple, set[int]] = defaultdict(set)
     held_names: dict[tuple, set[str]] = defaultdict(set)
+    #: What the recorded ranking says, for comparing against the bracket.
     held_at: dict[tuple, dict[int, tuple[str, str | None]]] = defaultdict(dict)
     for row in ranks.iter_rows(min_row=2, values_only=True):
         record = dict(zip(r_head, row))
@@ -227,8 +229,16 @@ def main() -> int:
         key = event_key(record)
         who = clean_text(record.get("Athlete Name"))
         if isinstance(position, int):
+            # Held either way, so a standing is never written over.
             held[key].add(position)
-            if who:
+            # But a selection trial's combined standing is decided on the sum
+            # of its three events, and is a different order from its bracket
+            # by design (ea020f4). Compared against the bracket it read as 226
+            # disagreements that were none, burying the real ones - so it is
+            # not compared. A trial with no standing keeps its bracket-derived
+            # rows, and those are still compared like any other.
+            standing = clean_text(record.get("record_type")) == TRIAL_STANDING
+            if who and not standing:
                 held_at[key][position] = (who, clean_text(record.get("AAI ID")))
         if who:
             held_names[key].add(name_key(who))

@@ -56,6 +56,10 @@ TRIAL = "Selection Trial"
 #: must not claim to have.
 PHASE = "Combined Standing"
 
+#: What the rows this writes are called in Final Ranks. ``derive_placings.py``
+#: reads it to tell a combined standing from a placing the bracket decided.
+RECORD_TYPE = "Trial Standing"
+
 
 def read_sheet(path: Path, title: str) -> tuple[list[str], list[tuple]]:
     book = load_workbook(path, read_only=True)
@@ -123,7 +127,7 @@ def main(argv: list[str] | None = None) -> int:
         for row in standing:
             values = {
                 "source_file": row[si["source_file"]],
-                "record_type": "Trial Standing",
+                "record_type": RECORD_TYPE,
                 "Comp_Name": row[si["Comp_Name"]],
                 "Comp_Date": row[si["Comp_Date"]],
                 "Venue": row[si["Venue"]],

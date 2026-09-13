@@ -287,3 +287,49 @@ class TestWhatIsNotAGap:
                                (10, "Other Archer", "AAI-2")])]
         recorded = {8: ("VINAYA BABA", "AAI-1"), 9: ("Other", "AAI-2")}
         assert placings.closed_gap(pairs, recorded) == 9
+
+
+def _aai(name: str) -> str:
+    """The id match() gives an archer, so a recorded row can carry the same."""
+    return f"AAI-{abs(hash(name)) % 9000 + 1000}"
+
+
+TRIAL = "Selection Trial for the World Cup Stage - 4"
+
+
+class TestTrialStandings:
+    """A selection trial's final rank is its combined standing - a different
+    order from its bracket by design - so it is not compared against the
+    bracket. Measured on the real master: 226 of 241 reported disagreements."""
+
+    def standing(self, position: int, who: str) -> dict:
+        return {**rank(position, who, comp=TRIAL), "AAI ID": _aai(who),
+                "record_type": placings.TRIAL_STANDING}
+
+    def test_a_standing_is_not_reported_as_a_disagreement(self, book, capsys) -> None:
+        """Atanu Das finished second in the trial and lost a bracket match."""
+        book([match("Final", "Dhiraj", "Yashdeep", "Dhiraj", comp=TRIAL)],
+             [self.standing(1, "Dhiraj"), self.standing(2, "Atanu Das")],
+             ["--dry-run"])
+        assert "held by a different archer" not in capsys.readouterr().out
+
+    def test_a_standing_is_never_written_over(self, book) -> None:
+        """Still held: excluded from the comparison, not from the ranking."""
+        _code, written = book(
+            [match("Final", "Dhiraj", "Yashdeep", "Dhiraj", comp=TRIAL)],
+            [self.standing(1, "Dhiraj"), self.standing(2, "Atanu Das")],
+            ["--overwrite-disagreements"])
+        placed = {r["Position"]: r["Athlete Name"] for r in written}
+        assert placed == {1: "Dhiraj", 2: "Atanu Das"}
+
+    def test_a_trial_without_a_standing_is_still_compared(self, book, capsys) -> None:
+        """Its rows came from the bracket, so they describe the bracket."""
+        bracket_row = {**rank(2, "Atanu Das", comp=TRIAL), "AAI ID": _aai("Atanu Das"),
+                       "record_type": "Elimination Ranks"}
+        book([match("Final", "Dhiraj", "Yashdeep", "Dhiraj", comp=TRIAL)],
+             [bracket_row], ["--dry-run"])
+        assert "held by a different archer" in capsys.readouterr().out
+
+    def test_the_label_is_the_one_the_trial_stage_writes(self) -> None:
+        import apply_trial_final_ranks
+        assert placings.TRIAL_STANDING == apply_trial_final_ranks.RECORD_TYPE == "Trial Standing"
