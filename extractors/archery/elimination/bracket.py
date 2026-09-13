@@ -94,6 +94,7 @@ __all__ = [
     "WINNER_SCORE",
     "WINNER_BYE",
     "WINNER_WALKOVER",
+    "WINNER_SET_POINTS",
 ]
 
 # -- how the winner of a match was established ------------------------------
@@ -104,6 +105,14 @@ WINNER_SHOOT_OFF: Final[str] = "shoot-off"
 WINNER_SCORE: Final[str] = "score"
 WINNER_BYE: Final[str] = "bye"
 WINNER_WALKOVER: Final[str] = "walkover"
+#: One archer's set points were read and the other's were not, and the number
+#: that was read settles it: a set match is won at six, so one to five is a
+#: loser's total and six or seven a winner's.
+WINNER_SET_POINTS: Final[str] = "set points"
+
+#: What a set match is won at. The one-arrow shoot-off that breaks a 5-5
+#: finishes 6-5, so a winner's total is never below this.
+_SET_POINTS_TO_WIN: Final[int] = 6
 
 # -- measured thresholds ----------------------------------------------------
 
@@ -1377,9 +1386,34 @@ def _decide_winner(match: Match, advanced: Entry | None) -> None:
         return
 
     if match.winner is None and (a_value is not None) != (b_value is not None):
+        shown, blank = (a, b) if a_value is not None else (b, a)
+        value = shown.score.value
+        # A lone set-point total is not a walkover: one to five set points
+        # can only be earned by shooting, and only lost with. The match was
+        # shot and the other archer's number did not come off the page. At
+        # the 1ST NTPC 2026 Recurve Men Junior bronze, Soham Sharad Kanase is
+        # printed with 4 and Divyansh Chaudhary with nothing; calling that a
+        # walkover to Kanase gave him a medal the page ranks Divyansh for.
+        # Placement matches are where this bites: they are the last column,
+        # so nobody is reprinted to their right to settle them first.
+        #
+        # Zero is left to the walkover reading below. A bye's winner is
+        # printed with 0, so a lone 0 may be an uncontested winner as easily
+        # as a 0-6 loser, and the number cannot say which.
+        if 0 < value <= MAX_SET_POINTS:
+            won = value >= _SET_POINTS_TO_WIN
+            match.winner = shown if won else blank
+            match.winner_source = WINNER_SET_POINTS
+            match.warnings.append(
+                f"{shown.name} is printed with {value} set point(s) and "
+                f"{blank.name} with nothing; {value} is a "
+                f"{'winning' if won else 'losing'} total in a set match, so "
+                f"{match.winner.name} won"
+            )
+            return
         # One side has a score and the other has nothing at all, which is how
         # this corpus prints a match its opponent never contested.
-        match.winner = a if a_value is not None else b
+        match.winner = shown
         match.winner_source = WINNER_WALKOVER
 
 

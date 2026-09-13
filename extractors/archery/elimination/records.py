@@ -75,6 +75,7 @@ from extractors.archery.elimination.bracket import (
     WINNER_BYE,
     WINNER_SCORE,
     WINNER_SHOOT_OFF,
+    WINNER_SET_POINTS,
     WINNER_STAR,
     WINNER_WALKOVER,
     Entry,
@@ -142,6 +143,7 @@ _DECIDED_BY: Final[dict[str, str]] = {
     WINNER_SCORE: "Score",
     WINNER_BYE: "Bye",
     WINNER_WALKOVER: "Walkover",
+    WINNER_SET_POINTS: "Set points",
 }
 
 #: The columns the operator specified, in the order and spelling they gave.

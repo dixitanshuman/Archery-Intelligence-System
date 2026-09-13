@@ -36,6 +36,7 @@ from extractors.archery.document_header import DocumentHeader, parse_document_he
 from extractors.archery.elimination.bracket import (
     Placing,
     WINNER_SCORE,
+    WINNER_SET_POINTS,
     WINNER_SHOOT_OFF,
     WINNER_WALKOVER,
     Entry,
@@ -784,7 +785,7 @@ def _redecide_winner(match: Match) -> None:
     a, b = match.a.score, match.b.score
     if a is None or b is None or a.value is None or b.value is None:
         return
-    revisit = (WINNER_SCORE, WINNER_SHOOT_OFF, WINNER_WALKOVER)
+    revisit = (WINNER_SCORE, WINNER_SHOOT_OFF, WINNER_WALKOVER, WINNER_SET_POINTS)
     if match.winner_source not in revisit:
         return
     if a.value == b.value:
