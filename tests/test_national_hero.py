@@ -355,7 +355,11 @@ class TestChainDefinition:
             # and would turn a truncated number into a different archer's.
             "fix truncated ids",
             "normalise ids", "fill round robin ids", "fix arrow averages",
-            "fill missing athlete ids", "fix misprinted ids", "derive medals",
+            "fill missing athlete ids", "fix misprinted ids",
+            # Before both derivations, which never overwrite a recorded place:
+            # a mislabelled bracket must not take a slot the page prints.
+            "printed placings",
+            "derive medals",
             # The placings come after the medals and read the same brackets:
             # they fill 4th to 16th and leave every recorded position alone,
             # including the three the medals stage has just derived.
@@ -371,6 +375,16 @@ class TestChainDefinition:
         """They are read by matching archers, so nothing may renumber after."""
         names = [s.name for s in CORRECTIONS]
         assert names.index("derive medals") > names.index("fix misprinted ids")
+
+    def test_printed_placings_land_before_anything_derives_a_place(self):
+        """Both derivations leave a recorded place alone, so order decides who
+        wins a slot. At 1st NTPC Jaipur an absent archer shifted every
+        placement round by one; run first, the bracket would have taken the
+        places the page prints and the printed answer would be refused."""
+        names = [s.name for s in CORRECTIONS]
+        assert names.index("printed placings") > names.index("fix misprinted ids")
+        assert names.index("printed placings") < names.index("derive medals")
+        assert names.index("printed placings") < names.index("derive placings")
 
     def test_medals_are_derived_before_the_refresh(self):
         """It writes to the master, and Postgres is rebuilt from the master.

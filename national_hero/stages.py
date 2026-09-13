@@ -111,6 +111,14 @@ CORRECTIONS: tuple[Stage, ...] = (
           "identifiers read off the page for the rows the roster cannot settle"),
     Stage("fix misprinted ids", [PYTHON, "fix_misprinted_ids.py"],
           "one document printing another archer's number, corrected last"),
+    # After the ids, because its rules name archers by AAI number; before both
+    # derivations, because they never overwrite a recorded place. Run after
+    # them, a bracket whose placement rounds are mislabelled - an absent archer
+    # shifts every place below by one - could take the slot first, and the
+    # place the page actually prints would then be refused.
+    Stage("printed placings", [PYTHON, "apply_printed_placings.py"],
+          "finishing places the page prints and extraction missed, kept with "
+          "their evidence; re-extraction regenerates Final Ranks without them"),
     # Last, and after every identifier is settled: the medals are derived by
     # matching the archers in each bracket's final, so it has to run once
     # nobody's number is going to change under it.
