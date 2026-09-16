@@ -135,3 +135,19 @@ class TestShortList:
 
     def test_the_first_run_has_nothing_to_compare_with(self) -> None:
         check_length(3, None)
+
+
+class TestPointsPrecision:
+    def test_an_eighth_of_a_point_is_kept_exactly(self) -> None:
+        """Athlete 5974 is ranked on 19.875 in the live RM list."""
+        items = _real()
+        items[0]["Points"] = 19.875  # altered: this archer has 378.75
+        assert _by_id(parse_list("RM", items))["13787"].points == Decimal("19.875")
+
+    @pytest.mark.parametrize("value", [19.8751, "nan", "inf"])
+    def test_a_value_the_column_would_round_is_refused(self, value) -> None:
+        """Stored rounded, it would compare as a correction on every run."""
+        items = _real()
+        items[0]["Points"] = value  # altered
+        with pytest.raises(RankingRefused, match="points"):
+            parse_list("RM", items)

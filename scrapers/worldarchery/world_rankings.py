@@ -33,6 +33,13 @@ CATEGORIES: Final[tuple[str, ...]] = ("RM", "RW", "CM", "CW")
 #: taken for a truncated response rather than a real change.
 SHORT_LIST_FRACTION: Final[float] = 0.5
 
+#: The decimal places a points value may carry. World Archery awards points in
+#: eighths (19.875), and the column is numeric(8,3) to hold them exactly. A
+#: value with more places would be rounded on the way in, never match the
+#: published list again, and be taken for a correction on every run - so the
+#: list is refused instead (migration 0024).
+POINTS_DECIMALS: Final[int] = 3
+
 
 class RankingRefused(ValueError):
     """A list that must not be stored. The message says why."""
@@ -117,6 +124,12 @@ def parse_list(category: str, items: Sequence[dict]) -> list[RankingEntry]:
         except (KeyError, InvalidOperation):
             raise RankingRefused(
                 f"athlete {athlete_id} has no valid points") from None
+        if not points.is_finite():
+            raise RankingRefused(f"athlete {athlete_id} has no valid points")
+        if -points.normalize().as_tuple().exponent > POINTS_DECIMALS:
+            raise RankingRefused(
+                f"athlete {athlete_id} has points {points} with more than "
+                f"{POINTS_DECIMALS} decimal places, which would be stored rounded")
         entries.append(RankingEntry(
             category=category,
             issued_on=issued_on,
