@@ -146,7 +146,7 @@ nothing.
 
 **One list's failure is only that list's.** A network error or refusal on one
 list leaves the other three to proceed. The run exits non-zero if any list was
-refused or failed.
+refused or failed, or if the mirror failed.
 
 ### What it never does
 
