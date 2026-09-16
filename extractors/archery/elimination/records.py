@@ -75,6 +75,7 @@ from extractors.archery.elimination.bracket import (
     WINNER_BYE,
     WINNER_SCORE,
     WINNER_SHOOT_OFF,
+    WINNER_PLACED,
     WINNER_SET_POINTS,
     WINNER_STAR,
     WINNER_WALKOVER,
@@ -144,6 +145,7 @@ _DECIDED_BY: Final[dict[str, str]] = {
     WINNER_BYE: "Bye",
     WINNER_WALKOVER: "Walkover",
     WINNER_SET_POINTS: "Set points",
+    WINNER_PLACED: "Printed placing",
 }
 
 #: The columns the operator specified, in the order and spelling they gave.
@@ -615,6 +617,46 @@ def _ordinal(number: int) -> str:
     if number % 100 in (11, 12, 13):
         return f"{number}th"
     return f"{number}{ {1: 'st', 2: 'nd', 3: 'rd'}.get(number % 10, 'th') }"
+
+
+def _settle_from_placings(match: Match, positions: Mapping[str, int]) -> None:
+    """Settle a one-score placement match from the places printed beside it.
+
+    The reader gives a match with one score read to the archer holding it -
+    right when the other archer never turned up, a guess when their number
+    simply did not come off the page. A placement match is where that guess
+    stands alone, because nobody is reprinted to its right. But the page
+    prints the finishing places beside it, and of two archers placed side by
+    side the better place is the win. Checked against the PDFs on 2026-09-16,
+    the guess was wrong three times in compound: Puri 2025 13th-14th and
+    Vijayawada 2026 3rd-4th and 5th-6th.
+
+    Only that guess is revisited. A real no-show (DNS) stays a walkover, and a
+    winner the bracket advanced or the scores decided is left alone. The two
+    places must be a pair one match decides - as :func:`_placing_pair` reads
+    it - or nothing changes.
+    """
+    if match.winner_source != WINNER_WALKOVER:
+        return
+    a, b = match.a, match.b
+    if a.did_not_start or b.did_not_start:
+        return
+    a_value = a.score.value if a.score else None
+    b_value = b.score.value if b.score else None
+    if (a_value is None) == (b_value is None):
+        return
+    if not _placing_pair(match, positions):
+        return
+    a_place = positions[a.name.casefold()]
+    b_place = positions[b.name.casefold()]
+    placed = a if a_place < b_place else b
+    if placed is not match.winner:
+        match.warnings.append(
+            f"one score was read and the win had gone to {match.winner.name!r}; "
+            f"the page places {placed.name!r} {_ordinal(min(a_place, b_place))}, "
+            "so the win is theirs")
+        match.winner = placed
+    match.winner_source = WINNER_PLACED
 
 
 def _placing_pair(match: Match, positions: Mapping[str, int]) -> str:
@@ -1322,6 +1364,10 @@ def build_records(
         if scoring_note:
             notes.append(scoring_note)
         positions = {p.name.casefold(): p.position for p in bracket.placings}
+        # Before anything reads the winners: the lower bracket is marked from
+        # who lost, so a winner settled here has to be settled first.
+        for match in bracket.matches:
+            _settle_from_placings(match, positions)
         placing_rounds = _infer_placing_rounds(bracket)
         drop_misplaced_numbers(bracket)
         plan = numbering_plan(bracket)

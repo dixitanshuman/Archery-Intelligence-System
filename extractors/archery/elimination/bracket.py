@@ -95,6 +95,7 @@ __all__ = [
     "WINNER_BYE",
     "WINNER_WALKOVER",
     "WINNER_SET_POINTS",
+    "WINNER_PLACED",
 ]
 
 # -- how the winner of a match was established ------------------------------
@@ -109,6 +110,9 @@ WINNER_WALKOVER: Final[str] = "walkover"
 #: that was read settles it: a set match is won at six, so one to five is a
 #: loser's total and six or seven a winner's.
 WINNER_SET_POINTS: Final[str] = "set points"
+#: A placement match with one score read, settled by the finishing places the
+#: page prints beside it - see :func:`records._settle_from_placings`.
+WINNER_PLACED: Final[str] = "placed"
 
 #: What a set match is won at. The one-arrow shoot-off that breaks a 5-5
 #: finishes 6-5, so a winner's total is never below this.
