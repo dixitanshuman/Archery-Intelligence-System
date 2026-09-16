@@ -164,9 +164,15 @@ class WorldArcheryApi:
 
         raise ConnectionError(f"Could not fetch {url}: {last}")
 
-    def _data(self, content: str, **params: Any) -> list[dict]:
-        """Call the results host and return its ``items`` list."""
-        params.update(content=content, v=3, RBP="ALL")
+    def _data(self, content: str, *, page_size: int | str = "ALL",
+              **params: Any) -> list[dict]:
+        """Call the results host and return its ``items`` list.
+
+        *page_size* is the host's ``RBP``. Every caller wants the whole result
+        except the world rankings status probe, which needs one entry to read
+        a list's issue date.
+        """
+        params.update(content=content, v=3, RBP=page_size)
         payload = self._get(f"{_DATA_HOST}/?{urllib.parse.urlencode(params)}")
         items = payload.get("items") if isinstance(payload, dict) else payload
         if isinstance(items, dict):  # the API reports errors inside `items`
@@ -183,6 +189,19 @@ class WorldArcheryApi:
         against an age.
         """
         return self._data("ATHLETEBIOGRAPHY", Id=athlete_id)
+
+    def world_rankings(self, category: str, *,
+                       limit: int | str = "ALL") -> list[dict]:
+        """One individual world ranking list, as World Archery publishes it.
+
+        ``WORLDRANKINGS`` on the results host, confirmed against the live
+        service on 2026-09-16: one entry per ranked archer, carrying ``Rnk``,
+        ``RnkOld``, ``Cat``, ``Points``, ``RnkDtIssued``, ``RnkDtSince`` and an
+        ``Athlete`` block. ``RM``, ``RW``, ``CM`` and ``CW`` are the senior
+        individual lists. *limit* caps the entries returned; ``1`` is enough
+        to read a list's issue date.
+        """
+        return self._data("WORLDRANKINGS", page_size=limit, CatCode=category)
 
     # -- competitions ------------------------------------------------------
 
