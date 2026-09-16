@@ -75,7 +75,7 @@ Each row is one archer on one list in one issue.
 | `noc` | `text` | `Athlete.NOC` | |
 | `rank` | `smallint not null` | `Rnk` | Must be positive; ties are kept as published |
 | `previous_rank` | `smallint` | `RnkOld` | Null where the feed gives none |
-| `points` | `numeric(7,2) not null` | `Points` | |
+| `points` | `numeric(8,3) not null` | `Points` | Stored exactly: World Archery awards points in eighths (19.875). First declared `numeric(7,2)` in 0023, which rounded 24 entries; widened by `0024_world_ranking_points_precision.sql`, and a value with more than three decimal places refuses its list |
 | `rank_since` | `date` | `RnkDtSince` | Stored exactly as published |
 | `fetched_at` | `timestamptz not null default now()` | — | When the agent read it |
 

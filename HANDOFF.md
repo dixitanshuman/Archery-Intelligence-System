@@ -1102,6 +1102,38 @@ file it changes.
 
 ---
 
+## World Witcher — world rankings, on demand
+
+`python -m world_witcher` fetches World Archery's four senior individual world
+ranking lists (RM, RW, CM, CW; no para, youth or team lists) and stores every
+issue in `wa_world_ranking_history`. `wa_world_rankings` is the view of each
+list's newest issue, with the Indian roster link where there is one. `--status`
+compares stored and published issues; `--dry-run` writes nothing;
+`--local-only` skips the mirror.
+
+- First stored 2026-09-16: the 2026-09-14 issue, 4,121 archers (RM 1,352,
+  RW 884, CM 1,211, CW 674); 86 linked to the roster. Dhiraj Bommadevara is
+  RM #4 on 261.75.
+- A list is stored whole or not at all, and is refused — not stored — when its
+  entries disagree with it, repeat an archer, carry points it cannot store
+  exactly, or number fewer than half of the newest stored issue. A refused list
+  leaves its previous issue in the view.
+- **Points are awarded in eighths** (19.875). `0023` first declared them
+  `numeric(7,2)`, which rounded 24 entries and made every re-read look like a
+  correction; `0024` widened the column to `numeric(8,3)`.
+- Ranked archers with no harvested results are **not** added to `wa_athletes`.
+- `0023` and `0024` reached Neon through `python -m database.migrate --cloud`,
+  which applies additive migrations and refuses destructive ones.
+- Past 100,000 history rows, Data Singh compares the table by count alone, so a
+  correction to an already-stored issue may need `python -m data_singh --all`;
+  World Witcher says so when it happens.
+- **Known, older, left alone:** `0016_archer_across_archives.sql` was edited
+  after it was applied (2026-08-23), so `database.migrate` warns that its
+  checksum has changed, locally and on Neon. It predates World Witcher and
+  syncing is unaffected.
+- Design and plan: `docs/superpowers/specs/2026-09-16-world-witcher-design.md`,
+  `docs/superpowers/plans/2026-09-16-world-witcher.md`.
+
 ## Where to go next
 
 Nothing is blocked. In rough order of value:
