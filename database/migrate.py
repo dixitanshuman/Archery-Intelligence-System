@@ -1,8 +1,10 @@
 """Forward-only SQL migrations.
 
-    python -m database.migrate            apply anything outstanding
-    python -m database.migrate --status   list without applying
-    python -m database.migrate --create   create the database first, if missing
+    python -m database.migrate                  apply anything outstanding
+    python -m database.migrate --status         list without applying
+    python -m database.migrate --create         create the database first, if missing
+    python -m database.migrate --cloud --status the same list, for the cloud database
+    python -m database.migrate --cloud          apply outstanding additive migrations to the cloud
 
 Files live in ``db/migrations`` and are named ``NNNN_description.sql``. Each is
 applied once, inside a transaction, and recorded in ``schema_migrations`` with a
@@ -16,6 +18,7 @@ migration, which keeps a live database and a fresh one on the same path.
 from __future__ import annotations
 
 import hashlib
+import re
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -38,6 +41,34 @@ create table if not exists schema_migrations (
 """
 
 _RULE = "=" * 70
+
+#: What a migration must not contain to be applied to the cloud on its own.
+#: HANDOFF.md, 2026-09-02: an additive migration may go straight to the cloud
+#: through this runner, so its recorded checksum matches the local one. One
+#: that removes structure or rows goes through a cloud rebuild instead,
+#: because the cloud holds only what Data Singh has copied into it.
+_DESTRUCTIVE = re.compile(
+    r"\b(drop\s+column|drop\s+table|drop\s+constraint|truncate|delete\s+from)\b",
+    re.IGNORECASE,
+)
+_SQL_COMMENT = re.compile(r"--[^\n]*")
+
+
+def destructive_statements(sql: str) -> list[str]:
+    """The destructive phrases in *sql*, outside comments, each once, sorted."""
+    code = _SQL_COMMENT.sub("", sql)
+    return sorted({" ".join(m.group(1).lower().split())
+                   for m in _DESTRUCTIVE.finditer(code)})
+
+
+def _cloud_url() -> str:
+    """The cloud database, from the settings migrate_to_cloud.py reads.
+
+    Imported here rather than at the top: only ``--cloud`` needs it.
+    """
+    from migrate_to_cloud import cloud_url
+
+    return cloud_url()
 
 
 @dataclass(frozen=True)
@@ -109,17 +140,26 @@ def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     status_only = "--status" in argv
     create = "--create" in argv
+    cloud = "--cloud" in argv
+
+    if cloud and create:
+        print("\n  --create cannot be used with --cloud: the cloud database is "
+              "provisioned by its host.\n", file=sys.stderr)
+        return 2
+
+    from migrate_to_cloud import MigrationError
 
     try:
         settings = DatabaseSettings.load()
-    except ConfigError as exc:
+        url = _cloud_url() if cloud else settings.database_url
+    except (ConfigError, MigrationError) as exc:
         print(f"\n{exc}\n", file=sys.stderr)
         return 2
 
     print(_RULE)
-    print("  DATABASE MIGRATIONS")
+    print("  DATABASE MIGRATIONS" + ("  ·  CLOUD" if cloud else ""))
     print(_RULE)
-    print(f"  target : {redact(settings.database_url)}")
+    print(f"  target : {redact(url)}")
 
     migrations = discover()
     if not migrations:
@@ -137,7 +177,7 @@ def main(argv: list[str] | None = None) -> int:
             return 1
 
     try:
-        conn = psycopg.connect(settings.database_url)
+        conn = psycopg.connect(url)
     except psycopg.OperationalError as exc:
         detail = str(exc).strip().splitlines()[0]
         print(f"\n  cannot connect: {detail}")
@@ -175,6 +215,24 @@ def main(argv: list[str] | None = None) -> int:
             )
             print(_RULE)
             return 0
+
+        if cloud:
+            refused = [(m, destructive_statements(m.sql)) for m in pending]
+            refused = [(m, found) for m, found in refused if found]
+            if refused:
+                for m, found in refused:
+                    print(f"  REFUSED {m.path.name}: contains {', '.join(found)}")
+                print(
+                    "\n  Nothing was applied. A migration that removes structure "
+                    "or rows reaches the cloud by rebuilding it:\n"
+                    "      drop schema public cascade; create schema public;"
+                    "   -- on the cloud\n"
+                    "      python migrate_to_cloud.py"
+                )
+                print("\n" + _RULE)
+                print("  MIGRATIONS: REFUSED")
+                print(_RULE)
+                return 1
 
         print()
         for m in pending:

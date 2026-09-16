@@ -168,10 +168,13 @@ refused or failed, or if the mirror failed.
 ## Rollout
 
 1. Apply `0023` to local Postgres through `database/migrate.py`.
-2. Apply `0023` to Neon **through the same migration code**, so its recorded
-   checksum matches; Data Singh refuses to mirror while the cloud is missing a
-   migration. This is a one-time change to the cloud schema. It is approved
-   with this design, and it is safe because it only creates objects.
+2. Apply `0023` to Neon with `python -m database.migrate --cloud`, the same
+   migration code, so its recorded checksum matches; Data Singh refuses to
+   mirror while the cloud is missing a migration. `--cloud` applies pending
+   migrations only when none carries `drop column`, `drop table`,
+   `drop constraint`, `truncate` or `delete from`, and applies nothing
+   otherwise. This is a one-time change to the cloud schema, approved with
+   this design.
 3. Run World Witcher to store the current issue; Data Singh then mirrors the
    new table like any other.
 
