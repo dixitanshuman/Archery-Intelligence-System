@@ -127,10 +127,15 @@ nothing.
    - entries carry more than one `RnkDtIssued`, or none;
    - any `Rnk` is missing or not positive;
    - any `Athlete.Id` appears twice;
+   - any entry has no `Athlete.Id` (the id is part of the primary key);
+   - any entry has no valid `Points` (the column is not null);
    - the list is empty;
    - the list has **fewer than half** the entries of the newest stored issue of
      that list. A truncated response must never become "latest". On the first
      run, with nothing stored for that list, this rule does not apply.
+
+   A missing or non-positive `RnkOld` and a missing `RnkDtSince` are stored as
+   null rather than refused; in the 2026-09-14 issue every entry has both.
 3. **Compare** with what is stored for the same list and issue date:
    - **new**: that issue date is not stored;
    - **unchanged**: stored and identical in every stored column except
