@@ -76,7 +76,11 @@ FROM_THE_PAGE: dict[tuple[str, str, str, str], dict[int, str]] = {
     ("32ndNTPC Senior Indian Round", "Compound", "Male", "Senior"): {3: "Sahil Rajesh Jadhav"},
     ("32ndNTPC Senior Indian Round", "Compound", "Female", "Senior"): {3: "Madhura Dhamangaonkar"},
     # -- the two part-extracted brackets ------------------------------------
-    ("3rd Khelo India National Ranking for Women", "Compound", "Female", "Sub Junior"): {
+    # Junior, as page 16 prints it. Filed under Sub Junior until 2026-09-16,
+    # which put Sandiya on the Sub Junior podium - an event she never shot -
+    # because gold was the one place there left empty. The Sub Junior champion
+    # is in printed_placings.csv.
+    ("3rd Khelo India National Ranking for Women", "Compound", "Female", "Junior"): {
         1: "Sandiya", 2: "KAMINENI RISHI KEERTHANA", 3: "BANAVATH PRIYA VAISHNAVI",
     },
     ("1ST NTPC National Ranking Archery Tournament", "Compound", "Male", "Junior"): {
