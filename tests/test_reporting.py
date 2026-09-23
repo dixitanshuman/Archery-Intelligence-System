@@ -574,3 +574,71 @@ class TestDeltaAgreesWithTheCounts:
         assert "&ndash;" in _cell_delta(
             Comparison(label="One-year average", reference=None, current=660.0))
         assert "&ndash;" in _cell_delta(None)
+
+
+class TestReportReadsWithStoredAnswers:
+    """A question the operator has answered must not stop a report.
+
+    `read_competition` passed ``answers={}`` to the extractor, so a document
+    whose ingestion needed one answer - a half-absent row to be ignored - could
+    be ingested but never reported on. The error it raised told the operator to
+    answer the question once, and then asked it again every time.
+    """
+
+    class _Extractor:
+        def __init__(self):
+            self.seen = None
+
+        def extract(self, document, *, config, answers=None):
+            from core.models import ExtractionResult, ExtractionStatus
+            self.seen = dict(answers or {})
+            return ExtractionResult(status=ExtractionStatus.NEEDS_CLARIFICATION,
+                                    extractor_name="fake")
+
+    class _Document:
+        page_count = 1
+
+        def close(self):
+            pass
+
+    def test_stored_answers_reach_the_extractor(self, monkeypatch, tmp_path):
+        from core.errors import ExtractionError
+        from reporting import extraction
+
+        extractor = self._Extractor()
+        monkeypatch.setattr(extraction, "read_document",
+                            lambda path, config: self._Document())
+        monkeypatch.setattr(extraction, "select_extractor",
+                            lambda document, fallback: extractor)
+
+        with pytest.raises(ExtractionError):
+            extraction.read_competition(tmp_path / "x.pdf", config=None,
+                                        answers={"0c429adc38fdcfa0": "yes"})
+        assert extractor.seen == {"0c429adc38fdcfa0": "yes"}
+
+    def test_the_pipeline_hands_over_what_the_store_holds(self, monkeypatch, tmp_path):
+        from types import SimpleNamespace
+
+        from reporting import pipeline
+
+        store = ClarificationStore(tmp_path / "answers.json")
+        service = ClarificationService(store, DeferredProvider())
+        monkeypatch.setattr(service, "known_answers", lambda: {"abc": "yes"})
+
+        captured = {}
+
+        class _Stop(Exception):
+            pass
+
+        def _read(path, config, *, answers=None):
+            captured.update(answers or {})
+            raise _Stop
+
+        monkeypatch.setattr(pipeline, "read_competition", _read)
+        report = object.__new__(pipeline.ReportPipeline)
+        report._settings = SimpleNamespace(extraction=None)
+        report._clarifications = service
+
+        with pytest.raises(_Stop):
+            report._process(tmp_path / "x.pdf", result=None)
+        assert captured == {"abc": "yes"}

@@ -194,7 +194,8 @@ class ReportPipeline:
         return result
 
     def _process(self, path: Path, result: ReportResult) -> None:
-        document = read_competition(path, self._settings.extraction)
+        document = read_competition(path, self._settings.extraction,
+                                    answers=self._clarifications.known_answers())
         result.document = document
 
         # The competition's own scores, merged exactly as history is merged, so

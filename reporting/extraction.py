@@ -26,7 +26,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Mapping
 
 from config import ExtractionConfig
 from core.errors import ExtractionError
@@ -65,8 +65,16 @@ class CompetitionDocument:
         return len(self.rows)
 
 
-def read_competition(path: Path, config: ExtractionConfig) -> CompetitionDocument:
+def read_competition(
+    path: Path,
+    config: ExtractionConfig,
+    *,
+    answers: Mapping[str, str] | None = None,
+) -> CompetitionDocument:
     """Extract *path* into master-shaped rows.
+
+    *answers* are the operator's stored clarification answers. A document that
+    needed one to be ingested needs the same one to be read again here.
 
     Raises:
         UnreadableDocumentError: The PDF has no usable text and OCR also failed.
@@ -77,7 +85,7 @@ def read_competition(path: Path, config: ExtractionConfig) -> CompetitionDocumen
     document = read_document(path, config)
     try:
         extractor = select_extractor(document, fallback=SchemaDrivenExtractor(SCHEMA))
-        result = extractor.extract(document, config=config, answers={})
+        result = extractor.extract(document, config=config, answers=dict(answers or {}))
         page_count = document.page_count
     finally:
         # Windows will not move a file that is still open, and the caller
