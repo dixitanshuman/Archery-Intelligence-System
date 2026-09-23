@@ -47,18 +47,23 @@ brainstorm, which was a public site.
    10 minutes and works once. Five wrong entries void it. Sending is
    rate-limited to one code a minute and five an hour per address. The server
    stores codes hashed and never in plain text.
-3. **Session.** Entering the code opens a session that lasts **8 hours from
-   sign-in, fixed**. Activity does not extend it. **There is no sign-out
-   button.** When the session expires, the next request lands on the sign-in
-   page.
-4. **Every data request is checked**, not only page loads. Without a valid
+3. **Session.** Entering the code opens a session that lasts **30 days from
+   sign-in, fixed**. It was 8 hours until changed later on 2026-09-23.
+   Activity does not extend it. **There is no sign-out button.** When the
+   session expires, the next request lands on the sign-in page.
+4. **Revoking one person.** Because the domain check happens only at sign-in,
+   the operator can end one person's sessions and block their address with a
+   single command (for example when someone leaves VBF). Everyone else stays
+   signed in.
+5. **Every data request is checked**, not only page loads. Without a valid
    session the API returns nothing.
-5. **Sign-ins are logged**: the address, the time, and whether it succeeded.
-6. **Sending uses the project's Gmail integration** (`integrations/gmail.py`),
-   whose token can send and nothing else. Keeping that token safe on a cloud
-   host is a Part 2 question.
-7. **Sign-in data lives in its own database schema.** A cloud rebuild runs
+6. **Sign-ins are logged**: the address, the time, and whether it succeeded.
+7. **Sending uses the project's Gmail integration** (`integrations/gmail.py`),
+   whose token can send and nothing else, from the operator's own account.
+8. **Sign-in data lives in its own database schema.** A cloud rebuild runs
    `drop schema public cascade`, and sessions must survive it.
+
+Part 2 gives the mechanics.
 
 ## What the archive holds (measured 2026-09-23)
 
@@ -368,32 +373,24 @@ Two themes, one layout. A switch in the top bar changes between them.
   arrow averages placed on a target face.
 - **Ring colours are decoration and literal ring values only.** They are never
   used as chart series colours, where red would read as "bad".
-- **The top bar shows when the session ends** ("Session ends 18:42"), because
-  there is no sign-out button.
+- **The top bar shows the date the session ends** ("Session ends 23 Oct"),
+  because there is no sign-out button.
 - The mockups are in `.superpowers/brainstorm/` (`visual-style.html`) and are
   the reference for both themes.
 
-## What Part 2 must answer
+## How it is built
 
-- **Framework and hosting.** Whether to extend the `archery_intel` prototype
-  (FastAPI and one page, reading everything into memory) or build a separate
-  app. How the site reads the Neon mirror, whether through `NEON_POOLED_URL` or
-  pre-computed tables.
-- **Sending codes from a cloud host** with the Gmail send-only token, or an
-  alternative.
-- **The auth schema** and how Data Singh and `migrate_to_cloud.py` leave it
-  untouched.
-- **Where the analytics are computed** (charts 1–9, the talent index, the
-  rating): on request, or pre-computed after each ingest by the Analyzer.
-- **Keeping the international arrow data compact.** Per-match arrow totals
-  rather than reading `wa_match_arrows` on every page view.
+See [Part 2](2026-09-23-vbf-archery-webapp-build-design.md). Python computes
+every number after each ingest and publishes finished page documents. Data Singh
+mirrors them to Neon. Netlify functions serve them to a React app behind the
+sign-in.
 
 ## Decisions (2026-09-23, operator)
 
 | Decision | Choice |
 | --- | --- |
 | Audience | VBF staff only, with sign-in by `@vijayibharat.org` email code (replaced "public, no login") |
-| Session | 8 hours fixed, no sign-out button |
+| Session | 30 days fixed (changed from 8 hours), no sign-out button, per-person revocation |
 | Rankings | Leaderboards plus a published rating |
 | Rating | Final Points, unchanged, ranked from 3 competitions |
 | World scope | Indian archers only; the world as yardstick |
