@@ -1,7 +1,9 @@
 # VBF Archery: how the staff webapp is built and hosted
 
-**Status:** design approved section by section on 2026-09-23. This document is
-waiting for review.
+**Status:** design approved section by section on 2026-09-23. **Amended the
+same day, while planning:** the site's data moved to a Neon project of its own
+in US East, because Netlify's free functions run only there. The archive mirror
+in Singapore is untouched.
 **Part 2 of 3.** Part 1, [what the site shows](2026-09-23-vbf-archery-webapp-design.md),
 decides the pages, rating, analytics, data rules, access rules and themes. This
 part decides how they are built, where they run, and how the operator keeps them
@@ -12,7 +14,8 @@ current. Part 3 is the implementation plan.
 | Decision | Choice |
 | --- | --- |
 | Host | **Netlify**, Free plan, in the existing team "dixit-anshuman's team" (created 2026-09-23, no sites yet) |
-| Data path | **Python publishes finished page data to Postgres. Data Singh mirrors it to Neon, and Netlify functions read it** |
+| Data path | **Python publishes finished page data locally, then pushes it to the site's own database, which Netlify functions read** |
+| Site database | **A second Neon project, `vbf-archery-site`, in AWS US East (Ohio)**, next to Netlify's free-plan functions. It holds only `webapp.*` and `webapp_auth.*`. The Singapore archive mirror and Data Singh stay exactly as they are |
 | Code sender | **The operator's own account**, `dixit.anshuman@vijayibharat.org`, through the Gmail API with send-only scope |
 | Session | **30 days from sign-in, fixed**, changed from the 8 hours in Part 1. No sign-out button |
 | Revocation | **Per person**: the operator ends one person's sessions and blocks the address with one command |
@@ -30,9 +33,18 @@ current. Part 3 is the implementation plan.
   timeout. Edge functions have a separate allowance of 1,000,000 invocations
   ([pricing](https://www.netlify.com/pricing/),
   [credits](https://docs.netlify.com/manage/accounts-and-billing/billing/billing-for-credit-based-plans/how-credits-work/)).
+- **On the Free plan, functions run only in US East (Ohio).** Choosing a region
+  needs Pro ([region selection](https://www.netlify.com/blog/netlify-functions-region-selection/)).
+  A function in Ohio reading a database in Singapore pays about 0.2 s per round
+  trip, and several round trips to open a connection. That is why the site's
+  data lives in Ohio.
 
-**Neon**, project `archery-intelligence` (`autumn-frost-60560217`), database
-`archery_analysis`, PG 18, Singapore, plan `free_v3`:
+**Neon.** Free-plan limits apply **per project**, so the site's project gets
+its own storage, compute and egress allowance.
+
+*The archive mirror, unchanged:* project `archery-intelligence`
+(`autumn-frost-60560217`), database `archery_analysis`, PG 18, Singapore, plan
+`free_v3`:
 
 | Limit | Free plan | Now |
 | --- | --- | --- |
@@ -42,25 +54,31 @@ current. Part 3 is the implementation plan.
 | Scale to zero | after 5 minutes idle, cannot be disabled | adds about a second to the first request after an idle spell |
 | Restore history | 6 hours | |
 
-Running out of compute or egress **suspends the project until the next month**:
-connections drop and the site cannot read data or sign anyone in. Running out
-of storage blocks writes but keeps reads working
+*The site's project, new:* `vbf-archery-site`, AWS US East (Ohio), PG 18, fixed
+at 0.25 CU. It holds the page documents (an estimated 20–60 MB) and the sign-in
+tables, against the same 0.5 GB, 100 CU-hour and 5 GB limits.
+
+Running out of compute or egress **suspends a project until the next month**:
+connections drop, and for the site project that means no data and no sign-in.
+Running out of storage blocks writes but keeps reads working
 ([free plan limits](https://neon.com/faqs/free-plan-limits-and-quotas)).
 
 ## Architecture
 
 ```
-YOUR MACHINE                                                   CLOUD
+YOUR MACHINE                                                 CLOUD
 National Hero / International Superstar
       │
-local Postgres ──► Analyzer ──► webapp publisher ──► webapp.* (local)
-                                                           │ Data Singh
-                                                           ▼
-                                       Neon: public.*   webapp.*   webapp_auth.*
-                                                           ▲ read       ▲ read/write
-                                     Netlify function `data` │  `auth`  │
-                                                           │            │── Gmail API (send only)
-                                          React app on Netlify's CDN ◄──┘
+local Postgres ──► Analyzer ──┬─► Data Singh ─────────► Neon, Singapore (archive mirror, unchanged)
+                              │
+                              └─► webapp publisher ──► webapp.* (local)
+                                                            │ push
+                                                            ▼
+                                        Neon, US East: webapp.*   webapp_auth.*
+                                                         ▲ read        ▲ read/write
+                                    Netlify functions (US East)  `data` │ `auth`
+                                                         │             │── Gmail API (send only)
+                                         React app on Netlify's CDN ◄──┘
 ```
 
 **Rules the layout enforces:**
@@ -69,23 +87,31 @@ local Postgres ──► Analyzer ──► webapp publisher ──► webapp.* 
    that produces the performance workbooks. The site only displays numbers and
    chooses which pre-computed ones to show.
 2. **The website's database role reads `webapp.*` and writes `webapp_auth.*`,
-   and nothing else.** A bug in the site cannot touch a result.
+   and nothing else.** The site project holds no results at all, so a bug in
+   the site cannot touch one.
 3. **A data update is never a deploy.** Deploys are for code only.
+4. **The two cloud projects never share data.** The archive mirror never
+   receives the site's schemas, and the site's project never receives the
+   archive.
 
 ## Repository layout
 
 ```
 webapp_publisher/          Python package, like rita_reporter/ and analyzer/
-  __main__.py              python -m webapp_publisher [--status | --dry-run]
+  __main__.py              python -m webapp_publisher [--status | --dry-run | --no-push]
+                           python -m webapp_publisher migrate [--site]
+                           python -m webapp_publisher push
                            python -m webapp_publisher sessions | revoke <email> | unblock <email>
   runner.py                builds every document, applies the guards, writes one transaction
+  push.py                  copies the latest publish to the site project in one transaction
+  migrate.py               checksum-tracked runner for db/webapp/, local or --site
   filters.py               the 14 filter values and their mapping
   names.py                 display-name tidying
   documents/               archer, leaderboard, analytics/*, competition, world, states, pages
-  sessions.py              revoke / unblock / list, run against Neon
-db/migrations/
-  0025_webapp.sql          schema webapp: publish_runs, documents
-  0026_webapp_auth.sql     schema webapp_auth: login_codes, sessions, blocked, sign_ins
+  sessions.py              revoke / unblock / list, run against the site project
+db/webapp/                 the site's own migrations, outside the archive's numbered chain
+  0001_webapp.sql          schema webapp: schema_migrations, publish_runs, documents
+  0002_webapp_auth.sql     schema webapp_auth: login_codes, sessions, blocked, sign_ins
 webapp/                    Node project (React + Vite + TypeScript)
   netlify.toml             build, functions, security headers
   netlify/functions/       auth.mts, data.mts
@@ -99,23 +125,50 @@ tests/test_webapp_publisher.py
 
 `python -m webapp_publisher` reads local Postgres and reuses, unchanged:
 
-- `analysis/scoring.py` for Potential, Average, Form and Final Points;
+- **`analysis.pipeline.PerformancePipeline`, fed exactly the inputs that
+  `build_performance_analysis.py` gives it**: the national master, profile and
+  benchmark workbooks in `Results/`, plus `rita_reporter.history.international_rows()`.
+  Final Points is read from the pipeline's own output, so **it matches the
+  workbooks by construction**. That includes the pipeline's choice of benchmark
+  row by age category: an under-21 archer at 70 m is scored against the world
+  U21 anchors;
 - `archery_intel/analytics/metrics.py` for level, form, trend, consistency and
   match play;
 - `archery_intel/analytics/talent.py` for the talent index;
 - the benchmark tables for anchors and reference lines;
 - `rita_reporter.selection.vbf_roster` for the squad.
 
-It runs as a new **Analyzer stage, "publish webapp"**, after the database refresh
-and before the cloud mirror, and also on its own. `--dry-run` builds everything,
-applies the guards and reports sizes without writing. `--status` shows the last
-publish, its counts and as-of dates, **whether Neon holds the same publish as
-local**, and Neon's size against its 512 MB limit.
+It runs as a new **Analyzer stage, "publish webapp"**, after the performance
+workbooks, and also on its own. A run publishes locally and then pushes to the
+site project unless `--no-push` is given. `--dry-run` builds everything, applies
+the guards and reports sizes without writing. `--status` shows:
 
-### Schema `webapp` (migration 0025, additive)
+- the last publish, its counts and as-of dates;
+- **whether the site project holds the same publish as local**;
+- the site project's size against its 512 MB limit.
+
+### Migrations for the site's schemas
+
+They live in `db/webapp/`, **outside the archive's numbered chain**. Otherwise
+`database.migrate --cloud` would create them in the Singapore mirror, and Data
+Singh's "missing migration" check would come to depend on them.
+
+`python -m webapp_publisher migrate` applies them locally, and `--site` applies
+them to the site project. They are recorded with checksums in
+`webapp.schema_migrations`, in the same style as `database.migrate`, and the
+site target refuses any destructive statement, using
+`database.migrate.destructive_statements`.
+
+### Schema `webapp` (`db/webapp/0001_webapp.sql`, additive)
 
 ```sql
 create schema webapp;
+
+create table webapp.schema_migrations (
+  version    text primary key,
+  checksum   text not null,
+  applied_at timestamptz not null default now()
+);
 
 create table webapp.publish_runs (
   run_id          bigserial primary key,
@@ -138,10 +191,9 @@ create table webapp.documents (
 );
 ```
 
-**A single documents table is deliberate.** Data Singh copies one table in one
-step, so the live site sees either the old publish or the new one, never a mix.
-The API also has a single query shape. Both tables are far below Data Singh's
-100,000-row checksum limit, so every change is detected.
+**A single documents table is deliberate.** The push replaces it in one
+transaction on the site project, so the live site sees either the old publish
+or the new one, never a mix. The API also has a single query shape.
 
 ### Document kinds
 
@@ -188,10 +240,10 @@ values it accepts, so the others are greyed out.
 ### Guards: the publisher refuses to write when
 
 - the number of archer documents falls by more than 2% against the last publish;
-- any archer's Final Points differs from the performance pipeline's for the
-  same archer and window;
+- an archer the performance pipeline rated is missing a rating in their
+  document (the rating itself comes from the pipeline, so it cannot differ);
 - a document fails its shape check;
-- the total size would take Neon past 80% of 512 MB.
+- the total size would take the site project past 80% of 512 MB.
 
 A refusal writes nothing and exits non-zero, which stops the Analyzer chain
 before the cloud mirror. Writing is one transaction: delete the old documents,
@@ -207,8 +259,11 @@ change.
 ## The API
 
 Netlify Functions (v2, TypeScript). There are two functions, so there are few
-cold starts. Neon is reached through `@neondatabase/serverless` over HTTP, which
-has no pool to exhaust. A connection error from a waking compute is retried
+cold starts. The database is reached with `pg` (node-postgres) through a
+module-level pool of one connection, reused while a function instance stays
+warm. The same driver works against local Postgres for `netlify dev` and
+against the site project in production, where the function and the database
+are both in US East. A connection error from a waking compute is retried
 once.
 
 ### `data`: `GET /api/doc/:kind/:key?filter=`
@@ -248,8 +303,8 @@ the same mailbox.
 
 **Requesting a code.** This runs in one transaction under an advisory lock on
 the address, so two simultaneous requests cannot both slip past the limits.
-Because it branches on what it reads, it uses the driver's WebSocket client,
-which supports interactive transactions, rather than the one-shot HTTP query.
+Because it branches on what it reads, it is an interactive transaction,
+which `pg` supports directly.
 
 1. A blocked address is refused.
 2. A code sent less than 60 seconds ago, or 5 codes in the last hour, gives
@@ -286,7 +341,7 @@ which supports interactive transactions, rather than the one-shot HTTP query.
 `wrong_code`, `expired`, `locked`, `refused_domain`, `blocked`, `rate_limited`,
 `send_failed`. Codes and cookie values are never logged anywhere.
 
-### Schema `webapp_auth` (migration 0026, additive)
+### Schema `webapp_auth` (`db/webapp/0002_webapp_auth.sql`, additive)
 
 ```sql
 create schema webapp_auth;
@@ -332,7 +387,7 @@ create table webapp_auth.sign_ins (
 
 ### Revocation
 
-Run from the operator's machine against Neon with the owner role:
+Run from the operator's machine against the site project with its owner role (`SITE_DATABASE_URL` in `.env`):
 
 - `revoke <email> [--reason]` stamps `revoked_at` on every active session for
   the address and adds it to `blocked`;
@@ -344,7 +399,7 @@ resort.
 
 ### Database role `webapp_site`
 
-- **On Neon,** it is created in the Neon console, which shows its password
+- **On the site project,** it is created in the Neon console, which shows its password
   once. The operator pastes that password into Netlify and never into chat.
 - **Grants:** usage on `webapp` and `webapp_auth`; select on
   `webapp.documents` and `webapp.publish_runs`; select, insert, update and
@@ -453,9 +508,9 @@ with a number in it sits behind `/api/doc`.
 | Tool | Change |
 | --- | --- |
 | Analyzer | A new stage, "publish webapp", between the database refresh and the cloud mirror. A refusal stops the chain |
-| Data Singh | Mirrors `webapp.publish_runs` then `webapp.documents`, parents first. **Never reads or writes `webapp_auth`** |
-| `migrate_to_cloud.py` | Leaves `webapp_auth` out of both the dump and the restore. The documented cloud rebuild drops `public` and `webapp` only, so sign-ins and the log survive |
-| `database.migrate --cloud` | Applies 0025 and 0026 to Neon. Both are additive |
+| Data Singh | **No change.** It mirrors `public` only, so it never sees the site's schemas |
+| `migrate_to_cloud.py` | `pg_dump` gains `--exclude-schema=webapp --exclude-schema=webapp_auth`, so a rebuild of the archive mirror never carries local page documents or local test sign-ins to Singapore |
+| `database.migrate` | **No change.** The site's migrations live in `db/webapp/`, outside its chain |
 
 ## Testing
 
@@ -502,18 +557,24 @@ with a number in it sits behind `/api/doc`.
   `netlify deploy` gives a preview, and `netlify deploy --prod` releases.
 - **One-time setup, done by the operator with a walkthrough. No secret passes
   through chat.**
-  1. Apply 0025 and 0026, locally and to Neon.
-  2. Create `webapp_site` in the Neon console and put its URL into Netlify.
-  3. Confirm the Google consent screen is Internal, then authorise Gmail once.
-  4. Generate `SESSION_SECRET` and `CODE_SECRET`, and enter every variable in
+  1. Create the Neon project `vbf-archery-site` in **AWS US East (Ohio)**,
+     PG 18, fixed at 0.25 CU, and put its owner URL into `.env` as
+     `SITE_DATABASE_URL`.
+  2. `python -m webapp_publisher migrate` (local) and `migrate --site`.
+  3. Create `webapp_site` in the site project's console, grant it with
+     `python -m webapp_publisher migrate --site --grants`, and put its pooled
+     URL into Netlify as `DATABASE_URL`.
+  4. Confirm the Google consent screen is Internal, then authorise Gmail once.
+  5. Generate `SESSION_SECRET` and `CODE_SECRET`, and enter every variable in
      the Netlify UI.
-  5. First publish, first mirror, first deploy.
+  6. First publish and push, then the first deploy.
 
 ## Running it
 
-- **After an ingest:** `python -m analyzer`, which runs the existing stages,
-  then publish webapp, then the cloud mirror. The site shows the new data
-  within minutes (a 5-minute browser cache plus the ETag), with no deploy.
+- **After an ingest:** `python -m analyzer`, which runs the existing stages
+  including publish webapp (publish, then push to the site project) and the
+  archive mirror. The site shows the new data within minutes (a 5-minute
+  browser cache plus the ETag), with no deploy.
 - **Status:** `python -m webapp_publisher --status`.
 - **Access:** `python -m webapp_publisher sessions | revoke <email> | unblock <email>`.
 
@@ -521,14 +582,15 @@ with a number in it sits behind `/api/doc`.
 
 | | Limit | Expected use |
 | --- | --- | --- |
-| Neon storage | 512 MB | 172 MB now plus 20–60 MB of documents, about 200–230 MB. `wa_match_arrows` (118 MB) is not needed by the site and could leave the mirror if room is ever needed |
-| Neon compute | 100 CU-hours ≈ 400 awake-hours at 0.25 CU | Every burst of use keeps the compute awake 5 minutes past the last request. Working-hours staff use fits comfortably; round-the-clock traffic would not. **Keep the compute fixed at 0.25 CU**, because raising the maximum burns the allowance faster |
-| Neon egress | 5 GB | A page document is tens of kilobytes, so tens of thousands of page views |
+| Site project storage | 512 MB | 20–60 MB of documents plus kilobytes of sign-in data |
+| Site project compute | 100 CU-hours ≈ 400 awake-hours at 0.25 CU | Every burst of use keeps the compute awake 5 minutes past the last request. Working-hours staff use fits comfortably; round-the-clock traffic would not. **Keep it fixed at 0.25 CU**, because raising the maximum burns the allowance faster |
+| Site project egress | 5 GB | A page document is tens of kilobytes, so tens of thousands of page views |
+| Archive mirror | unchanged | 172 MB of 512 MB. The site adds nothing to it |
 | Netlify bandwidth | about 15 GB | Thousands of visits |
 | Netlify deploys | about 20 a month | Code releases only |
 
-Exhausting Neon's compute or egress suspends the site's data and sign-in until
-the next month. That is the failure to watch for, on the Neon console's usage
+Exhausting the site project's compute or egress suspends the site's data and
+sign-in until the next month. That is the failure to watch for, on the Neon console's usage
 page.
 
 ## Documentation
@@ -546,7 +608,8 @@ CI. Git-linked deploys. Languages other than English. A mobile app.
 | Risk | Handling |
 | --- | --- |
 | Gmail refresh token expires weekly | Consent screen Internal or published. Checked before the first deploy |
-| Neon compute allowance exhausted | Fixed 0.25 CU; working-hours usage; watch the usage page |
+| Site project compute allowance exhausted | Fixed 0.25 CU; working-hours usage; watch the usage page. The archive mirror has its own allowance, so heavy mirroring cannot use up the site's |
 | Deploy budget | CLI deploys, previews for checking, releases batched |
-| A bad publish reaches the site | The guards refuse it before the mirror; the previous documents stay live |
+| A bad publish reaches the site | The guards refuse it before the push; the previous documents stay live |
+| A push fails halfway | The push is one transaction on the site project; a failure leaves the previous publish in place, and `--status` shows local ahead of the site |
 | A re-extract renumbers archive ids | Documents are keyed by AAI id and category, not surrogate ids, and a publish replaces them wholesale |
