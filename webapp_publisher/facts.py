@@ -24,6 +24,8 @@ from webapp_publisher.filters import international_tags, national_tags
 
 #: Below this a 720 is a retirement, not a performance.
 FLOOR = 400
+#: Rounds that go into an event's score, matching the rating engine.
+AVERAGED_ROUNDS = (1, 2, 3)
 #: A national compound match is five ends of three arrows.
 COMPOUND_MATCH_ARROWS = 15
 _MEDAL_ORDER = {"Gold": 0, "Silver": 1, "Bronze": 2}
@@ -236,9 +238,13 @@ def medal_counts(rows: Iterable[dict]) -> dict[str, dict[str, int]]:
 
 # -- rounds ------------------------------------------------------------------
 
-def _merge(*, totals, single, first_distances, ranks, **fields) -> Round:
+def _merge(*, totals, single, first_distances, ranks, round_nos=None, **fields) -> Round:
     """One event's rounds -> one Round, by the performance-analysis rules."""
-    full = [(t, rk) for t, rk in zip(totals, ranks) if t is not None]
+    # Filter to only averaged rounds (1-3 for national, all for international)
+    if round_nos is None:
+        round_nos = [1] * len(totals)  # international rounds: treat as round 1
+    filtered_indices = [i for i, rn in enumerate(round_nos) if rn in AVERAGED_ROUNDS]
+    full = [(totals[i], ranks[i]) for i in filtered_indices if totals[i] is not None]
     counted = [(t, rk) for t, rk in full if t >= FLOOR]
     if counted:
         final_rank, printed_rank = counted[0][1] if len(counted) == 1 else (None, None)
@@ -248,9 +254,10 @@ def _merge(*, totals, single, first_distances, ranks, **fields) -> Round:
     if full:
         return Round(**fields, score=round(fmean(t for t, _ in full), 2), rounds=0,
                      rank=None, below_floor=True)
-    distance = next((d for d, s in zip(first_distances, single) if s and d is not None), None)
+    distance = next((d for i, (d, s) in enumerate(zip(first_distances, single))
+                     if i in filtered_indices and s and d is not None), None)
     return Round(**fields, score=None, rounds=0, rank=None,
-                 single_distance=any(single), first_distance=distance)
+                 single_distance=any(single[i] for i in filtered_indices), first_distance=distance)
 
 
 def build_national_rounds(rows: Iterable[dict], placings: dict) -> list[Round]:
@@ -272,7 +279,8 @@ def build_national_rounds(rows: Iterable[dict], placings: dict) -> list[Round]:
             totals=[r["total"] for r in group],
             single=[r["distances_recorded"] == 1 for r in group],
             first_distances=[r["score_1"] for r in group],
-            ranks=[(r["final_rank"], r["printed_rank"]) for r in group]))
+            ranks=[(r["final_rank"], r["printed_rank"]) for r in group],
+            round_nos=[r["round_no"] for r in group]))
     return out
 
 

@@ -50,6 +50,12 @@ def test_a_calculated_rank_is_marked():
     assert not printed.rank_calculated and calculated.rank_calculated
 
 
+def test_rounds_beyond_3_are_not_averaged():
+    rows = [nat_row(682, 1), nat_row(678, 2), nat_row(686, 3), nat_row(600, 4)]
+    [r] = build_national_rounds(rows, {})
+    assert r.score == 682.0 and r.rounds == 3
+
+
 def test_placings_take_the_best_position_and_the_best_medal():
     rows = [{"aai_id": "AAI-1", "event_id": 9, "position": 3, "medal": "Bronze", "page": 40, "source": "a.pdf"},
             {"aai_id": "AAI-1", "event_id": 9, "position": 1, "medal": None, "page": 41, "source": "a.pdf"}]
