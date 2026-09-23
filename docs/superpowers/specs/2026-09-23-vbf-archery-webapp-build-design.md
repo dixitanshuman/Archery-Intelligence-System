@@ -413,7 +413,7 @@ opens exactly what was seen.
 **Themes.**
 
 - `html[data-theme="night" | "light"]` switches one set of design tokens taken
-  from the mockups (`.superpowers/brainstorm/…/visual-style.html`): night is
+  from the mockups ([2026-09-23-vbf-archery-webapp-mockups.html](2026-09-23-vbf-archery-webapp-mockups.html)): night is
   A · Night Range, light is B · Broadcast.
 - The default follows the device, and the switch is remembered in
   `localStorage` inside try/catch.

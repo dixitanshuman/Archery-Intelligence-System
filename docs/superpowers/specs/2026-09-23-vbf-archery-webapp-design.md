@@ -375,8 +375,10 @@ Two themes, one layout. A switch in the top bar changes between them.
   used as chart series colours, where red would read as "bad".
 - **The top bar shows the date the session ends** ("Session ends 23 Oct"),
   because there is no sign-out button.
-- The mockups are in `.superpowers/brainstorm/` (`visual-style.html`) and are
-  the reference for both themes.
+- The mockups are in
+  [2026-09-23-vbf-archery-webapp-mockups.html](2026-09-23-vbf-archery-webapp-mockups.html)
+  and are the reference for both themes. Open the file in a browser to see all
+  three directions; A and B were chosen.
 
 ## How it is built
 

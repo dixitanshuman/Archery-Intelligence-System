@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Style directions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:ital,wght@0,400;0,500;0,600;0,700;0,800;1,800&family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,700;1,800&family=Inter:wght@400;500;600;700&family=Saira+Condensed:wght@500;600;700;800&family=Titillium+Web:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#16181d;color:#eee;font-family:Inter,system-ui,sans-serif}
+.intro{max-width:1260px;margin:0 auto;padding:30px 20px 6px}
+.intro h1{font:800 30px/1.05 "Barlow Condensed",sans-serif;letter-spacing:.03em;margin:0 0 8px;text-transform:uppercase}
+.intro p{margin:0 0 12px;color:#b3b7c2;max-width:86ch;font-size:14px;line-height:1.55}
+.jump{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.jump a{color:#fff;text-decoration:none;border:1px solid #3d414b;border-radius:999px;padding:6px 14px;font-size:13px}
+.jump a:hover{border-color:#888}
+.dir{max-width:1260px;margin:34px auto 0;padding:0 20px}
+.dirhead{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:12px;flex-wrap:wrap}
+.dirhead h2{margin:0;font:800 24px/1.1 "Barlow Condensed";text-transform:uppercase;letter-spacing:.04em}
+.dirhead p{margin:4px 0 0;color:#a3a8b4;font-size:13.5px;max-width:80ch}
+.pick{cursor:pointer;border:1px solid #5a5f6b;background:transparent;color:#fff;border-radius:8px;padding:9px 16px;font:600 13px Inter}
+.pick:hover{border-color:#aaa}
+.pick.selected{background:#FFC400;color:#111;border-color:#FFC400}
+.screen{border-radius:14px;overflow:hidden;box-shadow:0 24px 70px rgba(0,0,0,.5)}
+.foot{max-width:1260px;margin:26px auto 70px;padding:0 20px;color:#8b909b;font-size:12.5px;line-height:1.6}
+
+/* ---------- shared app structure ---------- */
+.app{font-family:var(--body);background:var(--bg);color:var(--ink);padding-bottom:28px;position:relative}
+.bar{display:flex;align-items:center;gap:22px;padding:14px 26px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;font-family:var(--disp);font-weight:800;letter-spacing:.05em;text-transform:uppercase;font-size:19px;white-space:nowrap}
+.brand small{font-weight:600;opacity:.7;font-size:14px;letter-spacing:.08em}
+.bar nav{display:flex;gap:18px;font-size:13px;color:var(--nav);flex:1;flex-wrap:wrap}
+.bar nav b{font-weight:600;color:var(--nav-on)}
+.search{border:1px solid var(--line);border-radius:8px;padding:7px 12px;font-size:13px;color:var(--ink2);min-width:180px}
+.session{font-size:12px;color:var(--ink2);white-space:nowrap;display:flex;align-items:center;gap:6px}
+.session i{width:7px;height:7px;border-radius:50%;background:var(--accent);display:inline-block}
+.hero{display:grid;grid-template-columns:1.45fr 1fr;gap:28px;padding:32px 26px 22px;position:relative;overflow:hidden}
+.who,.rating{position:relative;z-index:2}
+.kicker{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--kicker);font-weight:700}
+.hero h1{margin:10px 0 14px;font-family:var(--disp);text-transform:uppercase;line-height:.88}
+.hero h1 .first{display:block;font-size:.42em;letter-spacing:.08em;color:var(--ink2);margin-bottom:6px}
+.hero h1 .last{display:block}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chips span{font-size:12.5px;padding:4px 11px;border-radius:999px;border:1px solid var(--chip-line);color:var(--chip-ink)}
+.chips .wr{border-color:var(--accent);color:var(--accent);font-weight:700}
+.medals{margin-top:16px;display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px}
+.medals i{width:15px;height:15px;border-radius:50%;display:inline-block}
+.medals i.g{background:radial-gradient(circle at 35% 35%,#FFE680,#C9960C)}
+.medals i.s{background:radial-gradient(circle at 35% 35%,#FAFAFA,#8F959B);margin-left:10px}
+.medals em{font-style:normal;font-weight:500;color:var(--ink2);font-size:13px;margin-left:6px}
+.rating{align-self:center}
+.rl{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink2);font-weight:700}
+.rv{font-family:var(--num);font-size:96px;line-height:.92;margin:4px 0 2px}
+.rs{font-size:13px;color:var(--ink2);margin-bottom:10px}
+.pr{display:grid;grid-template-columns:70px 1fr 40px;align-items:center;gap:10px;font-size:12.5px;margin-top:8px}
+.pr span{color:var(--ink2)}
+.pr em{font-style:normal;font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+.tr{position:relative;height:8px;background:var(--track);border-radius:4px}
+.tr i{position:absolute;left:0;top:0;bottom:0;background:var(--series);border-radius:4px}
+.tr b{position:absolute;top:-3px;bottom:-3px;width:1px;background:var(--ink2);opacity:.55}
+.ticks{position:relative;height:16px;margin:4px 50px 0 80px;font-size:10px;color:var(--ink2)}
+.ticks span{position:absolute;transform:translateX(-50%);top:2px}
+.filters{display:flex;gap:8px;padding:0 26px 18px;flex-wrap:wrap;align-items:center}
+.filters label{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink2);margin-right:4px;font-weight:700}
+.filters span{font-size:12.5px;padding:5px 12px;border:1px solid var(--chip-line);border-radius:999px;color:var(--chip-ink)}
+.kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;padding:0 26px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px}
+.kpi .k{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--ink2);font-weight:700}
+.kpi .v{font-family:var(--num);font-size:42px;line-height:1.05;margin:6px 0 2px;font-variant-numeric:tabular-nums}
+.kpi .v small{font-size:.5em;margin-left:2px}
+.kpi .s{font-size:12px;color:var(--ink2);line-height:1.35}
+.row2{display:grid;grid-template-columns:1.75fr 1fr;gap:14px;padding:14px 26px 0}
+.row3{display:grid;grid-template-columns:1.35fr 1fr;gap:14px;padding:14px 26px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;color:var(--card-ink)}
+.card h3{margin:0 0 4px;font-family:var(--disp);text-transform:uppercase;letter-spacing:.06em;font-size:17px}
+.card .sub{font-size:12px;color:var(--ink2);margin:0 0 10px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--ink2);margin-bottom:6px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.lg-dot{width:9px;height:9px;border-radius:50%;background:var(--series)}
+.lg-ring{width:9px;height:9px;border-radius:50%;border:2px solid var(--series)}
+.lg-line{width:16px;height:3px;background:var(--series);border-radius:2px}
+.lg-dash{width:16px;border-top:2px dashed var(--world)}
+svg text{font-family:var(--body)}
+.gl{stroke:var(--grid);stroke-width:1}
+.ax{fill:var(--ink2);font-size:11px}
+.wl{stroke:var(--world);stroke-width:1.2;stroke-dasharray:5 4}
+.wt{fill:var(--world-t);font-size:11px;font-weight:700}
+.form{fill:none;stroke:var(--series);stroke-width:2.6;stroke-linejoin:round;stroke-linecap:round;opacity:.9}
+.pn{fill:var(--series)}
+.pi{fill:var(--card);stroke:var(--series);stroke-width:2}
+.hl{fill:none;stroke:var(--series);stroke-width:1.5;opacity:.55}
+.ann{fill:var(--card-ink);font-size:12px;font-weight:700}
+.tgt{display:flex;gap:18px;align-items:center}
+.tgt svg{flex:0 0 220px}
+.tlist{font-size:12.5px;line-height:1.35;display:grid;gap:10px}
+.tlist div{display:grid;grid-template-columns:22px 1fr;gap:8px;align-items:start}
+.tlist b.m{width:20px;height:20px;border-radius:50%;background:#0B0F1A;color:#fff;font-size:10px;display:grid;place-items:center;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.3)}
+.tlist strong{font-family:var(--num);font-size:22px;font-weight:700;display:block;line-height:1.05}
+.tlist .na{color:var(--ink2)}
+table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+th{text-align:left;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2);font-weight:700;padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+td.n,th.n{text-align:right}
+td .cn{font-weight:600}
+td .dt{color:var(--ink2);font-size:12px}
+.ty{font-size:10.5px;font-weight:700;letter-spacing:.06em;padding:2px 7px;border-radius:4px;background:var(--ty-bg);color:var(--ty-ink);text-transform:uppercase}
+.md{font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px}
+.md.g{background:#F2C12E;color:#1a1400}
+.md.s{background:#C8CDD2;color:#16181a}
+.qf{white-space:nowrap}
+.qf .arr{color:var(--ink2);margin:0 4px}
+.lb{display:grid;gap:2px}
+.lr{display:grid;grid-template-columns:24px 1fr 92px 38px;gap:10px;align-items:center;padding:7px 6px;border-radius:6px;font-size:13px}
+.lr.me{background:var(--me)}
+.lr .rk{font-family:var(--num);font-size:17px;font-weight:700;color:var(--ink2);text-align:center}
+.lr .nm{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lr .st{display:block;font-weight:400;font-size:11.5px;color:var(--ink2)}
+.lr .vb{font-size:9.5px;font-weight:800;letter-spacing:.06em;padding:1px 5px;border-radius:3px;background:var(--vbf-bg);color:var(--vbf-ink);margin-left:6px;vertical-align:1px}
+.lr .bt{height:6px;background:var(--track);border-radius:3px;position:relative}
+.lr .bt i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:var(--series)}
+.lr .val{font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+.gap{text-align:center;color:var(--ink2);font-size:12px;letter-spacing:.2em;padding:2px 0}
+.demo-note{font-size:11px;color:var(--ink2);margin-top:8px}
+
+@media (max-width:980px){
+  .hero,.row2,.row3{grid-template-columns:1fr}
+  .kpis{grid-template-columns:repeat(2,1fr)}
+  .bar{flex-wrap:wrap}
+  .tgt{flex-direction:column;align-items:flex-start}
+}
+
+/* ---------- A: Night Range ---------- */
+.t-a{--bg:#070B14;--card:#0E1524;--card-ink:#F3F5FA;--line:rgba(255,255,255,.08);--ink:#F3F5FA;--ink2:#8D98B1;
+  --accent:#FFC400;--kicker:#FFC400;--series:#FFC400;--grid:rgba(255,255,255,.07);--world:rgba(255,255,255,.38);--world-t:#B3BDD2;
+  --track:rgba(255,255,255,.10);--chip-line:rgba(255,255,255,.14);--chip-ink:#C9D1E3;--nav:#8D98B1;--nav-on:#FFC400;
+  --ty-bg:rgba(255,196,0,.14);--ty-ink:#FFD24D;--me:rgba(255,196,0,.10);--vbf-bg:#FF3B30;--vbf-ink:#fff;
+  --disp:"Barlow Condensed",sans-serif;--num:"Barlow Condensed",sans-serif;--body:Inter,sans-serif;--radius:10px}
+.t-a .bar{background:#04070D}
+.t-a .hero{background:
+   radial-gradient(circle at 86% 46%,rgba(255,196,0,.22),transparent 30%),
+   repeating-radial-gradient(circle at 86% 46%,rgba(255,255,255,.07) 0 1.5px,transparent 1.5px 36px),
+   linear-gradient(180deg,#0C1426,#070B14)}
+.t-a .hero h1{font-size:82px;font-style:italic;font-weight:800;letter-spacing:.01em}
+.t-a .hero h1 .last{background:linear-gradient(180deg,#fff 40%,#C9D1E3);-webkit-background-clip:text;background-clip:text;color:transparent}
+.t-a .rv{color:#FFC400;font-style:italic;font-weight:800;text-shadow:0 0 34px rgba(255,196,0,.35)}
+.t-a .kpi{background:linear-gradient(180deg,#111B2F,#0B1220);border-top:2px solid #FFC400}
+.t-a .kpi .v{font-style:italic;font-weight:700}
+.t-a .filters span.on{background:#FFC400;color:#111;border-color:#FFC400;font-weight:700}
+.t-a .card h3{font-weight:800;font-style:italic;font-size:19px}
+
+/* ---------- B: Broadcast ---------- */
+.t-b{--bg:transparent;--card:#FFFFFF;--card-ink:#0A1F4D;--line:rgba(10,31,77,.12);--ink:#FFFFFF;--ink2:#5D6D8E;
+  --accent:#FFD200;--kicker:#FFD200;--series:#0B5ED7;--grid:#E7ECF4;--world:#8E99AF;--world-t:#5D6D8E;
+  --track:#E4EAF3;--chip-line:rgba(255,255,255,.28);--chip-ink:#DCE6FF;--nav:#B9CBF0;--nav-on:#FFFFFF;
+  --ty-bg:#E8F0FD;--ty-ink:#0B5ED7;--me:#FFF6CC;--vbf-bg:#0A1F4D;--vbf-ink:#FFD200;
+  --disp:"Saira Condensed",sans-serif;--num:"Saira Condensed",sans-serif;--body:"Titillium Web",sans-serif;--radius:0px;
+  background:linear-gradient(135deg,#041532 0%,#0A3A88 58%,#0F57C6 100%)}
+.t-b .bar{background:rgba(0,0,0,.28);color:#fff;border-bottom:3px solid #FFD200}
+.t-b .bar nav b{border-bottom:2px solid #FFD200;padding-bottom:2px}
+.t-b .search,.t-b .session{color:#CFE0FF;border-color:rgba(255,255,255,.28)}
+.t-b .hero{background:repeating-linear-gradient(115deg,rgba(255,255,255,.035) 0 2px,transparent 2px 26px)}
+.t-b .hero h1{font-weight:800;font-size:64px;line-height:1;margin-top:14px}
+.t-b .hero h1 .first{display:inline-block;background:#FFD200;color:#0A1F4D;font-size:17px;letter-spacing:.14em;padding:5px 14px 3px;margin:0;
+   clip-path:polygon(0 0,100% 0,calc(100% - 12px) 100%,0 100%)}
+.t-b .hero h1 .last{display:inline-block;background:#fff;color:#0A1F4D;padding:6px 44px 2px 18px;margin-top:0;
+   clip-path:polygon(0 0,100% 0,calc(100% - 28px) 100%,0 100%)}
+.t-b .kicker{color:#FFD200}
+.t-b .chips .wr{background:#FFD200;color:#0A1F4D;border-color:#FFD200}
+.t-b .medals{color:#fff}
+.t-b .medals em{color:#B9CBF0}
+.t-b .rating{background:#fff;color:#0A1F4D;padding:18px 22px 16px;border-left:6px solid #FFD200;
+   clip-path:polygon(0 0,calc(100% - 26px) 0,100% 26px,100% 100%,0 100%)}
+.t-b .rv{font-weight:800;color:#0A1F4D}
+.t-b .filters label{color:#B9CBF0}
+.t-b .filters span.on{background:#FFD200;color:#0A1F4D;border-color:#FFD200;font-weight:700}
+.t-b .kpi{border:0;border-bottom:4px solid #0B5ED7;color:#0A1F4D;clip-path:polygon(0 0,calc(100% - 16px) 0,100% 16px,100% 100%,0 100%)}
+.t-b .kpi .v{font-weight:800}
+.t-b .card{border:0;clip-path:polygon(0 0,calc(100% - 20px) 0,100% 20px,100% 100%,0 100%)}
+.t-b .card h3{border-left:5px solid #FFD200;padding-left:10px;font-weight:800;font-size:19px}
+.t-b .lr .rk{color:#0B5ED7}
+
+/* ---------- C: Field Day ---------- */
+.t-c{--bg:#F2EFE6;--card:#FFFFFF;--card-ink:#111;--line:#E0DBCC;--ink:#111;--ink2:#6D695E;
+  --accent:#0E7A3E;--kicker:#D62828;--series:#0E7A3E;--grid:#EDE9DD;--world:#8A8577;--world-t:#5E5A50;
+  --track:#EAE6D9;--chip-line:#CFC9B8;--chip-ink:#3B3830;--nav:#BDB8AA;--nav-on:#FFFFFF;
+  --ty-bg:#111;--ty-ink:#F2EFE6;--me:#E3F1E8;--vbf-bg:#D62828;--vbf-ink:#fff;
+  --disp:"Archivo",sans-serif;--num:"Anton",sans-serif;--body:"Archivo",sans-serif;--radius:3px}
+.t-c .bar{background:#111;color:#F2EFE6;border-bottom:0}
+.t-c .bar nav b{box-shadow:inset 0 -3px 0 #0E7A3E;padding-bottom:3px}
+.t-c .search{border-color:#3a3a3a;color:#BDB8AA}
+.t-c .session{color:#BDB8AA}
+.t-c .hero{min-height:330px}
+.t-c .bigtarget{position:absolute;right:-150px;top:-80px;width:520px;height:520px;z-index:1;opacity:.95}
+.t-c .hero h1{font-family:Anton,sans-serif;font-weight:400;font-size:104px;letter-spacing:.01em;line-height:.9}
+.t-c .hero h1 .first{font-family:Archivo,sans-serif;font-weight:800;font-size:18px;letter-spacing:.2em;color:#6D695E}
+.t-c .rating{background:#fff;border-top:6px solid #111;padding:16px 20px;box-shadow:0 14px 40px rgba(0,0,0,.12);max-width:360px;justify-self:start;margin-top:24px}
+.t-c .rv{color:#111}
+.t-c .filters span.on{background:#111;color:#fff;border-color:#111;font-weight:700}
+.t-c .kpi{border:0;border-top:5px solid #111}
+.t-c .kpi:nth-child(1){border-top-color:#0E7A3E}
+.t-c .kpi .v{font-weight:400;font-size:46px}
+.t-c .card h3{font-weight:800;font-style:italic;font-size:17px}
+.t-c .card h3::before{content:"/ ";color:#D62828}
+.t-c .tlist strong{font-family:Anton,sans-serif;font-weight:400}
+.t-c .lr .rk{font-family:Anton,sans-serif;font-weight:400}
+</style>
+</head>
+<body>
+<div class="intro">
+  <h1>Three style directions</h1>
+  <p>Same archer, same real numbers in each: <b>Bommadevara Dhiraj</b>, Recurve Men 70 m, every national and
+    international result up to July 2026. The rating is his actual Final Points (87.7), calculated the same way as the
+    performance workbooks. Only the style changes, so judge the look. Pick one, or tell me to mix
+    ("A's colours with C's type").</p>
+  <div class="jump"><a href="#A">A · Night Range</a><a href="#B">B · Broadcast</a><a href="#C">C · Field Day</a></div>
+</div>
+
+<section class="dir" id="A">
+  <div class="dirhead">
+    <div><h2>A · Night Range</h2><p>Stadium scoreboard at night: near-black, target gold as the one accent, condensed italic numbers, faint target rings behind the hero.</p></div>
+    <button class="pick" data-choice="a" onclick="pick(this)">Pick this style</button>
+  </div>
+  <div class="screen"><div class="app t-a" data-t="a"></div></div>
+</section>
+
+<section class="dir" id="B">
+  <div class="dirhead">
+    <div><h2>B · Broadcast</h2><p>World Archery TV graphics: royal-blue field, white panels with cut corners, a name strap and a gold tab, like the on-screen scorebug.</p></div>
+    <button class="pick" data-choice="b" onclick="pick(this)">Pick this style</button>
+  </div>
+  <div class="screen"><div class="app t-b" data-t="b"></div></div>
+</section>
+
+<section class="dir" id="C">
+  <div class="dirhead">
+    <div><h2>C · Field Day</h2><p>Bright outdoor range, sports-magazine layout: paper background, huge poster type, a full-colour target face cropped into the hero, grass green as the data colour.</p></div>
+    <button class="pick" data-choice="c" onclick="pick(this)">Pick this style</button>
+  </div>
+  <div class="screen"><div class="app t-c" data-t="c"></div></div>
+</section>
+
+<div class="foot">
+  Demo notes: every score, rank, record and arrow average is from the archive. The leaderboard shows 8 sampled archers,
+  so it isn't the full ranking. The world lines are the average scores that qualified 1st, 3rd, 8th and 32nd at world events.
+  National recurve matches have no arrow average because the brackets record only set points.
+</div>
+
+<script>
+const S = [
+ ["2024-12-15",679,"n"],["2025-01-10",682,"n"],["2025-02-01",690,"n"],["2025-02-19",695,"n"],["2025-03-01",673,"n"],
+ ["2025-04-08",666,"i"],["2025-05-06",677,"i"],["2025-06-12",678,"n"],["2025-07-08",674,"i"],["2025-09-05",669,"i"],
+ ["2025-09-21",672.3,"n"],["2025-10-27",677,"n"],["2025-11-08",665,"i"],["2025-12-10",681,"n"],["2026-01-05",678,"n"],
+ ["2026-01-25",688,"n"],["2026-02-10",682,"n"],["2026-03-07",677,"n"],["2026-04-07",664,"i"],["2026-05-05",679,"i"],
+ ["2026-05-15",682,"n"],["2026-06-09",681,"i"],["2026-07-07",691,"i"]];
+const WL = [["World #1",689.2],["#3",682.9],["#8",675.6],["#32",661.5]];
+const BOARD = [
+ [1,"Bommadevara Dhiraj","Delhi",87.7,false,true],[2,"Neeraj Chauhan","Delhi",69.3],[3,"Tarundeep Rai","Sikkim",65.1],
+ [4,"Atanu Das","Uttar Pradesh",63.7],[5,"Rahul","Delhi",61.8],[6,"Yashdeep Bhoge","Delhi",55.9],
+ [7,"Sukhchain Singh","Delhi",55.8],[8,"Juyel Sarkar","West Bengal",55.5,true]];
+const RESULTS = [
+ ["7 Jul 2026","Madrid · World Cup Stage 4","WC",691,2,"5th"],
+ ["9 Jun 2026","Antalya · World Cup Stage 3","WC",681,6,"G"],
+ ["15 May 2026","Final Selection Trial · Asian Games","Trial",682,1,"1st"],
+ ["5 May 2026","Shanghai · World Cup Stage 2","WC",679,7,"16th"],
+ ["7 Apr 2026","Puebla · World Cup Stage 1","WC",664,10,"9th"],
+ ["7 Mar 2026","4th NTPC National Ranking Tournament","NRT",677,2,"S"]];
+
+const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+
+function logo(){
+  return `<svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="12.5" fill="#fff"/><circle cx="13" cy="13" r="10.5" fill="#1a1a1a"/><circle cx="13" cy="13" r="8.3" fill="#1C9BD8"/><circle cx="13" cy="13" r="6" fill="#E5322D"/><circle cx="13" cy="13" r="3.6" fill="#FFD23F"/><circle cx="13" cy="13" r="1.2" fill="#1a1a1a"/></svg>`;
+}
+
+function scoreChart(){
+  const W=760,H=300,m={l:40,r:96,t:16,b:30};
+  const x0=+new Date("2024-11-15"), x1=+new Date("2026-08-10");
+  const X=d=>(m.l+(+new Date(d)-x0)/(x1-x0)*(W-m.l-m.r)).toFixed(1);
+  const Y=v=>(m.t+(700-v)/(700-658)*(H-m.t-m.b)).toFixed(1);
+  let g="";
+  for(let v=660;v<=700;v+=10){
+    g+=`<line class="gl" x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}"/>`;
+    g+=`<text class="ax" x="${m.l-8}" y="${+Y(v)+4}" text-anchor="end">${v}</text>`;
+  }
+  ["2025-01-01","2025-07-01","2026-01-01","2026-07-01"].forEach(d=>{
+    const dt=new Date(d);
+    g+=`<text class="ax" x="${X(d)}" y="${H-8}" text-anchor="middle">${MON[dt.getMonth()]} ${dt.getFullYear()}</text>`;
+  });
+  WL.forEach(([n,v])=>{
+    g+=`<line class="wl" x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}"/>`;
+    g+=`<text class="wt" x="${W-m.r+8}" y="${+Y(v)+4}">${n} · ${Math.round(v)}</text>`;
+  });
+  const pts=[];
+  for(let i=3;i<S.length;i++){
+    const a=S.slice(i-3,i+1).reduce((s,r)=>s+r[1],0)/4;
+    pts.push(`${X(S[i][0])},${Y(a)}`);
+  }
+  g+=`<polyline class="form" points="${pts.join(" ")}"/>`;
+  S.forEach(([d,v,k])=>{
+    g+= k==="n" ? `<circle class="pn" cx="${X(d)}" cy="${Y(v)}" r="4.6"/>`
+                : `<circle class="pi" cx="${X(d)}" cy="${Y(v)}" r="4.6"/>`;
+  });
+  const best=S[3], last=S[S.length-1];
+  g+=`<circle class="hl" cx="${X(best[0])}" cy="${Y(best[1])}" r="10"/><text class="ann" x="${+X(best[0])+14}" y="${+Y(best[1])+4}">695 · all-time best</text>`;
+  g+=`<circle class="hl" cx="${X(last[0])}" cy="${Y(last[1])}" r="10"/><text class="ann" x="${+X(last[0])-14}" y="${+Y(last[1])-12}" text-anchor="end">691 · Madrid</text>`;
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Qualification scores over time with world reference lines">${g}</svg>`;
+}
+
+function target(){
+  const c=110, w=20; let g="";
+  const rings=[[6,"#1C9BD8"],[7,"#E5322D"],[8,"#E5322D"],[9,"#FFD23F"],[10,"#FFD23F"]];
+  rings.forEach(([k,col])=>{ g+=`<circle cx="${c}" cy="${c}" r="${(11-k)*w}" fill="${col}" stroke="rgba(0,0,0,.28)" stroke-width="1"/>`; });
+  g+=`<circle cx="${c}" cy="${c}" r="${w/2}" fill="none" stroke="rgba(0,0,0,.28)" stroke-width="1"/>`;
+  g+=`<line x1="${c-4}" x2="${c+4}" y1="${c}" y2="${c}" stroke="rgba(0,0,0,.45)"/><line y1="${c-4}" y2="${c+4}" x1="${c}" x2="${c}" stroke="rgba(0,0,0,.45)"/>`;
+  [6,7,8,9].forEach(k=>{ const r=(10.5-k)*w; g+=`<text x="${c-r}" y="${c+4}" text-anchor="middle" font-size="10" font-weight="700" fill="${k>=9?'#5a4700':'#fff'}">${k}</text>`; });
+  const mk=(v,deg,l)=>{ const r=(10.5-v)*w, a=deg*Math.PI/180, x=c+r*Math.cos(a), y=c+r*Math.sin(a);
+    return `<g><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="9" fill="#0B0F1A" stroke="#fff" stroke-width="2"/><text x="${x.toFixed(1)}" y="${(y+3.5).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="800" fill="#fff">${l}</text></g>`; };
+  g+=mk(9.43,-55,"Q")+mk(9.43,35,"R")+mk(9.342,125,"M");
+  return `<svg viewBox="0 0 220 220" width="220" height="220" role="img" aria-label="Arrow averages placed on the target face">${g}</svg>`;
+}
+
+function bigTarget(){
+  const cols=["#FFFFFF","#FFFFFF","#161616","#161616","#1C9BD8","#1C9BD8","#E5322D","#E5322D","#FFD23F","#FFD23F"];
+  let g=""; const R=250, step=R/10;
+  cols.forEach((col,i)=>{ const r=R-i*step; g+=`<circle cx="260" cy="260" r="${r}" fill="${col}" stroke="${i<2?'#161616':i<4?'#ffffff':'rgba(0,0,0,.35)'}" stroke-width="1.2"/>`; });
+  g+=`<circle cx="260" cy="260" r="${step/2}" fill="none" stroke="rgba(0,0,0,.4)"/>`;
+  g+=`<g transform="rotate(-32 260 260)"><line x1="262" y1="258" x2="560" y2="258" stroke="#111" stroke-width="5" stroke-linecap="round"/><path d="M536 244 L566 258 L536 272 L546 258 Z" fill="#D62828"/></g>`;
+  return `<svg class="bigtarget" viewBox="0 0 520 520" aria-hidden="true">${g}</svg>`;
+}
+
+function screen(t){
+  const nav = ["Home","Leaderboards","Competitions","Analytics","Talent ID","Squad","World","Method"]
+    .map(n=>n==="Leaderboards"?`<b>${n}</b>`:`<span>${n}</span>`).join("");
+  const pfa = [["Potential",88.7],["Average",80.5],["Form",93.8]].map(([n,v])=>
+    `<div class="pr"><span>${n}</span><div class="tr"><i style="width:${v}%"></i><b style="left:50%"></b><b style="left:75%"></b><b style="left:90%"></b></div><em>${v}</em></div>`).join("");
+  const kpis = [
+    ["Best · 12 months","691","Madrid World Cup · 7 Jul 2026"],
+    ["Recent average","683.3","latest 4 rounds"],
+    ["Qual. arrow avg","9.43","12 rounds · last 12 months"],
+    ["Elimination","87<small>%</small>","48–7 national · shoot-offs 7/8"],
+    ["International","70<small>%</small>","68–29 in world events"],
+    ["Round robin","71<small>%</small>","39–16 in selection trials"]]
+    .map(([k,v,s])=>`<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join("");
+  const rows = RESULTS.map(([d,c,ty,sc,q,f])=>{
+    const fin = f==="G"?`<span class="md g">Gold</span>`:f==="S"?`<span class="md s">Silver</span>`:`<b>${f}</b>`;
+    return `<tr><td><div class="cn">${c}</div><div class="dt">${d}</div></td><td><span class="ty">${ty}</span></td><td class="n"><b>${sc}</b></td><td class="qf">Q${q}<span class="arr">→</span>${fin}</td></tr>`;
+  }).join("");
+  const board = BOARD.map(([r,n,s,v,vbf,me])=>
+    `${r===6?'':''}<div class="lr${me?' me':''}"><span class="rk">${r}</span><span class="nm">${n}${vbf?'<span class="vb">VBF</span>':''}<span class="st">${s}</span></span><span class="bt"><i style="width:${v}%"></i></span><span class="val">${v}</span></div>`).join("");
+  return `
+  <header class="bar">
+    <div class="brand">${logo()}VBF <small>Archery</small></div>
+    <nav>${nav}</nav>
+    <div class="search">Find an archer…</div>
+    <div class="session"><i></i>Session ends 18:42</div>
+  </header>
+  <section class="hero">
+    ${t==="c"?bigTarget():""}
+    <div class="who">
+      <div class="kicker">Recurve Men · 70 m · Senior</div>
+      <h1><span class="first">Bommadevara</span><span class="last">Dhiraj</span></h1>
+      <div class="chips"><span>AAI-2416</span><span>Delhi</span><span>Age 25 · born 3 Sep 2001</span><span class="wr">World #4</span></div>
+      <div class="medals"><i class="g"></i>8<i class="s"></i>1<em>national medals · 14 competitions</em></div>
+    </div>
+    <div class="rating">
+      <div class="rl">Rating · Final Points</div>
+      <div class="rv">87.7</div>
+      <div class="rs">Between world #8 and #3 level, near #3 · 23 competitions in 2 years</div>
+      ${pfa}
+      <div class="ticks"><span style="left:50%">#32</span><span style="left:75%">#8</span><span style="left:90%">#3</span></div>
+    </div>
+  </section>
+  <div class="filters"><label>Competitions</label><span class="on">All</span><span>NRT</span><span>National Ch.</span><span>Selection Trial</span><span>National Games</span><span>Khelo India</span><span>International</span></div>
+  <section class="kpis">${kpis}</section>
+  <section class="row2">
+    <div class="card">
+      <h3>Score history</h3>
+      <p class="sub">Every 720 round in the last two years, against the scores that qualify at world events</p>
+      <div class="legend"><span><i class="lg-dot"></i>National</span><span><i class="lg-ring"></i>International</span><span><i class="lg-line"></i>Form · average of last 4</span><span><i class="lg-dash"></i>World qualifying score</span></div>
+      ${scoreChart()}
+    </div>
+    <div class="card">
+      <h3>Arrow average</h3>
+      <p class="sub">Where his average arrow lands, by stage</p>
+      <div class="tgt">${target()}
+        <div class="tlist">
+          <div><b class="m">Q</b><span><strong>9.43</strong>Qualification · last 12 months</span></div>
+          <div><b class="m">R</b><span><strong>9.43</strong>Round robin · 55 matches</span></div>
+          <div><b class="m">M</b><span><strong>9.34</strong>International matches · 1,248 arrows</span></div>
+          <div><b class="m" style="opacity:.35">N</b><span class="na"><strong>—</strong>National matches · set points only</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section class="row3">
+    <div class="card">
+      <h3>Recent results</h3>
+      <p class="sub">Qualifying rank → where he finished</p>
+      <table><thead><tr><th>Competition</th><th>Type</th><th class="n">Score</th><th>Q → Finish</th></tr></thead><tbody>${rows}</tbody></table>
+    </div>
+    <div class="card">
+      <h3>Leaderboard</h3>
+      <p class="sub">Recurve Men · 70 m · Final Points</p>
+      <div class="lb">${board}</div>
+      <div class="demo-note">Demo: 8 sampled archers, not the full ranking</div>
+    </div>
+  </section>`;
+}
+
+document.querySelectorAll(".app").forEach(el=>{ el.innerHTML = screen(el.dataset.t); });
+
+function pick(el){
+  document.querySelectorAll(".pick").forEach(b=>{ b.classList.remove("selected"); b.textContent="Pick this style"; });
+  el.classList.add("selected"); el.textContent="Picked ✓";
+}
+</script>
+</body>
+</html>
