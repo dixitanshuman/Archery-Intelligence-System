@@ -15,11 +15,11 @@ documents - and one document typed the wrong one. Suffixing is wrong here: it
 mints a second identity for somebody who already has one, and splits their
 record in half. The fix is to correct the number on those few rows.
 
-All twenty-five were the second kind. In twenty-four the evidence is not close:
+All twenty-six were the second kind. In twenty-five the evidence is not close:
 the shared number is printed against the second archer's name on two to six
 lines of **exactly one document**, while that archer's own number is printed
 across ten to twenty-three documents. There is nothing to weigh - one document
-made a typing mistake. The twenty-fifth, ``AAI-3707``, needed the dates of birth
+made a typing mistake. The exception, ``AAI-3707``, needed the dates of birth
 printed beside the numbers; see the note under CORRECTIONS.
 
 ``AAI-4833`` is the clearest. It belongs to Mohit Vaishnav. One qualification row
@@ -137,6 +137,12 @@ CORRECTIONS: list[Correction] = [
                "63 lines of 18 documents against 5 lines of 1. Four other Krishnas "
                "are registered and all four are male; this row is female, as is "
                "AAI-6255 of Uttar Pradesh"),
+    Correction("Dushyant", "AAI-7635", "AAI-017635",
+               "the Katra 3rd NTPC 2026 prints AAI-7635 on its entry list and its "
+               "ranking line, two digits short; three other documents print "
+               "AAI-017635. AAI-7635 is Mahendar kumar, Rajasthan, born 2000. "
+               "Roster: DUSHYANT, Haryana, 2007-08-01, a day before the printed "
+               "02.08.2007"),
     Correction("Sayan Samanta", "AAI-9561", "AAI-013651",
                "6 lines of 3 documents against 3 lines of 1. AAI-9561 is printed "
                "against Anjali Kumari on 35 lines of 14"),
