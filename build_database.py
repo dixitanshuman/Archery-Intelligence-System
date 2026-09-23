@@ -189,6 +189,22 @@ def fill_computed_ranks(conn) -> int:
         return cur.rowcount
 
 
+def analyze(conn) -> None:
+    """Bring the planner's statistics up to the rows just loaded.
+
+    A refresh truncates and reloads, and until autoanalyze catches up the
+    planner still believes the tables are empty. On 2026-09-23 the dossier
+    stage, run seconds after a refresh, planned ``v_archer_matches`` for empty
+    tables and ran for eleven minutes; with fresh statistics it takes 0.07s.
+
+    The whole database, because it costs under two seconds and a table added
+    later is covered without anyone remembering to list it. Run inside the
+    load's transaction, so the statistics commit with the rows they describe.
+    """
+    with conn.cursor() as cur:
+        cur.execute("analyze")
+
+
 def run_load() -> int:
     settings = Settings.from_env()
     print(_RULE)
@@ -198,6 +214,7 @@ def run_load() -> int:
         loader = DatabaseLoader(conn, settings)
         report = loader.run()
         ranked = fill_computed_ranks(conn)
+        analyze(conn)
     for line in report.lines():
         print(line)
     print(f"   {'computed ranks':<38}{ranked:>10,} row(s)")
