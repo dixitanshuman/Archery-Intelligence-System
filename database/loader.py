@@ -695,9 +695,10 @@ class DatabaseLoader:
     # competition appeared twice in two shapes, and any query spanning the
     # archives counted it twice.
     #
-    # It also filled `athletes.wa_player_id`. That is now maintained by
-    # `link_wa_athletes.py` from the international side, so the roster keeps the
-    # column without the national loader depending on an international file.
+    # It also filled `athletes.wa_player_id`. That is now carried from
+    # `wa_athletes.aai_id` by `database/wa_links.py`, which build_database.py
+    # runs after every load, so the roster keeps the column without the national
+    # loader depending on an international file.
 
     def _load_qualification_sheet(
         self, path: Path, sheet: str, *, scope: str, step: str

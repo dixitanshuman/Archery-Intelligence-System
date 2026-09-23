@@ -24,6 +24,7 @@ from database.connection import connect
 from database.loader import DatabaseLoader
 from database.migrate import ensure_database, main as migrate_main
 from database.settings import ConfigError, DatabaseSettings, redact
+from database.wa_links import carry_wa_links
 from reset_database import main as reset_main
 from utils.logger import get_logger, setup_logging
 
@@ -214,10 +215,17 @@ def run_load() -> int:
         loader = DatabaseLoader(conn, settings)
         report = loader.run()
         ranked = fill_computed_ranks(conn)
+        # The reload emptied the roster's World Archery numbers and reissued the
+        # serial the international side points at. Both are carried back from
+        # aai_id, the link itself, before the statistics are taken.
+        repaired, carried = carry_wa_links(conn)
         analyze(conn)
     for line in report.lines():
         print(line)
     print(f"   {'computed ranks':<38}{ranked:>10,} row(s)")
+    print(f"   {'world archery numbers':<38}{carried:>10,} row(s)")
+    if repaired:
+        print(f"   {'world archery links re-pointed':<38}{repaired:>10,} row(s)")
     if report.issues:
         print(f"\n  {len(report.issues)} issue(s) recorded in data_quality_issues:")
         seen: dict[str, int] = {}

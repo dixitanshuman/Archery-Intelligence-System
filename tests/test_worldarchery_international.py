@@ -583,7 +583,9 @@ class TestLinkDurability:
     def test_linker_writes_both_and_repairs_the_serial(self):
         source = Path("link_wa_athletes.py").read_text(encoding="utf-8")
         assert "set athlete_id = %s, aai_id = %s" in source
-        assert "where w.aai_id = a.aai_id" in source
+        assert "carry_wa_links(conn)" in source
+        shared = Path("database/wa_links.py").read_text(encoding="utf-8")
+        assert "where w.aai_id = a.aai_id" in shared
 
     def test_only_trusted_tiers_are_written(self):
         """The fuzzy tier pairs archers who merely have similar names."""
