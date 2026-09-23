@@ -1,0 +1,113 @@
+"""The rules that decide which results count, tested without a database."""
+
+from __future__ import annotations
+
+from datetime import date
+
+from webapp_publisher.facts import (FLOOR, build_international_matches,
+                                    build_international_rounds, build_national_matches,
+                                    build_national_rounds, build_round_robin,
+                                    medal_counts, national_placings)
+
+DAY = date(2026, 5, 15)
+
+
+def nat_row(total, round_no=1, *, distances=2, score_1=None, final_rank=None, printed_rank=None,
+            ctype="Selection Trial", event_id=9):
+    return {"aai_id": "AAI-1", "competition_id": 4, "competition": "Trial", "day": DAY,
+            "ctype": ctype, "event_id": event_id, "bow_style": "Recurve", "gender": "Male",
+            "age_level": "Senior", "distance_m": 70, "round_no": round_no, "total": total,
+            "score_1": score_1, "distances_recorded": distances, "final_rank": final_rank,
+            "printed_rank": printed_rank, "source": "trial.pdf"}
+
+
+def test_a_trial_averages_its_full_rounds_and_has_no_single_rank():
+    rows = [nat_row(682, 1, final_rank=1), nat_row(678, 2, final_rank=2), nat_row(686, 3, final_rank=1)]
+    [r] = build_national_rounds(rows, {})
+    assert r.score == 682.0 and r.rounds == 3 and r.rank is None
+    assert r.category == "RM70" and r.filters == ("all", "national", "trial")
+    assert r.competition_id == "n:4" and r.event_id == "n:9" and r.counts
+
+
+def test_a_round_below_the_floor_is_left_out_of_the_average():
+    [r] = build_national_rounds([nat_row(680, 1, final_rank=3), nat_row(FLOOR - 1, 2)], {})
+    assert r.score == 680.0 and r.rounds == 1 and r.rank == 3 and r.counts
+
+
+def test_only_below_floor_rounds_are_listed_but_never_counted():
+    [r] = build_national_rounds([nat_row(350)], {})
+    assert r.below_floor and not r.counts and r.score == 350.0
+
+
+def test_a_single_distance_round_has_no_score():
+    [r] = build_national_rounds([nat_row(None, distances=1, score_1=331, ctype="NRT")], {})
+    assert r.single_distance and r.first_distance == 331 and r.score is None and not r.counts
+
+
+def test_a_calculated_rank_is_marked():
+    [printed] = build_national_rounds([nat_row(680, final_rank=4, printed_rank=4, ctype="NRT")], {})
+    [calculated] = build_national_rounds([nat_row(680, final_rank=4, printed_rank=None, ctype="NRT")], {})
+    assert not printed.rank_calculated and calculated.rank_calculated
+
+
+def test_placings_take_the_best_position_and_the_best_medal():
+    rows = [{"aai_id": "AAI-1", "event_id": 9, "position": 3, "medal": "Bronze", "page": 40, "source": "a.pdf"},
+            {"aai_id": "AAI-1", "event_id": 9, "position": 1, "medal": None, "page": 41, "source": "a.pdf"}]
+    placings = national_placings(rows)
+    assert placings[("AAI-1", 9)] == (1, "Bronze", 41, "a.pdf")
+    [r] = build_national_rounds([nat_row(680, ctype="NRT")], placings)
+    assert (r.finish, r.medal, r.page) == (1, "Bronze", 41)
+
+
+def test_medal_counts_are_national_placings():
+    rows = [{"aai_id": "AAI-1", "event_id": 1, "position": 1, "medal": "Gold"},
+            {"aai_id": "AAI-1", "event_id": 2, "position": 2, "medal": "Silver"},
+            {"aai_id": "AAI-1", "event_id": 3, "position": 1, "medal": "Gold"}]
+    assert medal_counts(rows)["AAI-1"] == {"gold": 2, "silver": 1, "bronze": 0}
+
+
+def test_international_rounds_carry_the_world_level():
+    row = {"aai_id": "AAI-1", "competition_id": 14535, "competition": "Madrid WC", "day": DAY,
+           "level": "World Cup", "event_id": 3, "bow_style": "Recurve", "gender": "Male",
+           "age_level": "Senior", "distance_m": 70, "total": 691, "score_1": 345,
+           "distances_recorded": 2, "rank": 2}
+    [r] = build_international_rounds([row], {("AAI-1", 3): (5, None)})
+    assert r.archive == "international" and r.filters == ("all", "international", "world_cup")
+    assert r.score == 691.0 and r.rank == 2 and r.finish == 5 and r.competition_id == "w:14535"
+
+
+def match_row(bow, score_for, score_against, won=True):
+    return {"aai_id": "AAI-1", "competition_id": 4, "day": DAY, "ctype": "NRT",
+            "bow_style": bow, "gender": "Male", "distance_m": 70 if bow == "Recurve" else 50,
+            "round": "1/8", "score_for": score_for, "score_against": score_against,
+            "went_to_shoot_off": False, "won": won}
+
+
+def test_national_compound_matches_give_arrow_points_and_spot_walkovers():
+    [played] = build_national_matches([match_row("Compound", 147, 144)])
+    assert played.points == 147.0 and played.arrows == 15 and not played.walkover
+    [walkover] = build_national_matches([match_row("Compound", 150, 0)])
+    assert walkover.walkover and walkover.points is None
+
+
+def test_national_recurve_matches_have_set_points_only():
+    [m] = build_national_matches([match_row("Recurve", 6, 4)])
+    assert m.points is None and m.arrows is None and not m.walkover and m.category == "RM70"
+
+
+def test_international_matches_use_the_arrow_table():
+    base = {"aai_id": "AAI-1", "match_id": 1, "competition_id": 7, "day": DAY, "level": "World Cup",
+            "bow_style": "Recurve", "gender": "Male", "distance_m": 70, "round": "1/16",
+            "won": True, "went_to_shoot_off": False}
+    [with_arrows] = build_international_matches([{**base, "points": 140, "arrows": 15}])
+    [without] = build_international_matches([{**base, "points": None, "arrows": None}])
+    assert (with_arrows.points, with_arrows.arrows) == (140.0, 15)
+    assert (without.points, without.arrows) == (None, None)
+
+
+def test_round_robin_rows():
+    [r] = build_round_robin([{"aai_id": "AAI-1", "competition_id": 6, "day": DAY,
+                               "ctype": "Selection Trial", "bow_style": "Recurve", "gender": "Male",
+                               "distance_m": 70, "score": 144, "arrows": 15, "won": True}])
+    assert (r.score, r.arrows, r.won, r.category) == (144, 15, True, "RM70")
+    assert r.filters == ("all", "national", "trial")
