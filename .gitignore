@@ -60,3 +60,6 @@ desktop.ini
 
 # OAuth client secret and cached token - never committed
 credentials/
+
+# Brainstorm mockups from the visual companion
+.superpowers/
