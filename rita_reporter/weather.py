@@ -89,6 +89,8 @@ _GAZETTEER: dict[str, tuple[str, float, float]] = {
     "itanagar":         ("Itanagar", 27.0844, 93.6053),
     "begumpet":         ("Hyderabad", 17.4520, 78.4670),
     "hyderabad":        ("Hyderabad", 17.3850, 78.4867),
+    # The geocoder's first Indian "Katra" is in Muzaffarpur, Bihar.
+    "katra":            ("Katra, Jammu & Kashmir", 32.9917, 74.9320),
 }
 
 
