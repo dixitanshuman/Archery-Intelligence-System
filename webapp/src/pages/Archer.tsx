@@ -85,7 +85,7 @@ export function Archer() {
         <StatTile label="Elimination" value={fmtPct(e?.win_pct)} unit="%"
           sub={e ? `${e.wins}–${e.losses}${e.win_pct === null ? " · win % from 6 matches" : ""}${e.shoot_offs ? ` · shoot-offs ${e.shoot_off_wins}/${e.shoot_offs}` : ""}` : "no matches"} />
         <StatTile label="Round robin" value={fmtPct(rr?.win_pct)} unit="%"
-          sub={rr ? `${rr.wins}–${rr.losses} in selection trials` : "no round-robin matches"} />
+          sub={rr ? `${rr.wins}–${rr.losses} in selection trials${rr.win_pct === null ? " · win % from 6 matches" : ""}` : "no round-robin matches"} />
       </section>
 
       <section className="row2">

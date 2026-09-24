@@ -1,5 +1,6 @@
 import { scaleLinear, scaleUtc } from "d3-scale";
 import { line } from "d3-shape";
+import { useState } from "react";
 import { MONTHS, fmtDate, fmtScore } from "../lib/format";
 import type { BestScore, FormPoint, ResultRow, WorldLine } from "../types";
 
@@ -16,6 +17,7 @@ function utc(iso: string): Date {
 export function ScoreHistory({ results, formLine, worldLines, filter, best }: {
   results: ResultRow[]; formLine: FormPoint[]; worldLines: WorldLine[]; filter: string; best: BestScore | null;
 }) {
+  const [active, setActive] = useState<number | null>(null);
   const points = results.filter((r) => r.filters.includes(filter) && r.score !== null && !r.below_floor && !r.single_distance);
   if (points.length === 0) return <p className="empty">No full 720 round for this filter.</p>;
 
@@ -54,12 +56,33 @@ export function ScoreHistory({ results, formLine, worldLines, filter, best }: {
       {points.map((p, i) => {
         const label = `${p.competition}, ${fmtDate(p.day)}: ${fmtScore(p.score)}`;
         return (
-          <circle key={i} className={p.archive === "national" ? "pn" : "pi"} cx={x(utc(p.day))} cy={y(p.score as number)}
-            r={4.6} tabIndex={0} aria-label={label}>
+          <circle key={`${p.competition_id}:${p.day}:${i}`} className={p.archive === "national" ? "pn" : "pi"}
+            cx={x(utc(p.day))} cy={y(p.score as number)} r={4.6} tabIndex={0} aria-label={label}
+            onMouseEnter={() => setActive(i)} onMouseLeave={() => setActive(null)}
+            onFocus={() => setActive(i)} onBlur={() => setActive(null)}>
             <title>{label}</title>
           </circle>
         );
       })}
+      {active !== null && (() => {
+        const p = points[active];
+        const px = x(utc(p.day));
+        const py = y(p.score as number);
+        const tipW = 240;
+        const tipH = 46;
+        const gap = 10;
+        const tipX = Math.min(Math.max(px - tipW / 2, M.l), W - M.r - tipW);
+        const above = py - gap - tipH;
+        const tipY = above < M.t ? py + gap : above;
+        const name = p.competition.length > 40 ? `${p.competition.slice(0, 40)}…` : p.competition;
+        return (
+          <g className="tip" pointerEvents="none">
+            <rect x={tipX} y={tipY} width={tipW} height={tipH} rx={6} />
+            <text className="tip-strong" x={tipX + 10} y={tipY + 18}>{fmtScore(p.score)} · {fmtDate(p.day)}</text>
+            <text x={tipX + 10} y={tipY + 34}>{name}</text>
+          </g>
+        );
+      })()}
       {bestPoint && best && (
         <g>
           <circle className="hl" cx={x(utc(bestPoint.day))} cy={y(best.score)} r={10} />

@@ -118,6 +118,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, [tabindex]:focus-vis
 .pn:focus, .pi:focus { outline: none; stroke: var(--card-ink); stroke-width: 3; }
 .hl { fill: none; stroke: var(--series); stroke-width: 1.5; opacity: .55; }
 .ann { fill: var(--card-ink); font-size: 12px; font-weight: 700; }
+.tip rect { fill: var(--card); stroke: var(--line); }
+.tip text { fill: var(--card-ink); font-size: 12px; }
+.tip .tip-strong { font-weight: 700; }
 .empty { color: var(--ink2); font-size: 13px; padding: 24px 0; margin: 0; }
 
 /* target */
