@@ -1,0 +1,96 @@
+"""The archer document: the shape the site reads, built from facts."""
+
+from __future__ import annotations
+
+from datetime import date
+
+from webapp_publisher.context import Person, world_lines
+from webapp_publisher.documents.archer import build_archer_document
+from webapp_publisher.documents.search import build_search_index
+from webapp_publisher.facts import Match, Round
+
+TODAY = date(2026, 9, 23)
+ANCHORS = [
+    {"label": "Recurve Men(21 or above)", "category_code": "RM", "anchor": a, "score": s}
+    for a, s in [(100, 689.2), (90, 682.9), (75, 675.6), (50, 661.45)]
+] + [{"label": "Compound Men(21 or above)", "category_code": "CM", "anchor": 100, "score": 711.0}]
+
+
+def rnd(day, score, category="RM70", filters=("all", "national", "nrt"), **kw):
+    return Round(aai_id="AAI-2416", archive="national", event_id=f"n:{day}{category}",
+                 competition_id=f"n:{day}", competition=f"Comp {day}", day=date.fromisoformat(day),
+                 category=category, filters=filters, score=score, rounds=1, rank=1, **kw)
+
+
+PERSON = Person(aai_id="AAI-2416", name="Bommadevara Dhiraj", state="Delhi", gender="Male",
+                date_of_birth=date(2001, 9, 3), provisional=False)
+RATING = {"final_points": 87.7, "potential": {"score": 691.0, "points": 88.7},
+          "average": {"score": 678.3, "points": 80.5}, "form": {"score": 683.2, "points": 93.8},
+          "competitions": 23, "provisional": False, "benchmark": "Recurve Men(21 or above)"}
+
+
+def build(**kw):
+    args = dict(rounds=[rnd("2026-05-15", 682.0, medal="Gold"), rnd("2026-01-25", 688.0),
+                        rnd("2025-03-01", 700.0, category="CM50")],
+                matches=[], rr=[], ratings={("AAI-2416", "RM70"): RATING},
+                world_rank={"category": "RM", "rank": 4, "points": 261.75, "issued_on": "2026-09-14"},
+                lines=world_lines(ANCHORS), medals={"gold": 8, "silver": 1, "bronze": 0},
+                vbf=False, today=TODAY)
+    args.update(kw)
+    return build_archer_document(PERSON, **args)
+
+
+def test_header():
+    doc = build()
+    assert doc["aai_id"] == "AAI-2416" and doc["name"] == "Bommadevara Dhiraj"
+    assert doc["age"] == 25 and doc["age_category"] == "Senior"
+    assert doc["date_of_birth"] == "2001-09-03" and doc["last_competed"] == "2026-05-15"
+    assert doc["medals"] == {"gold": 8, "silver": 1, "bronze": 0}
+    assert doc["world_rank"]["rank"] == 4 and doc["vbf"] is False and doc["provisional_id"] is False
+
+
+def test_rated_category_first_with_its_world_lines():
+    doc = build()
+    assert [c["key"] for c in doc["categories"]] == ["RM70", "CM50"]
+    rm = doc["categories"][0]
+    assert rm["label"] == "Recurve Men · 70 m" and rm["rating"]["final_points"] == 87.7
+    assert rm["world_lines"][0] == {"label": "World #1", "score": 689.2}
+    assert [l["label"] for l in rm["world_lines"]] == ["World #1", "#3", "#8", "#32"]
+    cm = doc["categories"][1]
+    assert cm["rating"] is None and cm["world_lines"] == [{"label": "World #1", "score": 711.0}]
+
+
+def test_filters_stats_and_results_newest_first():
+    rm = build()["categories"][0]
+    assert rm["filters"] == ["all", "national", "nrt"]
+    assert set(rm["stats"]) == {"all", "national", "nrt"}
+    assert rm["stats"]["all"]["best_all"]["score"] == 688.0
+    assert [r["day"] for r in rm["results"]] == ["2026-05-15", "2026-01-25"]
+    first = rm["results"][0]
+    assert first["medal"] == "Gold" and first["filters"] == ["all", "national", "nrt"]
+    assert set(first) == {"day", "competition", "competition_id", "archive", "filters", "score",
+                          "rounds", "rank", "rank_calculated", "finish", "medal", "source", "page",
+                          "single_distance", "first_distance", "below_floor"}
+
+
+def test_a_matches_only_category_still_gets_a_tab():
+    m = Match("AAI-2416", "national", "n:1", TODAY, "RW70", ("all", "national", "final_nrt"),
+              "QF", True, False, False, None, None)
+    doc = build(rounds=[], matches=[m], ratings={})
+    assert [c["key"] for c in doc["categories"]] == ["RW70"]
+    assert doc["categories"][0]["stats"]["final_nrt"]["elimination"]["wins"] == 1
+
+
+def test_no_birth_date_means_no_age():
+    doc = build_archer_document(
+        Person("PROV-0001", "Chirag", None, "Male", None, True),
+        [], [], [], ratings={}, world_rank=None, lines=world_lines([]),
+        medals={"gold": 0, "silver": 0, "bronze": 0}, vbf=False, today=TODAY)
+    assert doc["age"] is None and doc["age_category"] is None and doc["provisional_id"] is True
+
+
+def test_search_index():
+    doc = build(vbf=True)
+    index = build_search_index([doc])
+    assert index == {"archers": [{"id": "AAI-2416", "name": "Bommadevara Dhiraj", "state": "Delhi",
+                                  "cats": ["RM70", "CM50"], "vbf": True, "prov": False}]}
