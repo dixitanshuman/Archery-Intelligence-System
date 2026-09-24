@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "dev:netlify": "netlify dev --offline",
+    "dev:netlify": "node scripts/dev-clean.ts && netlify dev --offline",
     "build": "tsc --noEmit && vite build && node scripts/write-headers.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"

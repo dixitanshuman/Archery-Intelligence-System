@@ -13,8 +13,6 @@
   command = "npm run dev"
   targetPort = 5173
   port = 8888
-  # dev reads _headers/_redirects from public/, not dist/, so the production CSP never blocks Vite's dev preamble
-  publish = "public"
 
 # One page app: any route that is not a file or a function serves index.html.
 # Functions declare their own paths (/api/...) and are matched first.
