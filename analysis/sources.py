@@ -144,11 +144,23 @@ class ResolvedSource:
 
 
 def _candidates(directories: Sequence[Path], spec: SourceSpec) -> list[Path]:
-    """Files whose names match *spec*, newest first."""
-    found: list[Path] = []
+    """Files whose names match *spec*, directory order first, newest within it.
+
+    Directory order is priority, not just a search order: every match in an
+    earlier directory is tried before any match in a later one. "Newest
+    first" only breaks ties inside a single directory. Without that split, a
+    fresh clone or worktree breaks: git stamps the tracked, blank
+    ``Benchmarks.xlsx`` template at the project root with the checkout time,
+    which can make it look newer than the real ``Results/Benchmarks_Generated.xlsx``
+    and win the old global sort - silently emptying every rating. Ranking by
+    directory first means ``Results/`` wins whenever it has a match at all,
+    and the root is only ever used as a fallback.
+    """
+    by_directory: list[list[Path]] = []
     for directory in directories:
         if not directory.is_dir():
             continue
+        found: list[Path] = []
         for path in directory.glob("*.xlsx"):
             name = path.name.lower()
             if path.name.startswith(_LOCK_PREFIX) or _BACKUP.search(path.name):
@@ -158,9 +170,12 @@ def _candidates(directories: Sequence[Path], spec: SourceSpec) -> list[Path]:
             if any(fragment in name for fragment in spec.must_not_contain):
                 continue
             found.append(path)
-    # Newest first: a regenerated file should win over an older one of the same
-    # shape without anyone having to delete the old one.
-    return sorted(found, key=lambda p: p.stat().st_mtime, reverse=True)
+        # Newest first within this directory: a regenerated file should win
+        # over an older one of the same shape without anyone having to
+        # delete the old one.
+        found.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+        by_directory.append(found)
+    return [path for found in by_directory for path in found]
 
 
 def _matching_sheet(path: Path, spec: SourceSpec) -> tuple[str, tuple[str, ...]] | None:
@@ -196,7 +211,12 @@ def resolve_sources(
     """Locate every input workbook, or fail saying exactly which is missing.
 
     Searching several directories lets the results live beside the project or
-    inside ``Results`` without configuration.
+    inside ``Results`` without configuration. *directories* is a priority
+    order, not just a search list: the first directory's matches are always
+    preferred over a later directory's, regardless of which file is newer -
+    see :func:`_candidates`. Callers pass ``(Results/, project root)``, so
+    the real workbooks in ``Results/`` always beat a stale file left at the
+    root.
     """
     resolved: dict[str, ResolvedSource] = {}
     missing: list[str] = []

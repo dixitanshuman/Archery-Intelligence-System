@@ -7,7 +7,9 @@ two spellings are one athlete.
 
 from __future__ import annotations
 
+import os
 from datetime import date
+from pathlib import Path
 
 import pytest
 
@@ -518,3 +520,82 @@ class TestRecentYearsWindow:
                                    today=date(2024, 2, 29))
         kept = pipe._recent([self._score(date(2023, 6, 1))], PipelineOutput())
         assert len(kept) == 1
+
+
+# ---------------------------------------------------------------------------
+# Source resolution: directory order beats mtime
+# ---------------------------------------------------------------------------
+
+
+class TestSourceDirectoryPriority:
+    """``Results/`` always outranks the project root.
+
+    ``Benchmarks.xlsx`` is the git-tracked blank template that must stay at
+    the project root; on a fresh clone or worktree git stamps it with the
+    checkout time, which can make it look newer than the real
+    ``Results/Benchmarks_Generated.xlsx``. "Newest first" is only meant to
+    break ties *within* a directory - it was never meant to let a template
+    at the root outrank a real file in ``Results/``.
+    """
+
+    @staticmethod
+    def _write_benchmark_workbook(path, mtime: float) -> None:
+        from openpyxl import Workbook
+        workbook = Workbook()
+        sheet = workbook.active
+        sheet.title = "Sheet1"
+        sheet.append(["Benchmark"])
+        path.parent.mkdir(parents=True, exist_ok=True)
+        workbook.save(path)
+        os.utime(path, (mtime, mtime))
+
+    def _spec(self):
+        from analysis.sources import SourceSpec
+        return SourceSpec(
+            key="benchmarks",
+            description="Benchmark table",
+            must_contain=("benchmark",),
+            must_not_contain=("before-", "raw", "50m", "60m", "70m"),
+            required_columns=("Benchmark",),
+            sheet_hint="Sheet1",
+        )
+
+    def test_results_wins_even_when_the_root_template_is_newer(self, tmp_path: Path):
+        from analysis.sources import resolve_sources
+
+        root = tmp_path
+        results = tmp_path / "Results"
+        older, newer = 1_000_000.0, 2_000_000.0
+
+        self._write_benchmark_workbook(results / "Benchmarks_Generated.xlsx", older)
+        self._write_benchmark_workbook(root / "Benchmarks.xlsx", newer)
+
+        resolved = resolve_sources((results, root), (self._spec(),))
+
+        assert resolved["benchmarks"].path == results / "Benchmarks_Generated.xlsx"
+
+    def test_the_root_is_used_when_results_has_no_match(self, tmp_path: Path):
+        from analysis.sources import resolve_sources
+
+        root = tmp_path
+        results = tmp_path / "Results"
+        results.mkdir()
+        self._write_benchmark_workbook(root / "Benchmarks.xlsx", 1_000_000.0)
+
+        resolved = resolve_sources((results, root), (self._spec(),))
+
+        assert resolved["benchmarks"].path == root / "Benchmarks.xlsx"
+
+    def test_newest_first_still_applies_within_one_directory(self, tmp_path: Path):
+        from analysis.sources import resolve_sources
+
+        root = tmp_path
+        results = tmp_path / "Results"
+        older, newer = 1_000_000.0, 2_000_000.0
+
+        self._write_benchmark_workbook(results / "Benchmarks_Old.xlsx", older)
+        self._write_benchmark_workbook(results / "Benchmarks_New.xlsx", newer)
+
+        resolved = resolve_sources((results, root), (self._spec(),))
+
+        assert resolved["benchmarks"].path == results / "Benchmarks_New.xlsx"
