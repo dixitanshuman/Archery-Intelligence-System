@@ -1,6 +1,6 @@
 import { scaleLinear, scaleUtc } from "d3-scale";
 import { line } from "d3-shape";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { MONTHS, fmtDate, fmtScore } from "../lib/format";
 import type { BestScore, FormPoint, ResultRow, WorldLine } from "../types";
 
@@ -18,6 +18,7 @@ export function ScoreHistory({ results, formLine, worldLines, filter, best }: {
   results: ResultRow[]; formLine: FormPoint[]; worldLines: WorldLine[]; filter: string; best: BestScore | null;
 }) {
   const [active, setActive] = useState<number | null>(null);
+  useEffect(() => { setActive(null); }, [filter, results]);
   const points = results.filter((r) => r.filters.includes(filter) && r.score !== null && !r.below_floor && !r.single_distance);
   if (points.length === 0) return <p className="empty">No full 720 round for this filter.</p>;
 
@@ -64,8 +65,10 @@ export function ScoreHistory({ results, formLine, worldLines, filter, best }: {
           </circle>
         );
       })}
-      {active !== null && (() => {
-        const p = points[active];
+      {(() => {
+        const shown = active !== null && active < points.length ? points[active] : null;
+        if (!shown) return null;
+        const p = shown;
         const px = x(utc(p.day));
         const py = y(p.score as number);
         const tipW = 240;
