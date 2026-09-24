@@ -1,0 +1,22 @@
+# Deployed from this folder with the Netlify CLI (Plan 2). No Git-linked builds:
+# each production deploy costs 15 of the Free plan's 300 monthly credits.
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+
+[dev]
+  framework = "#custom"
+  command = "npm run dev"
+  targetPort = 5173
+  port = 8888
+
+# One page app: any route that is not a file or a function serves index.html.
+# Functions declare their own paths (/api/...) and are matched first.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
