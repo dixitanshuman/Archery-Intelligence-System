@@ -9,6 +9,8 @@ export interface RecentCodes { count: number; lastAt: Date | null; oldestAt: Dat
 export interface AuthStore {
   isBlocked(email: string): Promise<boolean>;
   recentCodes(email: string, since: Date): Promise<RecentCodes>;
+  recentCodesFromIp(ip: string, since: Date): Promise<number>;
+  recentCodesSiteWide(since: Date): Promise<number>;
   /** Voids the address's earlier unused codes, then stores this one. */
   insertCode(email: string, codeHash: string, expiresAt: Date, ip: string | null): Promise<number>;
   voidCode(codeId: number): Promise<void>;

@@ -1,7 +1,7 @@
 import { normaliseAddress } from "./address";
 import {
-  CODE_RETENTION_MS, CODE_TTL_MS, HOUR_MS, MAX_ATTEMPTS, MAX_CODES_PER_HOUR, SEND_GAP_MS,
-  hashCode, looksLikeCode, newCode, sameHash,
+  CODE_RETENTION_MS, CODE_TTL_MS, HOUR_MS, MAX_ATTEMPTS, MAX_CODES_PER_HOUR, MAX_CODES_PER_IP_PER_HOUR,
+  MAX_CODES_SITE_PER_HOUR, SEND_GAP_MS, hashCode, looksLikeCode, newCode, sameHash,
 } from "./codes";
 import { SESSION_SECONDS, readSession, setCookieHeader, signSession } from "./cookie";
 import type { Mailer } from "./mail";
@@ -71,6 +71,20 @@ export async function requestCode(deps: AuthDeps, input: unknown, meta: Meta): P
         message: `Wait ${waitText(seconds)} before asking for another code.`,
       }, { "retry-after": String(seconds) });
     }
+    const capped = async () => {
+      await store.logSignIn(email, "rate_limited", meta.ip, meta.userAgent);
+      return reply(429, {
+        error: "rate_limited",
+        retry_after: 3600,
+        message: "Too many sign-in requests right now. Try again in an hour.",
+      }, { "retry-after": "3600" });
+    };
+    if (meta.ip && (await store.recentCodesFromIp(meta.ip, new Date(now - HOUR_MS))) >= MAX_CODES_PER_IP_PER_HOUR) {
+      return capped();
+    }
+    if ((await store.recentCodesSiteWide(new Date(now - HOUR_MS))) >= MAX_CODES_SITE_PER_HOUR) {
+      return capped();
+    }
     const code = newCode();
     const codeId = await store.insertCode(email, hashCode(deps.codeSecret, email, code), new Date(now + CODE_TTL_MS), meta.ip);
     await store.deleteCodesBefore(new Date(now - CODE_RETENTION_MS));
@@ -96,6 +110,11 @@ export async function verifyCode(deps: AuthDeps, input: unknown, meta: Meta): Pr
   const now = deps.now();
   const log = (outcome: Parameters<AuthDeps["store"]["logSignIn"]>[1]) =>
     deps.store.logSignIn(email, outcome, meta.ip, meta.userAgent);
+
+  if (await deps.store.isBlocked(email)) {
+    await log("blocked");
+    return reply(403, { error: "blocked", message: MESSAGES.blocked });
+  }
 
   const current = await deps.store.latestCode(email);
   if (!current) {

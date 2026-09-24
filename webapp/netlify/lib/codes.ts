@@ -4,6 +4,8 @@ export const CODE_TTL_MS = 10 * 60 * 1000;
 export const MAX_ATTEMPTS = 5;
 export const SEND_GAP_MS = 60 * 1000;
 export const MAX_CODES_PER_HOUR = 5;
+export const MAX_CODES_PER_IP_PER_HOUR = 10;
+export const MAX_CODES_SITE_PER_HOUR = 100;
 export const HOUR_MS = 60 * 60 * 1000;
 export const CODE_RETENTION_MS = 7 * 24 * HOUR_MS;
 

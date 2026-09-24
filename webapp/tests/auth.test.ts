@@ -73,6 +73,30 @@ describe("requesting a code", () => {
     expect(mailer.sent).toHaveLength(0);
   });
 
+  it("allows ten codes an hour from one IP, then refuses the eleventh", async () => {
+    for (let i = 0; i < 10; i++) {
+      const reply = await requestCode(deps, { email: `ipuser${i}@vijayibharat.org` }, META);
+      expect(reply.status).toBe(200);
+    }
+    const eleventh = await requestCode(deps, { email: "ipuser10@vijayibharat.org" }, META);
+    expect(eleventh.status).toBe(429);
+    expect(eleventh.body.retry_after).toBe(3600);
+    expect(eleventh.body.message).toBe("Too many sign-in requests right now. Try again in an hour.");
+    expect(store.log.at(-1)?.outcome).toBe("rate_limited");
+  });
+
+  it("allows a hundred codes site-wide an hour, then refuses the next", async () => {
+    for (let i = 0; i < 100; i++) {
+      const reply = await requestCode(
+        deps, { email: `bulk${i}@vijayibharat.org` }, { ip: `10.0.1.${i}`, userAgent: "test" });
+      expect(reply.status).toBe(200);
+    }
+    const next = await requestCode(
+      deps, { email: "bulk100@vijayibharat.org" }, { ip: "10.0.1.100", userAgent: "test" });
+    expect(next.status).toBe(429);
+    expect(next.body.retry_after).toBe(3600);
+  });
+
   it("voids the code when the mail cannot be sent", async () => {
     mailer.fail = true;
     const reply = await requestCode(deps, { email: EMAIL }, META);
@@ -126,6 +150,28 @@ describe("verifying a code", () => {
 
   it("refuses a code that is not six digits", async () => {
     expect((await verifyCode(deps, { email: EMAIL, code: "12ab56" }, META)).body.error).toBe("code_format");
+  });
+});
+
+describe("a blocked address", () => {
+  it("cannot verify a code it already has", async () => {
+    await requestCode(deps, { email: EMAIL }, META);
+    const code = lastCode();
+    store.blocked.add(EMAIL);
+    const reply = await verifyCode(deps, { email: EMAIL, code }, META);
+    expect(reply.status).toBe(403);
+    expect(reply.body.error).toBe("blocked");
+    expect(store.sessions.size).toBe(0);
+    expect(store.log.at(-1)).toEqual({ email: EMAIL, outcome: "blocked" });
+  });
+
+  it("loses a live session once blocked", async () => {
+    await requestCode(deps, { email: EMAIL }, META);
+    const reply = await verifyCode(deps, { email: EMAIL, code: lastCode() }, META);
+    const cookie = reply.headers!["set-cookie"].split(";")[0];
+    expect((await currentSession(deps, cookie)).status).toBe(200);
+    store.blocked.add(EMAIL);
+    expect((await currentSession(deps, cookie)).status).toBe(401);
   });
 });
 

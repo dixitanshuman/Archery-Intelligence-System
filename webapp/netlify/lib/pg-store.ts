@@ -18,6 +18,18 @@ export class PgAuthStore implements AuthStore {
     return { count: rows[0].n, lastAt: rows[0].last_at, oldestAt: rows[0].oldest_at };
   }
 
+  async recentCodesFromIp(ip: string, since: Date): Promise<number> {
+    const { rows } = await this.db.query(
+      "select count(*)::int as n from webapp_auth.login_codes where ip = $1 and created_at > $2", [ip, since]);
+    return rows[0].n;
+  }
+
+  async recentCodesSiteWide(since: Date): Promise<number> {
+    const { rows } = await this.db.query(
+      "select count(*)::int as n from webapp_auth.login_codes where created_at > $1", [since]);
+    return rows[0].n;
+  }
+
   async insertCode(email: string, codeHash: string, expiresAt: Date, ip: string | null): Promise<number> {
     await this.db.query(
       `update webapp_auth.login_codes set voided_at = now()
@@ -63,8 +75,9 @@ export class PgAuthStore implements AuthStore {
 
   async findSession(sessionId: string, now: Date): Promise<{ email: string; expiresAt: Date } | null> {
     const { rows } = await this.db.query(
-      `select email, expires_at from webapp_auth.sessions
-        where session_id = $1::uuid and revoked_at is null and expires_at > $2`, [sessionId, now]);
+      `select email, expires_at from webapp_auth.sessions s
+        where s.session_id = $1::uuid and s.revoked_at is null and s.expires_at > $2
+          and not exists (select 1 from webapp_auth.blocked b where b.email = s.email)`, [sessionId, now]);
     return rows[0] ? { email: rows[0].email, expiresAt: rows[0].expires_at } : null;
   }
 
@@ -94,7 +107,8 @@ export class PgAuthStore implements AuthStore {
 
 const DOC_SQL = `
   select exists (select 1 from webapp_auth.sessions s
-                  where s.session_id = $4::uuid and s.revoked_at is null and s.expires_at > now()) as ok,
+                  where s.session_id = $4::uuid and s.revoked_at is null and s.expires_at > now()
+                    and not exists (select 1 from webapp_auth.blocked b where b.email = s.email)) as ok,
          (select json_build_object('doc', d.doc::text, 'run', d.run_id)
             from webapp.documents d
            where d.kind = $1 and d.key = $2 and d.filter = $3) as hit`;

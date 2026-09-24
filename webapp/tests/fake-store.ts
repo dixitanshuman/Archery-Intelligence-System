@@ -1,6 +1,6 @@
 import type { AuthStore, CodeRow, DocHit, DocStore, Outcome, RecentCodes } from "../netlify/lib/store";
 
-interface StoredCode extends CodeRow { email: string; createdAt: Date; usedAt: Date | null; voidedAt: Date | null }
+interface StoredCode extends CodeRow { email: string; createdAt: Date; usedAt: Date | null; voidedAt: Date | null; ip: string | null }
 
 /** The AuthStore contract in memory, so the sign-in rules are tested without Postgres. */
 export class FakeAuthStore implements AuthStore {
@@ -23,11 +23,19 @@ export class FakeAuthStore implements AuthStore {
     };
   }
 
-  async insertCode(email: string, codeHash: string, expiresAt: Date) {
+  async insertCode(email: string, codeHash: string, expiresAt: Date, ip: string | null) {
     for (const c of this.codes) if (c.email === email && !c.usedAt && !c.voidedAt) c.voidedAt = this.clock();
     const codeId = this.nextId++;
-    this.codes.push({ codeId, email, codeHash, expiresAt, attempts: 0, createdAt: this.clock(), usedAt: null, voidedAt: null });
+    this.codes.push({ codeId, email, codeHash, expiresAt, attempts: 0, createdAt: this.clock(), usedAt: null, voidedAt: null, ip });
     return codeId;
+  }
+
+  async recentCodesFromIp(ip: string, since: Date): Promise<number> {
+    return this.codes.filter((c) => c.ip === ip && c.createdAt > since).length;
+  }
+
+  async recentCodesSiteWide(since: Date): Promise<number> {
+    return this.codes.filter((c) => c.createdAt > since).length;
   }
 
   async voidCode(codeId: number) { const c = this.find(codeId); if (c) c.voidedAt = this.clock(); }
@@ -51,7 +59,8 @@ export class FakeAuthStore implements AuthStore {
 
   async findSession(sessionId: string, now: Date) {
     const s = this.sessions.get(sessionId);
-    return s && !s.revoked && s.expiresAt > now ? { email: s.email, expiresAt: s.expiresAt } : null;
+    if (!s || s.revoked || s.expiresAt <= now || this.blocked.has(s.email)) return null;
+    return { email: s.email, expiresAt: s.expiresAt };
   }
 
   async logSignIn(email: string, outcome: Outcome) { this.log.push({ email, outcome }); }

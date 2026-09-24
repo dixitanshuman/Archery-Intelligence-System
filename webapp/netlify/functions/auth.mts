@@ -1,7 +1,7 @@
 import type { Config, Context } from "@netlify/functions";
 import { currentSession, requestCode, verifyCode, type AuthDeps, type Reply } from "../lib/auth";
 import { getPool } from "../lib/db";
-import { jsonResponse } from "../lib/http";
+import { isJsonContentType, jsonResponse } from "../lib/http";
 import { mailerFromEnv } from "../lib/mail";
 import { PgAuthStore } from "../lib/pg-store";
 
@@ -34,7 +34,7 @@ export default async (req: Request, context: Context): Promise<Response> => {
     }
     if (req.method !== "POST") return jsonResponse(405, { error: "method" });
     // JSON only: a cross-site form cannot send it without a preflight.
-    if (!(req.headers.get("content-type") ?? "").includes("application/json")) {
+    if (!isJsonContentType(req.headers.get("content-type"))) {
       return jsonResponse(415, { error: "content_type" });
     }
     const body = await req.json().catch(() => null);
