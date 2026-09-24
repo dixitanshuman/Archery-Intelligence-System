@@ -1,0 +1,45 @@
+/** Presentation only. Nothing here derives a statistic; it formats one Python computed. */
+export const DASH = "—";
+export const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+const missing = (v: number | null | undefined): v is null | undefined => v === null || v === undefined;
+
+export function fmtScore(v: number | null | undefined): string {
+  if (missing(v)) return DASH;
+  return Number.isInteger(v) ? String(v) : v.toFixed(1);
+}
+
+export const fmtPct = fmtScore;
+
+export function fmtArrow(v: number | null | undefined): string {
+  return missing(v) ? DASH : v.toFixed(2);
+}
+
+export function fmtDate(iso: string): string {
+  const [y, m, d] = iso.slice(0, 10).split("-").map(Number);
+  return `${d} ${MONTHS[m - 1]} ${y}`;
+}
+
+export function fmtDayMonth(isoDateTime: string): string {
+  const d = new Date(isoDateTime);
+  return `${d.getDate()} ${MONTHS[d.getMonth()]}`;
+}
+
+export function ordinal(n: number): string {
+  const teen = n % 100 >= 11 && n % 100 <= 13;
+  const suffix = teen ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10] ?? "th";
+  return `${n}${suffix}`;
+}
+
+export function safeNext(raw: string | null): string {
+  return raw && raw.startsWith("/") && !raw.startsWith("//") ? raw : "/";
+}
+
+/** Which band of the fixed benchmark anchors (50/75/90/100) a rating falls in. */
+export function worldLevel(points: number): string {
+  if (points >= 100) return "At the world #1 level";
+  if (points >= 90) return "Between world #3 and #1 level";
+  if (points >= 75) return "Between world #8 and #3 level";
+  if (points >= 50) return "Between world #32 and #8 level";
+  return "Below the world #32 level";
+}

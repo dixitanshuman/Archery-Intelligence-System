@@ -1,0 +1,36 @@
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from "react-router";
+import { AppBar } from "./components/AppBar";
+import { signInPath } from "./lib/api";
+import { useSession } from "./lib/session";
+import { Archer } from "./pages/Archer";
+import { Home } from "./pages/Home";
+import { NotFound } from "./pages/NotFound";
+import { SignIn } from "./pages/SignIn";
+
+function Shell() {
+  const session = useSession();
+  const location = useLocation();
+  if (session.status === "loading") return <div className="loading">Checking your session…</div>;
+  if (session.status === "out") return <Navigate to={signInPath(location)} replace />;
+  return (
+    <>
+      <AppBar expiresAt={session.expiresAt} />
+      <main className="page"><Outlet /></main>
+    </>
+  );
+}
+
+export function App() {
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route path="/signin" element={<SignIn />} />
+        <Route element={<Shell />}>
+          <Route index element={<Home />} />
+          <Route path="archer/:aai" element={<Archer />} />
+          <Route path="*" element={<NotFound />} />
+        </Route>
+      </Routes>
+    </BrowserRouter>
+  );
+}

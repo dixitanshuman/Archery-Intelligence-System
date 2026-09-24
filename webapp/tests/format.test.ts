@@ -1,0 +1,49 @@
+import { describe, expect, it } from "vitest";
+import { DASH, fmtArrow, fmtDate, fmtPct, fmtScore, ordinal, safeNext, worldLevel } from "../src/lib/format";
+import { matchArchers } from "../src/lib/search";
+
+describe("format", () => {
+  it("shows a missing value as a dash, never zero", () => {
+    expect(fmtScore(null)).toBe(DASH);
+    expect(fmtScore(undefined)).toBe(DASH);
+    expect(fmtPct(null)).toBe(DASH);
+    expect(fmtArrow(null)).toBe(DASH);
+  });
+  it("shows whole scores without a decimal and others with one", () => {
+    expect(fmtScore(691)).toBe("691");
+    expect(fmtScore(683.25)).toBe("683.3");
+    expect(fmtPct(87.3)).toBe("87.3");
+    expect(fmtPct(100)).toBe("100");
+    expect(fmtArrow(9.4)).toBe("9.40");
+  });
+  it("writes dates the way staff read them", () => {
+    expect(fmtDate("2026-07-07")).toBe("7 Jul 2026");
+  });
+  it("writes ordinals", () => {
+    expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 33].map(ordinal)).toEqual(
+      ["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "33rd"]);
+  });
+  it("only follows a same-site path after sign-in", () => {
+    expect(safeNext("/archer/AAI-2416?cat=RM70")).toBe("/archer/AAI-2416?cat=RM70");
+    expect(safeNext("//evil.com")).toBe("/");
+    expect(safeNext("https://evil.com")).toBe("/");
+    expect(safeNext(null)).toBe("/");
+  });
+  it("names the world level a rating sits at", () => {
+    expect(worldLevel(87.7)).toBe("Between world #8 and #3 level");
+    expect(worldLevel(100)).toBe("At the world #1 level");
+    expect(worldLevel(12)).toBe("Below the world #32 level");
+  });
+});
+
+describe("matchArchers", () => {
+  const index = { archers: [
+    { id: "AAI-2416", name: "Bommadevara Dhiraj", state: "Delhi", cats: ["RM70"], vbf: false, prov: false },
+    { id: "AAI-6563", name: "Juyel Sarkar", state: "West Bengal", cats: ["RM70"], vbf: true, prov: false },
+  ] };
+  it("matches by name or id, case-insensitively, from two characters", () => {
+    expect(matchArchers(index, "dhi").map((a) => a.id)).toEqual(["AAI-2416"]);
+    expect(matchArchers(index, "aai-65").map((a) => a.id)).toEqual(["AAI-6563"]);
+    expect(matchArchers(index, "d")).toEqual([]);
+  });
+});
