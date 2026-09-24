@@ -1709,3 +1709,20 @@ flowchart TD
 ---
 
 *Last updated: 2026-08-05 · Python 3.12.7 · 136 tests passing*
+
+## Staff webapp (in progress)
+
+A sign-in-only site for VBF staff: every Indian archer, their rating, their
+numbers and every competition. Specs and plans are in `docs/superpowers/`.
+
+Local development:
+
+```bash
+.venv/Scripts/python.exe -m webapp_publisher migrate   # the site's schemas, once
+.venv/Scripts/python.exe -m webapp_publisher devenv    # local site role + webapp/.env
+.venv/Scripts/python.exe -m webapp_publisher           # build the page documents
+cd webapp && npm install && npm run dev:netlify        # http://localhost:8888
+```
+
+In development the sign-in code is printed in the server log, never emailed.
+Every number is computed by `webapp_publisher/`; the site only displays it.

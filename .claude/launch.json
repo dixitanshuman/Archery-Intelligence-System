@@ -6,6 +6,12 @@
       "runtimeExecutable": ".venv/Scripts/python.exe",
       "runtimeArgs": ["-m", "archery_intel"],
       "port": 8000
+    },
+    {
+      "name": "vbf-webapp",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": ["/c", "npm --prefix webapp run dev:netlify"],
+      "port": 8888
     }
   ]
 }
