@@ -56,11 +56,11 @@ def guard(documents: list[Document], *, previous_archers: int | None,
     by_key = {d.key: d.doc for d in archers}
     unrated = sorted(
         (aai, cat) for aai, cat in rated
-        if aai in by_key and not any(c.get("key") == cat and c.get("rating")
-                                     for c in by_key[aai].get("categories", [])))
+        if aai not in by_key or not any(c.get("key") == cat and c.get("rating")
+                                        for c in by_key[aai].get("categories", [])))
     if rated and len(unrated) > len(rated) * MAX_UNRATED_SHARE:
-        reasons.append(f"{len(unrated)} archer(s) the pipeline rated have no rating in their "
-                       f"document, e.g. {unrated[0][0]} {unrated[0][1]}.")
+        reasons.append(f"{len(unrated)} archer(s) the pipeline rated have no document or no rating "
+                       f"in it, e.g. {unrated[0][0]} {unrated[0][1]}.")
     return reasons
 
 

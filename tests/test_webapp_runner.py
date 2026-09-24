@@ -41,3 +41,9 @@ def test_rated_archers_without_their_rating_are_refused_past_one_percent():
     rated = {(f"A{i}", "RW70") for i in range(10)}
     reasons = guard(archers(10), previous_archers=None, rated=rated, limit_bytes=10**9)
     assert any("rating" in r for r in reasons)
+
+
+def test_a_rated_archer_with_no_document_at_all_counts_as_unrated():
+    rated = {(f"A{i}", "RM70") for i in range(10)} | {("B0", "RM70")}
+    reasons = guard(archers(10), previous_archers=None, rated=rated, limit_bytes=10**9)
+    assert any("rating" in r for r in reasons)
