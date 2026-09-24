@@ -1,0 +1,68 @@
+import type { AuthStore, CodeRow, DocHit, DocStore, Outcome, RecentCodes } from "../netlify/lib/store";
+
+interface StoredCode extends CodeRow { email: string; createdAt: Date; usedAt: Date | null; voidedAt: Date | null }
+
+/** The AuthStore contract in memory, so the sign-in rules are tested without Postgres. */
+export class FakeAuthStore implements AuthStore {
+  codes: StoredCode[] = [];
+  sessions = new Map<string, { email: string; expiresAt: Date; revoked: boolean }>();
+  blocked = new Set<string>();
+  log: { email: string; outcome: Outcome }[] = [];
+  private nextId = 1;
+
+  constructor(private readonly clock: () => Date) {}
+
+  async isBlocked(email: string) { return this.blocked.has(email); }
+
+  async recentCodes(email: string, since: Date): Promise<RecentCodes> {
+    const times = this.codes.filter((c) => c.email === email && c.createdAt > since).map((c) => c.createdAt.getTime());
+    return {
+      count: times.length,
+      lastAt: times.length ? new Date(Math.max(...times)) : null,
+      oldestAt: times.length ? new Date(Math.min(...times)) : null,
+    };
+  }
+
+  async insertCode(email: string, codeHash: string, expiresAt: Date) {
+    for (const c of this.codes) if (c.email === email && !c.usedAt && !c.voidedAt) c.voidedAt = this.clock();
+    const codeId = this.nextId++;
+    this.codes.push({ codeId, email, codeHash, expiresAt, attempts: 0, createdAt: this.clock(), usedAt: null, voidedAt: null });
+    return codeId;
+  }
+
+  async voidCode(codeId: number) { const c = this.find(codeId); if (c) c.voidedAt = this.clock(); }
+  async deleteCodesBefore(cutoff: Date) { this.codes = this.codes.filter((c) => c.createdAt >= cutoff); }
+
+  async latestCode(email: string) {
+    const open = this.codes.filter((c) => c.email === email && !c.usedAt && !c.voidedAt);
+    open.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+    const c = open[0];
+    return c ? { codeId: c.codeId, codeHash: c.codeHash, expiresAt: c.expiresAt, attempts: c.attempts } : null;
+  }
+
+  async bumpAttempts(codeId: number) { const c = this.find(codeId)!; c.attempts += 1; return c.attempts; }
+  async markUsed(codeId: number) { const c = this.find(codeId); if (c) c.usedAt = this.clock(); }
+
+  async createSession(email: string, expiresAt: Date) {
+    const id = `00000000-0000-4000-8000-${String(this.sessions.size + 1).padStart(12, "0")}`;
+    this.sessions.set(id, { email, expiresAt, revoked: false });
+    return id;
+  }
+
+  async findSession(sessionId: string, now: Date) {
+    const s = this.sessions.get(sessionId);
+    return s && !s.revoked && s.expiresAt > now ? { email: s.email, expiresAt: s.expiresAt } : null;
+  }
+
+  async logSignIn(email: string, outcome: Outcome) { this.log.push({ email, outcome }); }
+  async withAddressLock<T>(_email: string, work: (store: AuthStore) => Promise<T>): Promise<T> { return work(this); }
+
+  private find(codeId: number) { return this.codes.find((c) => c.codeId === codeId); }
+}
+
+export class FakeDocStore implements DocStore {
+  constructor(private readonly live: Set<string>, private readonly docs: Map<string, DocHit>) {}
+  async fetch(sessionId: string, kind: string, key: string, filter: string) {
+    return { ok: this.live.has(sessionId), hit: this.docs.get(`${kind}|${key}|${filter}`) ?? null };
+  }
+}

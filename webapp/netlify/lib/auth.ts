@@ -1,0 +1,149 @@
+import { normaliseAddress } from "./address";
+import {
+  CODE_RETENTION_MS, CODE_TTL_MS, HOUR_MS, MAX_ATTEMPTS, MAX_CODES_PER_HOUR, SEND_GAP_MS,
+  hashCode, looksLikeCode, newCode, sameHash,
+} from "./codes";
+import { SESSION_SECONDS, readSession, setCookieHeader, signSession } from "./cookie";
+import type { Mailer } from "./mail";
+import type { AuthStore } from "./store";
+
+export interface AuthDeps {
+  store: AuthStore;
+  mailer: Mailer;
+  codeSecret: string;
+  sessionSecret: string;
+  now: () => Date;
+}
+export interface Meta { ip: string | null; userAgent: string | null }
+export interface Reply { status: number; body: Record<string, unknown>; headers?: Record<string, string> }
+
+const MESSAGES = {
+  empty: "Enter your VBF email address.",
+  format: "That doesn't look like an email address.",
+  domain: "Only @vijayibharat.org addresses can sign in.",
+  blocked: "This address can't sign in. Ask the site's administrator.",
+  code_format: "The code is the 6 digits in the email.",
+  no_code: "There's no active code for this address. Ask for a new one.",
+  expired: "That code has expired. Ask for a new one.",
+  locked: "Too many wrong tries. Ask for a new code.",
+  send_failed: "The email couldn't be sent. Try again in a minute.",
+} as const;
+
+const reply = (status: number, body: Record<string, unknown>, headers?: Record<string, string>): Reply =>
+  ({ status, body, headers });
+
+function field(input: unknown, name: string): unknown {
+  return input && typeof input === "object" ? (input as Record<string, unknown>)[name] : undefined;
+}
+
+function waitText(seconds: number): string {
+  return seconds < 90 ? `${seconds} seconds` : `${Math.ceil(seconds / 60)} minutes`;
+}
+
+export async function requestCode(deps: AuthDeps, input: unknown, meta: Meta): Promise<Reply> {
+  const address = normaliseAddress(field(input, "email"));
+  if (!address.ok) {
+    if (address.reason === "domain") {
+      const given = String(field(input, "email")).trim().toLowerCase().slice(0, 254);
+      await deps.store.logSignIn(given, "refused_domain", meta.ip, meta.userAgent);
+    }
+    return reply(400, { error: address.reason, message: MESSAGES[address.reason] });
+  }
+  const email = address.email;
+  const now = deps.now().getTime();
+
+  return deps.store.withAddressLock(email, async (store) => {
+    if (await store.isBlocked(email)) {
+      await store.logSignIn(email, "blocked", meta.ip, meta.userAgent);
+      return reply(403, { error: "blocked", message: MESSAGES.blocked });
+    }
+    const recent = await store.recentCodes(email, new Date(now - HOUR_MS));
+    const sinceLast = recent.lastAt ? now - recent.lastAt.getTime() : Number.POSITIVE_INFINITY;
+    if (sinceLast < SEND_GAP_MS || recent.count >= MAX_CODES_PER_HOUR) {
+      const waitMs = sinceLast < SEND_GAP_MS
+        ? SEND_GAP_MS - sinceLast
+        : (recent.oldestAt ? recent.oldestAt.getTime() + HOUR_MS - now : HOUR_MS);
+      const seconds = Math.max(1, Math.ceil(waitMs / 1000));
+      await store.logSignIn(email, "rate_limited", meta.ip, meta.userAgent);
+      return reply(429, {
+        error: "rate_limited",
+        retry_after: seconds,
+        message: `Wait ${waitText(seconds)} before asking for another code.`,
+      }, { "retry-after": String(seconds) });
+    }
+    const code = newCode();
+    const codeId = await store.insertCode(email, hashCode(deps.codeSecret, email, code), new Date(now + CODE_TTL_MS), meta.ip);
+    await store.deleteCodesBefore(new Date(now - CODE_RETENTION_MS));
+    try {
+      await deps.mailer.sendCode(email, code);
+    } catch {
+      await store.voidCode(codeId);
+      await store.logSignIn(email, "send_failed", meta.ip, meta.userAgent);
+      return reply(502, { error: "send_failed", message: MESSAGES.send_failed });
+    }
+    await store.logSignIn(email, "code_sent", meta.ip, meta.userAgent);
+    return reply(200, { sent: true, email });
+  });
+}
+
+export async function verifyCode(deps: AuthDeps, input: unknown, meta: Meta): Promise<Reply> {
+  const address = normaliseAddress(field(input, "email"));
+  if (!address.ok) return reply(400, { error: address.reason, message: MESSAGES[address.reason] });
+  const email = address.email;
+  const code = field(input, "code");
+  if (!looksLikeCode(code)) return reply(400, { error: "code_format", message: MESSAGES.code_format });
+
+  const now = deps.now();
+  const log = (outcome: Parameters<AuthDeps["store"]["logSignIn"]>[1]) =>
+    deps.store.logSignIn(email, outcome, meta.ip, meta.userAgent);
+
+  const current = await deps.store.latestCode(email);
+  if (!current) {
+    await log("expired");
+    return reply(400, { error: "no_code", message: MESSAGES.no_code });
+  }
+  if (current.expiresAt.getTime() <= now.getTime()) {
+    await log("expired");
+    return reply(400, { error: "expired", message: MESSAGES.expired });
+  }
+  // Counted before comparing, so parallel guesses cannot dodge the limit.
+  const attempts = await deps.store.bumpAttempts(current.codeId);
+  if (attempts > MAX_ATTEMPTS) {
+    await deps.store.voidCode(current.codeId);
+    await log("locked");
+    return reply(400, { error: "locked", message: MESSAGES.locked });
+  }
+  if (!sameHash(current.codeHash, hashCode(deps.codeSecret, email, code))) {
+    const left = MAX_ATTEMPTS - attempts;
+    if (left <= 0) {
+      await deps.store.voidCode(current.codeId);
+      await log("locked");
+      return reply(400, { error: "locked", message: MESSAGES.locked });
+    }
+    await log("wrong_code");
+    return reply(400, {
+      error: "wrong_code",
+      tries_left: left,
+      message: `That code isn't right. ${left} ${left === 1 ? "try" : "tries"} left.`,
+    });
+  }
+
+  await deps.store.markUsed(current.codeId);
+  const expiresAt = new Date(now.getTime() + SESSION_SECONDS * 1000);
+  const sessionId = await deps.store.createSession(email, expiresAt);
+  await log("signed_in");
+  const value = signSession(deps.sessionSecret, sessionId, Math.floor(expiresAt.getTime() / 1000));
+  return reply(200, { email, expires_at: expiresAt.toISOString() }, { "set-cookie": setCookieHeader(value, SESSION_SECONDS) });
+}
+
+export async function currentSession(
+  deps: Pick<AuthDeps, "store" | "sessionSecret" | "now">,
+  cookieHeader: string | null,
+): Promise<Reply> {
+  const now = deps.now();
+  const token = readSession(deps.sessionSecret, cookieHeader, Math.floor(now.getTime() / 1000));
+  if (!token) return reply(401, { error: "signin" });
+  const session = await deps.store.findSession(token.sessionId, now);
+  if (!session) return reply(401, { error: "signin" });
+  return reply(200, { email: session.email, expires_at: session.expiresAt.toISOString() });
+}

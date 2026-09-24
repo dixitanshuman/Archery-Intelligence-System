@@ -1,0 +1,33 @@
+/** What sign-in and the data function need from the database, and nothing more. */
+export type Outcome =
+  | "code_sent" | "signed_in" | "wrong_code" | "expired" | "locked"
+  | "refused_domain" | "blocked" | "rate_limited" | "send_failed";
+
+export interface CodeRow { codeId: number; codeHash: string; expiresAt: Date; attempts: number }
+export interface RecentCodes { count: number; lastAt: Date | null; oldestAt: Date | null }
+
+export interface AuthStore {
+  isBlocked(email: string): Promise<boolean>;
+  recentCodes(email: string, since: Date): Promise<RecentCodes>;
+  /** Voids the address's earlier unused codes, then stores this one. */
+  insertCode(email: string, codeHash: string, expiresAt: Date, ip: string | null): Promise<number>;
+  voidCode(codeId: number): Promise<void>;
+  deleteCodesBefore(cutoff: Date): Promise<void>;
+  /** The newest code neither used nor voided, expired or not. */
+  latestCode(email: string): Promise<CodeRow | null>;
+  /** Raises the attempt count and returns it, in one statement. */
+  bumpAttempts(codeId: number): Promise<number>;
+  markUsed(codeId: number): Promise<void>;
+  createSession(email: string, expiresAt: Date): Promise<string>;
+  findSession(sessionId: string, now: Date): Promise<{ email: string; expiresAt: Date } | null>;
+  logSignIn(email: string, outcome: Outcome, ip: string | null, userAgent: string | null): Promise<void>;
+  /** Runs `work` in one transaction holding an advisory lock on the address. */
+  withAddressLock<T>(email: string, work: (store: AuthStore) => Promise<T>): Promise<T>;
+}
+
+export interface DocHit { doc: string; run: number }
+
+export interface DocStore {
+  /** One query: is the session live, and the document if it exists. */
+  fetch(sessionId: string, kind: string, key: string, filter: string): Promise<{ ok: boolean; hit: DocHit | null }>;
+}

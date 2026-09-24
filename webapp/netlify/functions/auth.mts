@@ -1,0 +1,50 @@
+import type { Config, Context } from "@netlify/functions";
+import { currentSession, requestCode, verifyCode, type AuthDeps, type Reply } from "../lib/auth";
+import { getPool } from "../lib/db";
+import { jsonResponse } from "../lib/http";
+import { mailerFromEnv } from "../lib/mail";
+import { PgAuthStore } from "../lib/pg-store";
+
+function need(name: string): string {
+  const value = process.env[name];
+  if (!value) throw new Error(`${name} is not set`);
+  return value;
+}
+
+function deps(): AuthDeps {
+  const pool = getPool();
+  return {
+    store: new PgAuthStore(pool, pool),
+    mailer: mailerFromEnv(),
+    codeSecret: need("CODE_SECRET"),
+    sessionSecret: need("SESSION_SECRET"),
+    now: () => new Date(),
+  };
+}
+
+const send = (r: Reply) => jsonResponse(r.status, r.body, r.headers);
+const IP = /^[0-9a-fA-F:.]{2,45}$/;
+
+export default async (req: Request, context: Context): Promise<Response> => {
+  const path = new URL(req.url).pathname;
+  const meta = { ip: IP.test(context.ip ?? "") ? context.ip : null, userAgent: req.headers.get("user-agent") };
+  try {
+    if (path === "/api/auth/session" && req.method === "GET") {
+      return send(await currentSession(deps(), req.headers.get("cookie")));
+    }
+    if (req.method !== "POST") return jsonResponse(405, { error: "method" });
+    // JSON only: a cross-site form cannot send it without a preflight.
+    if (!(req.headers.get("content-type") ?? "").includes("application/json")) {
+      return jsonResponse(415, { error: "content_type" });
+    }
+    const body = await req.json().catch(() => null);
+    if (path === "/api/auth/request-code") return send(await requestCode(deps(), body, meta));
+    if (path === "/api/auth/verify") return send(await verifyCode(deps(), body, meta));
+    return jsonResponse(404, { error: "not_found" });
+  } catch (error) {
+    console.error("auth failed:", error instanceof Error ? error.message : "unknown error");
+    return jsonResponse(500, { error: "server", message: "Something went wrong. Try again in a minute." });
+  }
+};
+
+export const config: Config = { path: ["/api/auth/request-code", "/api/auth/verify", "/api/auth/session"] };
