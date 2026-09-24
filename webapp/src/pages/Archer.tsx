@@ -1,3 +1,121 @@
+import { useParams, useSearchParams } from "react-router";
+import { ArrowTarget } from "../charts/ArrowTarget";
+import { ScoreHistory } from "../charts/ScoreHistory";
+import { FilterBar } from "../components/FilterBar";
+import { RatingBlock } from "../components/RatingBlock";
+import { ResultsTable } from "../components/ResultsTable";
+import { StatTile } from "../components/StatTile";
+import { useDoc } from "../lib/api";
+import { DASH, fmtArrow, fmtDate, fmtPct, fmtScore } from "../lib/format";
+import type { ArcherDoc } from "../types";
+import { NotFound } from "./NotFound";
+
 export function Archer() {
-  return <div className="loading">Archer page arrives in the next task.</div>;
+  const { aai } = useParams();
+  const [params, setParams] = useSearchParams();
+  const { data, error, loading } = useDoc<ArcherDoc>("archer", aai);
+
+  if (loading) return <div className="loading">Loading the archer…</div>;
+  if (error === "not_found") return <NotFound />;
+  if (error || !data) return <div className="problem">The archer couldn't be loaded. Try again in a minute.</div>;
+
+  const category = data.categories.find((c) => c.key === params.get("cat")) ?? data.categories[0];
+  if (!category) return <div className="problem">No results on record for this archer.</div>;
+  const requested = params.get("filter") ?? "all";
+  const filter = category.filters.includes(requested) ? requested : "all";
+  const stats = category.stats[filter];
+  const e = stats?.elimination ?? null;
+  const rr = stats?.round_robin ?? null;
+
+  const update = (changes: Record<string, string | null>) => {
+    const next = new URLSearchParams(params);
+    for (const [k, v] of Object.entries(changes)) {
+      if (v === null) next.delete(k); else next.set(k, v);
+    }
+    setParams(next, { replace: true });
+  };
+
+  const words = data.name.split(" ");
+  const last = words.pop() ?? data.name;
+  const lead = words.join(" ");
+
+  return (
+    <>
+      <section className="hero">
+        <div className="who">
+          <div className="kicker">{category.label}{data.age_category ? ` · ${data.age_category}` : ""}</div>
+          <h1>{lead && <span className="first">{lead}</span>}<span className="last">{last}</span></h1>
+          <div className="chips">
+            <span>{data.aai_id}</span>
+            {data.state && <span>{data.state}</span>}
+            {data.age !== null && <span>Age {data.age}{data.date_of_birth ? ` · born ${fmtDate(data.date_of_birth)}` : ""}</span>}
+            {data.world_rank && <span className="accent">World #{data.world_rank.rank}</span>}
+            {data.vbf && <span className="accent">VBF squad</span>}
+            {data.provisional_id && <span>Not on the AAI roster</span>}
+          </div>
+          <div className="medals">
+            <i className="g" />{data.medals.gold}<i className="s" />{data.medals.silver}<i className="b" />{data.medals.bronze}
+            <em>national medals{data.last_competed ? ` · last competed ${fmtDate(data.last_competed)}` : ""}</em>
+          </div>
+        </div>
+        <RatingBlock rating={category.rating} />
+      </section>
+
+      {data.categories.length > 1 && (
+        <div className="tabs" role="group" aria-label="Categories">
+          {data.categories.map((c) => (
+            <button key={c.key} type="button" className="pill" aria-pressed={c.key === category.key}
+              onClick={() => update({ cat: c.key, filter: null })}>{c.label}</button>
+          ))}
+        </div>
+      )}
+
+      <FilterBar available={category.filters} value={filter}
+        onChange={(f) => update({ filter: f === "all" ? null : f })} />
+
+      <section className="kpis">
+        <StatTile label="Best · 12 months" value={fmtScore(stats?.best_12m?.score)}
+          sub={stats?.best_12m ? `${stats.best_12m.competition} · ${fmtDate(stats.best_12m.day)}` : "no full round in 12 months"} />
+        <StatTile label="Best ever" value={fmtScore(stats?.best_all?.score)}
+          sub={stats?.best_all ? fmtDate(stats.best_all.day) : undefined} />
+        <StatTile label="Recent average" value={fmtScore(stats?.recent_avg?.value)}
+          sub={stats?.recent_avg ? `latest ${stats.recent_avg.n} round${stats.recent_avg.n === 1 ? "" : "s"}` : undefined} />
+        <StatTile label="Qual. arrow avg" value={fmtArrow(stats?.qual_arrow_avg?.value)}
+          sub={stats?.qual_arrow_avg ? `${stats.qual_arrow_avg.rounds} rounds · last 12 months` : "no round in 12 months"} />
+        <StatTile label="Elimination" value={fmtPct(e?.win_pct)} unit="%"
+          sub={e ? `${e.wins}–${e.losses}${e.win_pct === null ? " · win % from 6 matches" : ""}${e.shoot_offs ? ` · shoot-offs ${e.shoot_off_wins}/${e.shoot_offs}` : ""}` : "no matches"} />
+        <StatTile label="Round robin" value={fmtPct(rr?.win_pct)} unit="%"
+          sub={rr ? `${rr.wins}–${rr.losses} in selection trials` : "no round-robin matches"} />
+      </section>
+
+      <section className="row2">
+        <div className="card">
+          <h3>Score history</h3>
+          <p className="sub">Every full 720 round, against the scores that qualify at world events</p>
+          <div className="legend">
+            <span><i className="lg-dot" />National</span>
+            <span><i className="lg-ring" />International</span>
+            <span><i className="lg-line" />Form · mean of the latest 4</span>
+            <span><i className="lg-dash" />World qualifying score</span>
+          </div>
+          <ScoreHistory results={category.results} formLine={stats?.form_line ?? []}
+            worldLines={category.world_lines} filter={filter} best={stats?.best_all ?? null} />
+        </div>
+        <div className="card">
+          <h3>Arrow average</h3>
+          <p className="sub">Where the average arrow lands, by stage</p>
+          <ArrowTarget qual={stats?.qual_arrow_avg?.value ?? null} roundRobin={rr?.arrow_avg?.value ?? null}
+            matches={e?.arrow_avg?.value ?? null} setOnly={e?.set_points_only ?? 0} />
+        </div>
+      </section>
+
+      <section className="row1">
+        <div className="card">
+          <h3>Results</h3>
+          <p className="sub">Qualification rank → where they finished{filter !== "all" ? "" : ` · ${DASH} means none on record`}</p>
+          <ResultsTable rows={category.results.filter((r) => r.filters.includes(filter))} />
+        </div>
+      </section>
+    </>
+  );
 }
