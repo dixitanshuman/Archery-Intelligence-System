@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { useDoc } from "../lib/api";
 import { matchArchers } from "../lib/search";
@@ -9,6 +9,7 @@ export function SearchBox({ big = false }: { big?: boolean }) {
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const navigate = useNavigate();
+  const uid = useId();
   const results = useMemo(() => (data ? matchArchers(data, query) : []), [data, query]);
   const go = (id: string) => { setQuery(""); navigate(`/archer/${encodeURIComponent(id)}`); };
 
@@ -16,7 +17,8 @@ export function SearchBox({ big = false }: { big?: boolean }) {
     <div className={`search${big ? " big" : ""}`}>
       <input
         type="search" placeholder="Find an archer: name or AAI id" aria-label="Find an archer"
-        role="combobox" aria-expanded={results.length > 0} aria-controls="search-results" aria-autocomplete="list"
+        role="combobox" aria-expanded={results.length > 0} aria-controls={`${uid}-results`} aria-autocomplete="list"
+        aria-activedescendant={results.length > 0 ? `${uid}-option-${active}` : undefined}
         value={query}
         onChange={(e) => { setQuery(e.target.value); setActive(0); }}
         onKeyDown={(e) => {
@@ -27,10 +29,10 @@ export function SearchBox({ big = false }: { big?: boolean }) {
         }}
       />
       {results.length > 0 && (
-        <ul id="search-results" role="listbox">
+        <ul id={`${uid}-results`} role="listbox">
           {results.map((a, i) => (
-            <li key={a.id}>
-              <button type="button" role="option" aria-selected={i === active}
+            <li key={a.id} role="presentation">
+              <button type="button" id={`${uid}-option-${i}`} role="option" aria-selected={i === active}
                 onMouseDown={(e) => e.preventDefault()} onClick={() => go(a.id)}>
                 <span>{a.name}{a.vbf && <span className="badge">VBF</span>}</span>
                 <small>{a.state ? `${a.state} · ` : ""}{a.id}</small>
