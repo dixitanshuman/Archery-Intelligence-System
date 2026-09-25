@@ -1725,4 +1725,10 @@ cd webapp && npm install && npm run dev:netlify        # http://localhost:8888
 ```
 
 In development the sign-in code is printed in the server log, never emailed.
+
+While the pages are being tested, sign-in is switched off on this machine:
+`AUTH_MODE=off` in `webapp/.env` lets every page load without a code, and the
+bar reads "Sign-in off · local testing". It works only under `netlify dev` and
+fails every request anywhere else. Delete that line to bring sign-in back; it
+must be gone before the site goes live.
 Every number is computed by `webapp_publisher/`; the site only displays it.

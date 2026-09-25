@@ -85,4 +85,7 @@ export class FakeDocStore implements DocStore {
   async fetch(sessionId: string, kind: string, key: string, filter: string) {
     return { ok: this.live.has(sessionId), hit: this.docs.get(`${kind}|${key}|${filter}`) ?? null };
   }
+  async fetchOpen(kind: string, key: string, filter: string) {
+    return this.docs.get(`${kind}|${key}|${filter}`) ?? null;
+  }
 }

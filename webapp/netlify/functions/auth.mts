@@ -4,6 +4,7 @@ import { getPool } from "../lib/db";
 import { isJsonContentType, jsonResponse } from "../lib/http";
 import { mailerFromEnv, type Mailer } from "../lib/mail";
 import { PgAuthStore } from "../lib/pg-store";
+import { signInOff } from "../lib/testing";
 
 function need(name: string): string {
   const value = process.env[name];
@@ -41,6 +42,7 @@ export default async (req: Request, context: Context): Promise<Response> => {
   const meta = { ip: IP.test(context.ip ?? "") ? context.ip : null, userAgent: req.headers.get("user-agent") };
   try {
     if (path === "/api/auth/session" && req.method === "GET") {
+      if (signInOff()) return jsonResponse(200, { email: null, expires_at: null, testing: true });
       return send(await currentSession(deps(), req.headers.get("cookie")));
     }
     if (req.method !== "POST") return jsonResponse(405, { error: "method" });

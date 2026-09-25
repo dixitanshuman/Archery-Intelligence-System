@@ -120,11 +120,21 @@ const DOC_SQL = `
             from webapp.documents d
            where d.kind = $1 and d.key = $2 and d.filter = $3) as hit`;
 
+const OPEN_DOC_SQL = `
+  select d.doc::text as doc, d.run_id as run
+    from webapp.documents d
+   where d.kind = $1 and d.key = $2 and d.filter = $3`;
+
 export class PgDocStore implements DocStore {
   constructor(private readonly db: Queryable) {}
 
   async fetch(sessionId: string, kind: string, key: string, filter: string): Promise<{ ok: boolean; hit: DocHit | null }> {
     const { rows } = await this.db.query(DOC_SQL, [kind, key, filter, sessionId]);
     return { ok: rows[0].ok, hit: rows[0].hit };
+  }
+
+  async fetchOpen(kind: string, key: string, filter: string): Promise<DocHit | null> {
+    const { rows } = await this.db.query(OPEN_DOC_SQL, [kind, key, filter]);
+    return rows[0] ? { doc: rows[0].doc, run: Number(rows[0].run) } : null;
   }
 }

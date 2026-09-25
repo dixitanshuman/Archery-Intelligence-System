@@ -33,4 +33,6 @@ export interface DocHit { doc: string; run: number }
 export interface DocStore {
   /** One query: is the session live, and the document if it exists. */
   fetch(sessionId: string, kind: string, key: string, filter: string): Promise<{ ok: boolean; hit: DocHit | null }>;
+  /** The document with no session check: only for sign-in switched off in local testing. */
+  fetchOpen(kind: string, key: string, filter: string): Promise<DocHit | null>;
 }

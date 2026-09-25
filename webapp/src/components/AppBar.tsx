@@ -4,7 +4,7 @@ import { Brand } from "./Brand";
 import { SearchBox } from "./SearchBox";
 import { ThemeSwitch } from "./ThemeSwitch";
 
-export function AppBar({ expiresAt }: { expiresAt: string }) {
+export function AppBar({ expiresAt, testing }: { expiresAt: string | null; testing: boolean }) {
   return (
     <header className="bar">
       <Brand />
@@ -14,9 +14,15 @@ export function AppBar({ expiresAt }: { expiresAt: string }) {
       <div className="bar-tools">
         <SearchBox />
         <ThemeSwitch />
-        <span className="session" title="Sessions last 30 days from sign-in">
-          <i />Session ends {fmtDayMonth(expiresAt)}
-        </span>
+        {testing ? (
+          <span className="session" title="Sign-in is switched off on this machine for testing">
+            <i />Sign-in off · local testing
+          </span>
+        ) : expiresAt && (
+          <span className="session" title="Sessions last 30 days from sign-in">
+            <i />Session ends {fmtDayMonth(expiresAt)}
+          </span>
+        )}
       </div>
     </header>
   );

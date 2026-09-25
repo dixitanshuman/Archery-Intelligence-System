@@ -14,7 +14,7 @@ function Shell() {
   if (session.status === "out") return <Navigate to={signInPath(location)} replace />;
   return (
     <>
-      <AppBar expiresAt={session.expiresAt} />
+      <AppBar expiresAt={session.expiresAt} testing={session.testing} />
       <main className="page"><Outlet /></main>
     </>
   );

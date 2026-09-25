@@ -44,6 +44,8 @@ def write_devenv(target: Path = DEV_ENV) -> Path:
         "CODE_SECRET": existing.get("CODE_SECRET") or token_urlsafe(32),
         "MAIL_MODE": "console",
     }
+    if existing.get("AUTH_MODE"):           # sign-in switched off for local testing stays off
+        values["AUTH_MODE"] = existing["AUTH_MODE"]
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text("# Written by `python -m webapp_publisher devenv`. Local development only.\n"
                       + "".join(f"{k}={v}\n" for k, v in values.items()), encoding="utf-8")

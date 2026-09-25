@@ -40,6 +40,14 @@ describe("GET /api/doc", () => {
   it("is 404 for a document that does not exist", async () => {
     expect((await get("/api/doc/archer/AAI-0000", { cookie: cookie(LIVE) })).status).toBe(404);
   });
+  it("serves without a session only when sign-in is switched off for local testing", async () => {
+    const open = (path: string) => getDocument({ ...deps, signInOff: true }, new Request(`http://localhost${path}`));
+    const res = await open("/api/doc/archer/AAI-2416");
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe('{"aai_id":"AAI-2416"}');
+    expect((await open("/api/doc/archer/AAI-0000")).status).toBe(404);
+    expect((await open("/api/doc/secrets/x")).status).toBe(400);
+  });
   it("is 400 for an unknown kind or filter", async () => {
     expect((await get("/api/doc/secrets/x", { cookie: cookie(LIVE) })).status).toBe(400);
     expect((await get("/api/doc/archer/AAI-2416?filter=everything", { cookie: cookie(LIVE) })).status).toBe(400);
