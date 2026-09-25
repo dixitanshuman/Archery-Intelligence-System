@@ -108,6 +108,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, [tabindex]:focus-vis
 .lg-line { width: 16px; height: 3px; background: var(--series); border-radius: 2px; }
 .lg-dash { width: 16px; border-top: 2px dashed var(--world); }
 .lg-zero { width: 16px; border-top: 2px solid var(--card-ink); opacity: .7; }
+.lg-lead { width: 16px; height: 3px; background: var(--lead); border-radius: 2px; }
+.lg-t8 { width: 16px; border-top: 2px dashed var(--ink2); }
+.lg-led, .lg-behind { width: 12px; height: 10px; }
+.lg-led { background: var(--series); opacity: .45; }
+.lg-behind { background: var(--lead); opacity: .4; }
 
 /* chart marks */
 .chart text { font-family: var(--body); }
@@ -127,6 +132,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, [tabindex]:focus-vis
 .tip text { fill: var(--card-ink); font-size: 12px; }
 .tip .tip-strong { font-weight: 700; }
 .empty { color: var(--ink2); font-size: 13px; padding: 24px 0; margin: 0; }
+.athl { fill: none; stroke: var(--series); stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
+.restl { fill: none; stroke: var(--lead); stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
+.t8l { fill: none; stroke: var(--ink2); stroke-width: 1.4; stroke-dasharray: 4 4; }
+.band-led { fill: var(--series); opacity: .22; }
+.band-behind { fill: var(--lead); opacity: .18; }
 
 /* target */
 .tgt { display: flex; gap: 18px; align-items: center; }

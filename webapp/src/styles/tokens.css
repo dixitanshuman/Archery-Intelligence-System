@@ -2,7 +2,7 @@
   color-scheme: dark;
   --bg: #070B14; --card: #0E1524; --card-ink: #F3F5FA; --line: rgba(255,255,255,.08);
   --ink: #F3F5FA; --ink2: #8D98B1; --on-bg2: #8D98B1;
-  --accent: #FFC400; --kicker: #FFC400; --series: #FFC400;
+  --accent: #FFC400; --kicker: #FFC400; --series: #FFC400; --lead: #6CB6FF;
   --grid: rgba(255,255,255,.07); --world: rgba(255,255,255,.38); --world-t: #B3BDD2;
   --track: rgba(255,255,255,.10); --chip-line: rgba(255,255,255,.14); --chip-ink: #C9D1E3;
   --nav: #8D98B1; --nav-on: #FFC400; --me: rgba(255,196,0,.10);
@@ -17,7 +17,7 @@
   color-scheme: light;
   --bg: #041532; --card: #FFFFFF; --card-ink: #0A1F4D; --line: rgba(10,31,77,.12);
   --ink: #FFFFFF; --ink2: #5D6D8E; --on-bg2: #B9CBF0;
-  --accent: #FFD200; --kicker: #FFD200; --series: #0B5ED7;
+  --accent: #FFD200; --kicker: #FFD200; --series: #0B5ED7; --lead: #A86B00;
   --grid: #E7ECF4; --world: #8E99AF; --world-t: #5D6D8E;
   --track: #E4EAF3; --chip-line: rgba(255,255,255,.28); --chip-ink: #DCE6FF;
   --nav: #B9CBF0; --nav-on: #FFFFFF; --me: #FFF6CC;

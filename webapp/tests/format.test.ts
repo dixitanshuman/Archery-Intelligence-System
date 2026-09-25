@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DASH, fmtArrow, fmtDate, fmtGap, fmtPct, fmtScore, ordinal, safeNext, worldLevel } from "../src/lib/format";
+import { DASH, fmtArrow, fmtDate, fmtGap, fmtPct, fmtScore, gapPhrase, ordinal, safeNext, worldLevel } from "../src/lib/format";
 import { matchArchers } from "../src/lib/search";
 
 describe("format", () => {
@@ -43,6 +43,14 @@ describe("format", () => {
     expect(fmtGap(-3.33)).toBe("−3.3");
     expect(fmtGap(17.38)).toBe("+17.4");
     expect(fmtGap(null)).toBe(DASH);
+  });
+  it("puts a gap to the leader into words", () => {
+    expect(gapPhrase(3)).toBe("led by 3");
+    expect(gapPhrase(0)).toBe("tied for the lead");
+    expect(gapPhrase(-0.04)).toBe("tied for the lead");
+    expect(gapPhrase(-10.33)).toBe("10.3 behind the leader");
+    expect(gapPhrase(null)).toBe(DASH);
+    expect(gapPhrase(undefined)).toBe(DASH);
   });
 });
 

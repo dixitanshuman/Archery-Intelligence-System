@@ -1,6 +1,7 @@
 import { useParams, useSearchParams } from "react-router";
 import { ArrowTarget } from "../charts/ArrowTarget";
 import { GapHistory } from "../charts/GapHistory";
+import { LeaderLines } from "../charts/LeaderLines";
 import { ScoreHistory } from "../charts/ScoreHistory";
 import { FilterBar } from "../components/FilterBar";
 import { RatingBlock } from "../components/RatingBlock";
@@ -10,6 +11,13 @@ import { useDoc } from "../lib/api";
 import { DASH, fmtArrow, fmtDate, fmtGap, fmtPct, fmtScore } from "../lib/format";
 import type { ArcherDoc } from "../types";
 import { NotFound } from "./NotFound";
+
+const HEADINGS: Record<string, string> = {
+  score: "Score history",
+  field: "Score and the leader",
+  leader: "Gap to the leader",
+  top8: "Against the top 8",
+};
 
 export function Archer() {
   const { aai } = useParams();
@@ -32,8 +40,8 @@ export function Archer() {
     : g.leader === null ? `${g.n} competition${g.n === 1 ? "" : "s"} in 2 years · needs 3`
     : `led ${g.led} of ${g.n} · last 2 years`;
   const chartParam = params.get("chart");
-  const view = chartParam === "leader" || chartParam === "top8" ? chartParam : "score";
-  const gapMedian = (view === "leader" ? g?.leader : g?.top8) ?? null;
+  const view = chartParam === "leader" || chartParam === "top8" || chartParam === "field" ? chartParam : "score";
+  const gapMedian = view === "leader" ? g?.leader ?? null : view === "top8" ? g?.top8 ?? null : null;
 
   const update = (changes: Record<string, string | null>) => {
     const next = new URLSearchParams(params);
@@ -101,9 +109,9 @@ export function Archer() {
 
       <section className="row2">
         <div className="card">
-          <h3>{view === "score" ? "Score history" : view === "leader" ? "Gap to the leader" : "Against the top 8"}</h3>
+          <h3>{HEADINGS[view]}</h3>
           <div className="switch" role="group" aria-label="Chart">
-            {([["score", "Score"], ["leader", "Gap to leader"], ["top8", "vs top 8"]] as const).map(([key, label]) => (
+            {([["score", "Score"], ["field", "vs leader"], ["leader", "Gap to leader"], ["top8", "vs top 8"]] as const).map(([key, label]) => (
               <button key={key} type="button" className="pill" aria-pressed={view === key}
                 onClick={() => update({ chart: key === "score" ? null : key })}>{label}</button>
             ))}
@@ -119,6 +127,18 @@ export function Archer() {
               </div>
               <ScoreHistory results={category.results} formLine={stats?.form_line ?? []}
                 worldLines={category.world_lines} filter={filter} best={stats?.best_all ?? null} />
+            </>
+          ) : view === "field" ? (
+            <>
+              <p className="sub">Their score against the best score of everyone else in the same field, shaded where they led or trailed</p>
+              <div className="legend">
+                <span><i className="lg-line" />{data.name}</span>
+                <span><i className="lg-lead" />Leader · the runner-up when they led</span>
+                <span><i className="lg-t8" />Top-8 average</span>
+                <span><i className="lg-led" />Led</span>
+                <span><i className="lg-behind" />Behind</span>
+              </div>
+              <LeaderLines results={category.results} filter={filter} />
             </>
           ) : (
             <>

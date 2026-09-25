@@ -37,6 +37,7 @@ export interface ResultRow {
   finish: number | null; medal: string | null; source: string | null; page: number | null;
   single_distance: boolean; first_distance: number | null; below_floor: boolean;
   gap_leader: number | null; gap_top8: number | null;
+  best_other: number | null; top8_mean: number | null;
 }
 export interface WorldLine { label: string; score: number }
 export interface ArcherCategory {

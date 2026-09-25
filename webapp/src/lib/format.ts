@@ -23,6 +23,14 @@ export function fmtGap(v: number | null | undefined): string {
   return `${v > 0 ? "+" : "−"}${text}`;
 }
 
+/** A gap to the leader in words: "led by 3", "tied for the lead", "10.3 behind the leader". */
+export function gapPhrase(v: number | null | undefined): string {
+  if (missing(v)) return DASH;
+  const text = fmtScore(Math.abs(v));
+  if (text === "0" || text === "0.0") return "tied for the lead";
+  return v > 0 ? `led by ${text}` : `${text} behind the leader`;
+}
+
 export function fmtDate(iso: string): string {
   const [y, m, d] = iso.slice(0, 10).split("-").map(Number);
   return `${d} ${MONTHS[m - 1]} ${y}`;
