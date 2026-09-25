@@ -8,7 +8,7 @@ function Score({ r }: { r: ResultRow }) {
 }
 
 function Gap({ r }: { r: ResultRow }) {
-  if (r.gap_leader === null) return <>{DASH}</>;
+  if (r.gap_leader == null) return <>{DASH}</>;
   return <><b>{fmtGap(r.gap_leader)}</b><div className="dt">top 8 {fmtGap(r.gap_top8)}</div></>;
 }
 

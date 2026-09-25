@@ -33,6 +33,7 @@ export function Archer() {
     : `led ${g.led} of ${g.n} · last 2 years`;
   const chartParam = params.get("chart");
   const view = chartParam === "leader" || chartParam === "top8" ? chartParam : "score";
+  const gapMedian = (view === "leader" ? g?.leader : g?.top8) ?? null;
 
   const update = (changes: Record<string, string | null>) => {
     const next = new URLSearchParams(params);
@@ -100,7 +101,7 @@ export function Archer() {
 
       <section className="row2">
         <div className="card">
-          <h3>Score history</h3>
+          <h3>{view === "score" ? "Score history" : view === "leader" ? "Gap to the leader" : "Against the top 8"}</h3>
           <div className="switch" role="group" aria-label="Chart">
             {([["score", "Score"], ["leader", "Gap to leader"], ["top8", "vs top 8"]] as const).map(([key, label]) => (
               <button key={key} type="button" className="pill" aria-pressed={view === key}
@@ -128,10 +129,10 @@ export function Archer() {
                 <span><i className="lg-dot" />National</span>
                 <span><i className="lg-ring" />International</span>
                 <span><i className="lg-zero" />{view === "leader" ? "Leader" : "Top-8 average"}</span>
-                <span><i className="lg-dash" />Median · last 2 years</span>
+                {gapMedian !== null && <span><i className="lg-dash" />Median · last 2 years</span>}
               </div>
               <GapHistory results={category.results} filter={filter} measure={view}
-                median={(view === "leader" ? g?.leader : g?.top8) ?? null} />
+                median={gapMedian} />
             </>
           )}
         </div>

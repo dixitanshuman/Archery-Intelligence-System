@@ -23,7 +23,7 @@ export function GapHistory({ results, filter, measure, median }: {
   const [active, setActive] = useState<number | null>(null);
   useEffect(() => { setActive(null); }, [filter, results, measure]);
   const value = (r: ResultRow) => (measure === "leader" ? r.gap_leader : r.gap_top8);
-  const points = results.filter((r) => r.filters.includes(filter) && value(r) !== null);
+  const points = results.filter((r) => r.filters.includes(filter) && value(r) != null);
   if (points.length === 0) return <p className="empty">No competition with a field of 8 or more for this filter.</p>;
 
   // Axis extents and label positions only: layout, not a statistic shown to anyone.

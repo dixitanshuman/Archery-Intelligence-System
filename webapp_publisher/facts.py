@@ -418,7 +418,7 @@ def build_round_robin(rows: Iterable[dict]) -> list[RoundRobinMatch]:
 
 
 def load_facts() -> Facts:
-    """Read the archive once. About a second on the 2026-09 archive."""
+    """Read the archive once. About two seconds on the 2026-09 archive."""
     national_rows = fetch_all(NATIONAL_PLACINGS_SQL)
     fields = build_fields(fetch_all(NATIONAL_FIELDS_SQL), fetch_all(INTERNATIONAL_FIELDS_SQL))
     return Facts(
