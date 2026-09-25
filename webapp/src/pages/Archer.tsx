@@ -1,12 +1,13 @@
 import { useParams, useSearchParams } from "react-router";
 import { ArrowTarget } from "../charts/ArrowTarget";
+import { GapHistory } from "../charts/GapHistory";
 import { ScoreHistory } from "../charts/ScoreHistory";
 import { FilterBar } from "../components/FilterBar";
 import { RatingBlock } from "../components/RatingBlock";
 import { ResultsTable } from "../components/ResultsTable";
 import { StatTile } from "../components/StatTile";
 import { useDoc } from "../lib/api";
-import { DASH, fmtArrow, fmtDate, fmtPct, fmtScore } from "../lib/format";
+import { DASH, fmtArrow, fmtDate, fmtGap, fmtPct, fmtScore } from "../lib/format";
 import type { ArcherDoc } from "../types";
 import { NotFound } from "./NotFound";
 
@@ -26,6 +27,12 @@ export function Archer() {
   const stats = category.stats[filter];
   const e = stats?.elimination ?? null;
   const rr = stats?.round_robin ?? null;
+  const g = stats?.gap ?? null;
+  const gapSub = !g ? "none measured in the last 2 years"
+    : g.leader === null ? `${g.n} competition${g.n === 1 ? "" : "s"} in 2 years · needs 3`
+    : `led ${g.led} of ${g.n} · last 2 years`;
+  const chartParam = params.get("chart");
+  const view = chartParam === "leader" || chartParam === "top8" ? chartParam : "score";
 
   const update = (changes: Record<string, string | null>) => {
     const next = new URLSearchParams(params);
@@ -82,6 +89,9 @@ export function Archer() {
           sub={stats?.recent_avg ? `latest ${stats.recent_avg.n} round${stats.recent_avg.n === 1 ? "" : "s"}` : undefined} />
         <StatTile label="Qual. arrow avg" value={fmtArrow(stats?.qual_arrow_avg?.value)}
           sub={stats?.qual_arrow_avg ? `${stats.qual_arrow_avg.rounds} rounds · last 12 months` : "no round in 12 months"} />
+        <StatTile label="Gap to leader" value={fmtGap(g?.leader)} sub={gapSub} />
+        <StatTile label="vs top 8" value={fmtGap(g?.top8)}
+          sub={g && g.top8 !== null ? `median of ${g.n} · last 2 years` : gapSub} />
         <StatTile label="Elimination" value={fmtPct(e?.win_pct)} unit="%"
           sub={e ? `${e.wins}–${e.losses}${e.win_pct === null ? " · win % from 6 matches" : ""}${e.shoot_offs ? ` · shoot-offs ${e.shoot_off_wins}/${e.shoot_offs}` : ""}` : "no matches"} />
         <StatTile label="Round robin" value={fmtPct(rr?.win_pct)} unit="%"
@@ -91,15 +101,39 @@ export function Archer() {
       <section className="row2">
         <div className="card">
           <h3>Score history</h3>
-          <p className="sub">Every full 720 round, against the scores that qualify at world events</p>
-          <div className="legend">
-            <span><i className="lg-dot" />National</span>
-            <span><i className="lg-ring" />International</span>
-            <span><i className="lg-line" />Form · mean of the latest 4</span>
-            <span><i className="lg-dash" />World qualifying score</span>
+          <div className="switch" role="group" aria-label="Chart">
+            {([["score", "Score"], ["leader", "Gap to leader"], ["top8", "vs top 8"]] as const).map(([key, label]) => (
+              <button key={key} type="button" className="pill" aria-pressed={view === key}
+                onClick={() => update({ chart: key === "score" ? null : key })}>{label}</button>
+            ))}
           </div>
-          <ScoreHistory results={category.results} formLine={stats?.form_line ?? []}
-            worldLines={category.world_lines} filter={filter} best={stats?.best_all ?? null} />
+          {view === "score" ? (
+            <>
+              <p className="sub">Every full 720 round, against the scores that qualify at world events</p>
+              <div className="legend">
+                <span><i className="lg-dot" />National</span>
+                <span><i className="lg-ring" />International</span>
+                <span><i className="lg-line" />Form · mean of the latest 4</span>
+                <span><i className="lg-dash" />World qualifying score</span>
+              </div>
+              <ScoreHistory results={category.results} formLine={stats?.form_line ?? []}
+                worldLines={category.world_lines} filter={filter} best={stats?.best_all ?? null} />
+            </>
+          ) : (
+            <>
+              <p className="sub">{view === "leader"
+                ? "Points from the best other score in the same field; above 0 means they led"
+                : "Points from the mean of the field's top 8 scores; above 0 means ahead of it"}</p>
+              <div className="legend">
+                <span><i className="lg-dot" />National</span>
+                <span><i className="lg-ring" />International</span>
+                <span><i className="lg-zero" />{view === "leader" ? "Leader" : "Top-8 average"}</span>
+                <span><i className="lg-dash" />Median · last 2 years</span>
+              </div>
+              <GapHistory results={category.results} filter={filter} measure={view}
+                median={(view === "leader" ? g?.leader : g?.top8) ?? null} />
+            </>
+          )}
         </div>
         <div className="card">
           <h3>Arrow average</h3>

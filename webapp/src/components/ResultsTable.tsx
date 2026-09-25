@@ -1,10 +1,15 @@
-import { DASH, fmtDate, fmtScore, ordinal } from "../lib/format";
+import { DASH, fmtDate, fmtGap, fmtScore, ordinal } from "../lib/format";
 import type { ResultRow } from "../types";
 
 function Score({ r }: { r: ResultRow }) {
   if (r.single_distance) return <span className="muted">{r.first_distance ?? DASH} · one distance</span>;
   if (r.below_floor) return <span className="muted">{fmtScore(r.score)} · below 400</span>;
   return <b>{fmtScore(r.score)}{r.rounds > 1 && <span className="calc">avg of {r.rounds}</span>}</b>;
+}
+
+function Gap({ r }: { r: ResultRow }) {
+  if (r.gap_leader === null) return <>{DASH}</>;
+  return <><b>{fmtGap(r.gap_leader)}</b><div className="dt">top 8 {fmtGap(r.gap_top8)}</div></>;
 }
 
 function Finish({ r }: { r: ResultRow }) {
@@ -18,7 +23,7 @@ export function ResultsTable({ rows }: { rows: ResultRow[] }) {
     <div className="table-wrap">
       <table>
         <thead>
-          <tr><th>Competition</th><th className="n">Score</th><th>Rank → Finish</th><th>Source</th></tr>
+          <tr><th>Competition</th><th className="n">Score</th><th className="n" title="Points from the best other score in the same field; positive means they led">vs leader</th><th>Rank → Finish</th><th>Source</th></tr>
         </thead>
         <tbody>
           {rows.map((r, i) => (
@@ -28,6 +33,7 @@ export function ResultsTable({ rows }: { rows: ResultRow[] }) {
                 <div className="dt">{fmtDate(r.day)} · {r.archive === "national" ? "National" : "International"}</div>
               </td>
               <td className="n"><Score r={r} /></td>
+              <td className="n"><Gap r={r} /></td>
               <td>
                 {r.rank ? <>Q{r.rank}{r.rank_calculated && <span className="calc" title="Calculated: the page printed no rank">calc.</span>}</> : DASH}
                 {" → "}<Finish r={r} />

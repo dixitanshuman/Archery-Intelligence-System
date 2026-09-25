@@ -28,6 +28,7 @@ export interface Stats {
   qual_arrow_avg: { value: number; rounds: number } | null;
   elimination: Elimination | null;
   round_robin: RoundRobin | null;
+  gap: { leader: number | null; top8: number | null; led: number; n: number } | null;
   form_line: FormPoint[];
 }
 export interface ResultRow {
@@ -35,6 +36,7 @@ export interface ResultRow {
   filters: string[]; score: number | null; rounds: number; rank: number | null; rank_calculated: boolean;
   finish: number | null; medal: string | null; source: string | null; page: number | null;
   single_distance: boolean; first_distance: number | null; below_floor: boolean;
+  gap_leader: number | null; gap_top8: number | null;
 }
 export interface WorldLine { label: string; score: number }
 export interface ArcherCategory {

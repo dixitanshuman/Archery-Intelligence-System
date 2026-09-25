@@ -15,6 +15,14 @@ export function fmtArrow(v: number | null | undefined): string {
   return missing(v) ? DASH : v.toFixed(2);
 }
 
+/** A signed gap: "+4", "0", "−9" (a true minus sign), one decimal when not whole. */
+export function fmtGap(v: number | null | undefined): string {
+  if (missing(v)) return DASH;
+  const text = fmtScore(Math.abs(v));
+  if (text === "0" || text === "0.0") return "0";
+  return `${v > 0 ? "+" : "−"}${text}`;
+}
+
 export function fmtDate(iso: string): string {
   const [y, m, d] = iso.slice(0, 10).split("-").map(Number);
   return `${d} ${MONTHS[m - 1]} ${y}`;

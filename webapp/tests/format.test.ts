@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DASH, fmtArrow, fmtDate, fmtPct, fmtScore, ordinal, safeNext, worldLevel } from "../src/lib/format";
+import { DASH, fmtArrow, fmtDate, fmtGap, fmtPct, fmtScore, ordinal, safeNext, worldLevel } from "../src/lib/format";
 import { matchArchers } from "../src/lib/search";
 
 describe("format", () => {
@@ -34,6 +34,15 @@ describe("format", () => {
     expect(worldLevel(87.7)).toBe("Between world #8 and #3 level");
     expect(worldLevel(100)).toBe("At the world #1 level");
     expect(worldLevel(12)).toBe("Below the world #32 level");
+  });
+  it("signs a gap with a true minus and never shows -0", () => {
+    expect(fmtGap(-9)).toBe("−9");
+    expect(fmtGap(4)).toBe("+4");
+    expect(fmtGap(0)).toBe("0");
+    expect(fmtGap(-0.04)).toBe("0");
+    expect(fmtGap(-3.33)).toBe("−3.3");
+    expect(fmtGap(17.38)).toBe("+17.4");
+    expect(fmtGap(null)).toBe(DASH);
   });
 });
 
