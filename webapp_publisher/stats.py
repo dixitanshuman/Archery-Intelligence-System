@@ -6,8 +6,10 @@ Nothing to show is None, which the site draws as "—", never 0.
 
 from __future__ import annotations
 
+from collections import defaultdict
 from datetime import date, timedelta
-from statistics import fmean, median
+from itertools import combinations
+from statistics import fmean, median, stdev
 from typing import Iterable, Sequence
 
 from webapp_publisher.facts import Match, Round, RoundRobinMatch
@@ -19,6 +21,19 @@ MIN_MATCHES_FOR_WIN_PCT = 6
 MIN_COMPETITIONS_FOR_GAP = 3
 #: The gap tiles look back as far as the rating does.
 GAP_YEARS = 2
+#: A per-year rate needs this many rounds over this many months; below it the observed change stands.
+MIN_ROUNDS_FOR_TREND = 6
+MIN_MONTHS_FOR_TREND = 12.0
+MIN_ROUNDS_FOR_CHANGE = 4
+MIN_ROUNDS_FOR_CONSISTENCY = 4
+CONSISTENCY_WINDOW = 12
+TOP_OPPONENTS = 5
+TOP_NATIONS = 10
+#: Bracket rounds in the order a draw runs them. Place matches (5th-6th and below) are
+#: grouped, and a trial's lower bracket is its own row.
+ROUND_ORDER = ("R128", "R64", "R32", "R16", "Quarter", "Semi", "Final", "3rd-4th")
+PLACE_MATCHES = "Place matches"
+LOWER_BRACKET = "Lower bracket"
 
 
 def window_start(today: date, years: int = GAP_YEARS) -> date:
@@ -99,8 +114,110 @@ def gap(counted: Sequence[Round], *, today: date) -> dict | None:
     }
 
 
+def trend(counted: Sequence[Round]) -> dict | None:
+    """Points per year by Theil-Sen, the median slope over every pair of rounds, which one
+    odd round cannot drag. Quoted only from 6 rounds spanning 12 months; otherwise the
+    change actually observed, first three rounds against the last three. Mirrors
+    archery_intel/analytics/metrics.py."""
+    if len(counted) < MIN_ROUNDS_FOR_CHANGE:
+        return None
+    first = counted[0].day
+    months = (counted[-1].day - first).days / 30.44
+    observed = fmean(r.score for r in counted[-3:]) - fmean(r.score for r in counted[:3])
+    per_year = None
+    if len(counted) >= MIN_ROUNDS_FOR_TREND and months >= MIN_MONTHS_FOR_TREND:
+        points = [((r.day - first).days / 365.25, r.score) for r in counted]
+        slopes = [(y2 - y1) / (x2 - x1) for (x1, y1), (x2, y2) in combinations(points, 2) if x2 != x1]
+        per_year = round(median(slopes), 1) if slopes else None
+    return {"per_year": per_year, "observed": round(observed, 1), "rounds": len(counted),
+            "months": round(months, 1)}
+
+
+def consistency(counted: Sequence[Round]) -> dict | None:
+    """The spread of the latest 12 scores: their standard deviation, and that as a share of the mean."""
+    latest = [r.score for r in counted[-CONSISTENCY_WINDOW:]]
+    if len(latest) < MIN_ROUNDS_FOR_CONSISTENCY:
+        return None
+    sd = stdev(latest)
+    return {"sd": round(sd, 1), "cv": round(100 * sd / fmean(latest), 2), "rounds": len(latest)}
+
+
+def conversion(counted: Sequence[Round]) -> dict | None:
+    """Where they finished against where they qualified. A positive move is places gained."""
+    moves = [r.rank - r.finish for r in counted if r.rank is not None and r.finish is not None]
+    if not moves:
+        return None
+    return {"n": len(moves), "better": sum(m > 0 for m in moves), "same": sum(m == 0 for m in moves),
+            "worse": sum(m < 0 for m in moves), "median_move": round(median(moves), 1)}
+
+
+def _round_group(name: str) -> str:
+    if name in ROUND_ORDER or name == LOWER_BRACKET:
+        return name
+    return PLACE_MATCHES
+
+
+def _record(matches: Sequence[Match]) -> tuple[int, int]:
+    wins = sum(m.won for m in matches)
+    return wins, len(matches) - wins
+
+
+def match_play(matches: Iterable[Match]) -> dict | None:
+    played = [m for m in matches if not m.walkover]
+    if not played:
+        return None
+    by_round = []
+    for name in (*ROUND_ORDER, PLACE_MATCHES, LOWER_BRACKET):
+        group = [m for m in played if _round_group(m.round) == name]
+        if group:
+            wins, losses = _record(group)
+            by_round.append({"round": name, "wins": wins, "losses": losses, "win_pct": _pct(wins, len(group))})
+    close = [m for m in played if m.close]
+    close_wins, close_losses = _record(close)
+    met: dict[str, list[Match]] = defaultdict(list)
+    for m in played:
+        if m.opponent is not None:
+            met[m.opponent_id or f"name:{m.opponent}"].append(m)
+    often = sorted((group for group in met.values() if len(group) >= 2),
+                   key=lambda g: (-len(g), -sum(m.won for m in g), g[0].opponent))[:TOP_OPPONENTS]
+    return {
+        "by_round": by_round,
+        "close": {"matches": len(close), "wins": close_wins, "losses": close_losses,
+                  "win_pct": _pct(close_wins, len(close))},
+        "opponents": [{"name": g[0].opponent, "id": g[0].opponent_id, "noc": g[0].opponent_noc,
+                       "wins": _record(g)[0], "losses": _record(g)[1]} for g in often],
+    }
+
+
+def abroad(rounds: Sequence[Round], matches: Sequence[Match]) -> dict | None:
+    """Results at world events: how many, where they qualified and finished, and the record by nation."""
+    world = [r for r in rounds if r.archive == "international"]
+    played = [m for m in matches if m.archive == "international" and not m.walkover]
+    if not world and not played:
+        return None
+    ranks = [r.rank for r in world if r.rank is not None]
+    finishes = [r.finish for r in world if r.finish is not None]
+    by_nation: dict[str, list[Match]] = defaultdict(list)
+    for m in played:
+        if m.opponent_noc:
+            by_nation[m.opponent_noc].append(m)
+    nations = sorted(by_nation.items(), key=lambda kv: (-len(kv[1]), -sum(m.won for m in kv[1]), kv[0]))
+    wins, losses = _record(played)
+    return {
+        "events": len({r.competition_id for r in world}),
+        "median_rank": round(median(ranks), 1) if ranks else None,
+        "best_rank": min(ranks) if ranks else None,
+        "best_finish": min(finishes) if finishes else None,
+        "matches": len(played), "wins": wins, "losses": losses, "win_pct": _pct(wins, len(played)),
+        "nations": [{"noc": noc, "wins": _record(ms)[0], "losses": _record(ms)[1]}
+                    for noc, ms in nations[:TOP_NATIONS]],
+    }
+
+
 def headline(rounds: Iterable[Round], matches: Iterable[Match],
              rr: Iterable[RoundRobinMatch], *, today: date) -> dict:
+    rounds = list(rounds)
+    matches = list(matches)
     counted = _counted(rounds)
     last_year = [r for r in counted if r.day > today - timedelta(days=365)]
     recent = counted[-RECENT_N:]
@@ -116,6 +233,8 @@ def headline(rounds: Iterable[Round], matches: Iterable[Match],
         "round_robin": round_robin(rr),
         "gap": gap(counted, today=today),
         "form_line": form_line(counted),
+        "trend": trend(counted), "consistency": consistency(counted), "conversion": conversion(counted),
+        "match_play": match_play(matches), "abroad": abroad(rounds, matches),
     }
 
 

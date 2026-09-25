@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date
 
 from webapp_publisher.facts import Match, Round, RoundRobinMatch
-from webapp_publisher.stats import by_filter, headline, window_start
+from webapp_publisher.stats import abroad, by_filter, consistency, conversion, headline, match_play, trend, window_start
 
 TODAY = date(2026, 9, 23)
 NRT = ("all", "national", "nrt")
@@ -119,3 +119,95 @@ def test_the_gap_follows_the_filter():
 def test_the_window_starts_the_same_day_two_years_back():
     assert window_start(date(2026, 9, 23)) == date(2024, 9, 23)
     assert window_start(date(2028, 2, 29)) == date(2026, 2, 28)
+
+
+def bout(won, rnd="R16", *, sf=None, sa=None, sets=True, opp=None, opp_id=None, noc=None,
+         archive="national", filters=NRT, walkover=False):
+    return Match(aai_id="A", archive=archive, competition_id="n:1", day=TODAY, category="RM70",
+                 filters=filters, round=rnd, won=won, shoot_off=False, walkover=walkover,
+                 points=None, arrows=None, competition="C", opponent=opp, opponent_id=opp_id,
+                 opponent_noc=noc, score_for=sf, score_against=sa, sets=sets)
+
+
+def placed(day, rank, finish, *, archive="national", filters=NRT):
+    kind = "n" if archive == "national" else "w"
+    return Round(aai_id="A", archive=archive, event_id=f"{kind}:{day}", competition_id=f"{kind}:{day}",
+                 competition=f"C {day}", day=date.fromisoformat(day), category="RM70", filters=filters,
+                 score=680.0, rounds=1, rank=rank, finish=finish)
+
+
+SIX = [("2025-01-10", 670.0), ("2025-03-01", 673.0), ("2025-06-12", 678.0),
+       ("2025-10-27", 677.0), ("2026-01-25", 688.0), ("2026-05-15", 682.0)]
+
+
+def test_trend_is_a_theil_sen_rate_from_six_rounds_over_a_year():
+    assert trend([rnd(d, s) for d, s in SIX]) == {"per_year": 9.1, "observed": 8.7, "rounds": 6, "months": 16.1}
+
+
+def test_below_six_rounds_the_trend_is_the_observed_change_only():
+    assert trend([rnd(d, s) for d, s in SIX[1:]]) == {"per_year": None, "observed": 6.3, "rounds": 5, "months": 14.5}
+    assert trend([rnd(d, s) for d, s in SIX[:3]]) is None
+
+
+def test_consistency_is_the_spread_of_the_latest_twelve():
+    four = [rnd(f"2026-0{i + 1}-10", s) for i, s in enumerate([680.0, 684.0, 676.0, 690.0])]
+    assert consistency(four) == {"sd": 6.0, "cv": 0.88, "rounds": 4}
+    assert consistency(four[:3]) is None
+    scores = [600.0, 680.0, 684.0, 676.0, 690.0, 681.0, 683.0, 679.0, 686.0, 682.0, 677.0, 688.0, 685.0]
+    thirteen = [rnd(f"20{25 + i // 12}-{i % 12 + 1:02d}-10", s) for i, s in enumerate(scores)]
+    assert consistency(thirteen) == {"sd": 4.3, "cv": 0.63, "rounds": 12}
+
+
+def test_conversion_counts_finishes_against_seeds():
+    rounds = [placed("2026-01-10", 1, 1), placed("2026-02-10", 4, 2), placed("2026-03-10", 2, 5),
+              placed("2026-04-10", 8, 8), placed("2026-05-10", 3, None)]
+    assert conversion(rounds) == {"n": 4, "better": 1, "same": 2, "worse": 1, "median_move": 0.0}
+    assert conversion([placed("2026-05-10", 3, None)]) is None
+
+
+def test_match_play_by_round_close_matches_and_opponents():
+    matches = [bout(True, "R16", sf=6, sa=4, opp="Arjun", opp_id="AAI-9"),
+               bout(True, "Quarter", sf=7, sa=1, opp="Arjun", opp_id="AAI-9"),
+               bout(False, "Semi", sf=5, sa=6, opp="Tarun", opp_id="AAI-7"),
+               bout(True, "R16", sf=6, sa=2, opp="Tarun", opp_id="AAI-7"),
+               bout(True, "Final", sf=6, sa=5, opp="Arjun", opp_id="AAI-9"),
+               bout(False, "5th-6th", sf=2, sa=6, opp="Neeraj", opp_id="AAI-5"),
+               bout(True, "Lower bracket", opp="Neeraj", opp_id="AAI-5"),
+               bout(True, "R16", walkover=True, opp="X", opp_id="AAI-1")]
+    play = match_play(matches)
+    assert play["by_round"] == [
+        {"round": "R16", "wins": 2, "losses": 0, "win_pct": None},
+        {"round": "Quarter", "wins": 1, "losses": 0, "win_pct": None},
+        {"round": "Semi", "wins": 0, "losses": 1, "win_pct": None},
+        {"round": "Final", "wins": 1, "losses": 0, "win_pct": None},
+        {"round": "Place matches", "wins": 0, "losses": 1, "win_pct": None},
+        {"round": "Lower bracket", "wins": 1, "losses": 0, "win_pct": None}]
+    assert play["close"] == {"matches": 3, "wins": 2, "losses": 1, "win_pct": None}
+    assert play["opponents"] == [
+        {"name": "Arjun", "id": "AAI-9", "noc": None, "wins": 3, "losses": 0},
+        {"name": "Neeraj", "id": "AAI-5", "noc": None, "wins": 1, "losses": 1},
+        {"name": "Tarun", "id": "AAI-7", "noc": None, "wins": 1, "losses": 1}]
+    assert match_play([bout(True, walkover=True)]) is None
+
+
+def test_abroad_summarises_world_events_and_nations():
+    rounds = [placed("2025-06-10", 5, 9, archive="international", filters=WC),
+              placed("2025-07-10", 12, None, archive="international", filters=WC),
+              placed("2025-08-10", 20, 17, archive="international", filters=WC),
+              placed("2025-09-10", 1, 1)]
+    matches = [bout(True, archive="international", filters=WC, opp="Kim", noc="KOR"),
+               bout(False, archive="international", filters=WC, opp="Lee", noc="KOR"),
+               bout(False, archive="international", filters=WC, opp="Kim", noc="KOR"),
+               bout(True, archive="international", filters=WC, opp="Ellison", noc="USA"),
+               bout(True, "Final")]
+    assert abroad(rounds, matches) == {
+        "events": 3, "median_rank": 12, "best_rank": 5, "best_finish": 9,
+        "matches": 4, "wins": 2, "losses": 2, "win_pct": None,
+        "nations": [{"noc": "KOR", "wins": 1, "losses": 2}, {"noc": "USA", "wins": 1, "losses": 0}]}
+    assert abroad([placed("2025-09-10", 1, 1)], [bout(True, "Final")]) is None
+
+
+def test_the_headline_block_carries_the_new_numbers():
+    block = headline([rnd(d, s) for d, s in SIX], [], [], today=TODAY)
+    assert {"trend", "consistency", "conversion", "match_play", "abroad"} <= set(block)
+    assert block["trend"]["per_year"] == 9.1 and block["match_play"] is None and block["abroad"] is None
