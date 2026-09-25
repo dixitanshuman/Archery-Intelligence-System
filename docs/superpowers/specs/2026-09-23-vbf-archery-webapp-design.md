@@ -131,7 +131,7 @@ minimum:
 | Best score | The last 12 months, and all-time |
 | Recent average | The latest 4 rounds |
 | Trend | Points per year, Theil–Sen. Shown only with 6+ rounds spanning 12+ months; otherwise the change actually observed |
-| Consistency | 4+ rounds |
+| Consistency | The spread (standard deviation) of the latest 12 scores, and that as a share of their mean. 4+ rounds |
 | Gap to leader | The median of their competition gaps to the leader over the 2-year window, with "led N of M". Minimum 3 competitions. See *Gap to the leader* |
 | vs top 8 | The median of their competition gaps to the top-8 average over the same window. Minimum 3 competitions |
 
@@ -169,11 +169,15 @@ Arrow averages come from:
      top-8 average), a point above it means ahead, and a dashed line marks the
      2-year median when there are 3 or more competitions.
 2. **Where they stand.** Their position in this season's national field for
-   the category.
+   the category: their season's best against every archer's season best (the
+   season runs 1 April to 31 March), drawn as the field's histogram with their
+   band marked, and a line per season of rank and field size. National filters
+   only.
 3. **Qualification → finish.** For each competition, the rank they qualified at
    joined to where they finished.
-4. **Match play.** Wins and losses by round, close matches, shoot-offs, and the
-   opponents they have met most often.
+4. **Match play.** Wins and losses by round, close matches (within two set
+   points, or three arrow points in compound), shoot-offs, and the opponents
+   they have met most often (twice or more).
 5. **Abroad.** World events, qualifying ranks, best finishes, and their record
    against each nation.
 6. **Pathway.** Their scores by age drawn over the world medalists' band at
