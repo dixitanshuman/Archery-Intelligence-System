@@ -57,14 +57,20 @@ export class PgAuthStore implements AuthStore {
     return r ? { codeId: Number(r.code_id), codeHash: r.code_hash, expiresAt: r.expires_at, attempts: r.attempts } : null;
   }
 
-  async bumpAttempts(codeId: number): Promise<number> {
+  async bumpAttempts(codeId: number): Promise<number | null> {
     const { rows } = await this.db.query(
-      "update webapp_auth.login_codes set attempts = attempts + 1 where code_id = $1 returning attempts", [codeId]);
-    return rows[0].attempts;
+      `update webapp_auth.login_codes set attempts = attempts + 1
+        where code_id = $1 and used_at is null and voided_at is null
+        returning attempts`, [codeId]);
+    return rows[0] ? rows[0].attempts : null;
   }
 
-  async markUsed(codeId: number): Promise<void> {
-    await this.db.query("update webapp_auth.login_codes set used_at = now() where code_id = $1", [codeId]);
+  async markUsed(codeId: number): Promise<boolean> {
+    const { rowCount } = await this.db.query(
+      `update webapp_auth.login_codes set used_at = now()
+        where code_id = $1 and used_at is null and voided_at is null
+        returning code_id`, [codeId]);
+    return (rowCount ?? 0) > 0;
   }
 
   async createSession(email: string, expiresAt: Date): Promise<string> {
@@ -92,6 +98,7 @@ export class PgAuthStore implements AuthStore {
     const client = await this.pool.connect();
     try {
       await client.query("begin");
+      await client.query("set local idle_in_transaction_session_timeout = '15s'");
       await client.query("select pg_advisory_xact_lock(hashtext($1))", [email]);
       const result = await work(new PgAuthStore(client));
       await client.query("commit");

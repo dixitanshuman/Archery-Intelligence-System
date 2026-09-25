@@ -2,7 +2,7 @@ import type { Config, Context } from "@netlify/functions";
 import { currentSession, requestCode, verifyCode, type AuthDeps, type Reply } from "../lib/auth";
 import { getPool } from "../lib/db";
 import { isJsonContentType, jsonResponse } from "../lib/http";
-import { mailerFromEnv } from "../lib/mail";
+import { mailerFromEnv, type Mailer } from "../lib/mail";
 import { PgAuthStore } from "../lib/pg-store";
 
 function need(name: string): string {
@@ -11,11 +11,22 @@ function need(name: string): string {
   return value;
 }
 
+// Built once per warm instance, and only once actually sending is needed: the token cache
+// would be pointless rebuilt per request, and GET /session and verify never send mail, so
+// they shouldn't need GMAIL_* set at all.
+let mailer: Mailer | null = null;
+const lazyMailer: Mailer = {
+  async sendCode(to, code) {
+    if (!mailer) mailer = mailerFromEnv();
+    return mailer.sendCode(to, code);
+  },
+};
+
 function deps(): AuthDeps {
   const pool = getPool();
   return {
     store: new PgAuthStore(pool, pool),
-    mailer: mailerFromEnv(),
+    mailer: lazyMailer,
     codeSecret: need("CODE_SECRET"),
     sessionSecret: need("SESSION_SECRET"),
     now: () => new Date(),

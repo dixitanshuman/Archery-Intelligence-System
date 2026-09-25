@@ -47,3 +47,12 @@ def test_a_rated_archer_with_no_document_at_all_counts_as_unrated():
     rated = {(f"A{i}", "RM70") for i in range(10)} | {("B0", "RM70")}
     reasons = guard(archers(10), previous_archers=None, rated=rated, limit_bytes=10**9)
     assert any("rating" in r for r in reasons)
+
+
+def test_a_null_final_points_counts_as_unrated():
+    null_rating = {"aai_id": "A", "name": "A",
+                   "categories": [{"key": "RM70", "rating": {"final_points": None}}]}
+    docs = archers(10, doc=null_rating)
+    rated = {(f"A{i}", "RM70") for i in range(10)}
+    reasons = guard(docs, previous_archers=None, rated=rated, limit_bytes=10**9)
+    assert any("rating" in r for r in reasons)

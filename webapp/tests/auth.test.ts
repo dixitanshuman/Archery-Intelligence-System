@@ -73,6 +73,13 @@ describe("requesting a code", () => {
     expect(mailer.sent).toHaveLength(0);
   });
 
+  it("refuses a plus-addressed alias of a blocked mailbox", async () => {
+    store.blocked.add(EMAIL);
+    const reply = await requestCode(deps, { email: "staff+x@vijayibharat.org" }, META);
+    expect(reply.status).toBe(403);
+    expect(mailer.sent).toHaveLength(0);
+  });
+
   it("allows ten codes an hour from one IP, then refuses the eleventh", async () => {
     for (let i = 0; i < 10; i++) {
       const reply = await requestCode(deps, { email: `ipuser${i}@vijayibharat.org` }, META);
@@ -116,6 +123,32 @@ describe("verifying a code", () => {
     expect(session.status).toBe(200);
     expect(session.body.email).toBe(EMAIL);
     expect(session.body.expires_at).toBe("2026-10-23T10:00:00.000Z");
+  });
+
+  it("cannot verify the same code twice", async () => {
+    await requestCode(deps, { email: EMAIL }, META);
+    const code = lastCode();
+    const first = await verifyCode(deps, { email: EMAIL, code }, META);
+    expect(first.status).toBe(200);
+    const second = await verifyCode(deps, { email: EMAIL, code }, META);
+    expect(second.status).toBe(400);
+    expect(second.body.error).toBe("no_code");
+    expect(store.sessions.size).toBe(1);
+  });
+
+  it("refuses a code voided between fetching it and marking it used", async () => {
+    await requestCode(deps, { email: EMAIL }, META);
+    const code = lastCode();
+    const originalBump = store.bumpAttempts.bind(store);
+    store.bumpAttempts = async (codeId: number) => {
+      const attempts = await originalBump(codeId);
+      await store.voidCode(codeId);
+      return attempts;
+    };
+    const reply = await verifyCode(deps, { email: EMAIL, code }, META);
+    expect(reply.status).toBe(400);
+    expect(reply.body.error).toBe("no_code");
+    expect(store.sessions.size).toBe(0);
   });
 
   it("counts wrong tries and locks the code on the fifth", async () => {

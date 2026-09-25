@@ -39,6 +39,27 @@ class Document:
         return json.dumps(self.doc, separators=(",", ":"), ensure_ascii=False, default=str)
 
 
+def unrated_pairs(archers: list[Document], rated: set[tuple[str, str]]) -> list[tuple[str, str]]:
+    """Rated pairs whose document has no matching category with a real rating.
+
+    Unrated when the archer has no document, or no category with that key, or the
+    category's rating is missing, or its final_points is None.
+    """
+    by_key = {d.key: d.doc for d in archers}
+
+    def is_rated(aai: str, cat: str) -> bool:
+        doc = by_key.get(aai)
+        if doc is None:
+            return False
+        for c in doc.get("categories", []):
+            if c.get("key") == cat:
+                rating = c.get("rating")
+                return bool(rating) and rating.get("final_points") is not None
+        return False
+
+    return sorted((aai, cat) for aai, cat in rated if not is_rated(aai, cat))
+
+
 def guard(documents: list[Document], *, previous_archers: int | None,
           rated: set[tuple[str, str]], limit_bytes: int = SITE_LIMIT_BYTES) -> list[str]:
     """Reasons to refuse this publish. Empty means it may be written."""
@@ -53,11 +74,7 @@ def guard(documents: list[Document], *, previous_archers: int | None,
     size = sum(len(d.payload().encode("utf-8")) for d in documents)
     if size > limit_bytes * SIZE_CEILING:
         reasons.append(f"{size / 1e6:.1f} MB would take the site project past 80% of its limit.")
-    by_key = {d.key: d.doc for d in archers}
-    unrated = sorted(
-        (aai, cat) for aai, cat in rated
-        if aai not in by_key or not any(c.get("key") == cat and c.get("rating")
-                                        for c in by_key[aai].get("categories", [])))
+    unrated = unrated_pairs(archers, rated)
     if rated and len(unrated) > len(rated) * MAX_UNRATED_SHARE:
         reasons.append(f"{len(unrated)} archer(s) the pipeline rated have no document or no rating "
                        f"in it, e.g. {unrated[0][0]} {unrated[0][1]}.")
@@ -120,6 +137,8 @@ def publish(*, today: date, dry_run: bool) -> int:
     documents, notes, rated = build_documents(today)
     previous = fetch_one("select count(*) as n from webapp.documents where kind = 'archer'")
     reasons = guard(documents, previous_archers=(previous or {}).get("n") or None, rated=rated)
+    archers = [d for d in documents if d.kind == "archer"]
+    notes = {**notes, "unrated": len(unrated_pairs(archers, rated))}
     size = sum(len(d.payload().encode("utf-8")) for d in documents)
     print(f"  documents : {len(documents)}  ({size / 1e6:.1f} MB)")
     for key, value in notes.items():

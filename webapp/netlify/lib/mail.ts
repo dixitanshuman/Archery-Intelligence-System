@@ -65,6 +65,7 @@ export class GmailMailer implements Mailer {
         refresh_token: this.config.refreshToken,
         grant_type: "refresh_token",
       }),
+      signal: AbortSignal.timeout(4000),
     });
     if (!res.ok) throw new Error(`token exchange failed: ${res.status}`);
     const body = (await res.json()) as { access_token: string; expires_in: number };
@@ -77,6 +78,7 @@ export class GmailMailer implements Mailer {
       method: "POST",
       headers: { authorization: `Bearer ${await this.accessToken()}`, "content-type": "application/json" },
       body: JSON.stringify({ raw: rawMessage(this.config.sender, to, code) }),
+      signal: AbortSignal.timeout(4000),
     });
     if (!res.ok) throw new Error(`gmail send failed: ${res.status}`);
   }

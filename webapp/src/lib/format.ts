@@ -32,7 +32,7 @@ export function ordinal(n: number): string {
 }
 
 export function safeNext(raw: string | null): string {
-  return raw && raw.startsWith("/") && !raw.startsWith("//") ? raw : "/";
+  return raw && raw.startsWith("/") && !raw.startsWith("//") && !raw.includes("\\") ? raw : "/";
 }
 
 /** Which band of the fixed benchmark anchors (50/75/90/100) a rating falls in. */

@@ -17,9 +17,10 @@ export interface AuthStore {
   deleteCodesBefore(cutoff: Date): Promise<void>;
   /** The newest code neither used nor voided, expired or not. */
   latestCode(email: string): Promise<CodeRow | null>;
-  /** Raises the attempt count and returns it, in one statement. */
-  bumpAttempts(codeId: number): Promise<number>;
-  markUsed(codeId: number): Promise<void>;
+  /** Raises the attempt count and returns it, in one statement; null if the code was used or voided first. */
+  bumpAttempts(codeId: number): Promise<number | null>;
+  /** Marks it used; false if it was already used or voided, so it works only once. */
+  markUsed(codeId: number): Promise<boolean>;
   createSession(email: string, expiresAt: Date): Promise<string>;
   findSession(sessionId: string, now: Date): Promise<{ email: string; expiresAt: Date } | null>;
   logSignIn(email: string, outcome: Outcome, ip: string | null, userAgent: string | null): Promise<void>;

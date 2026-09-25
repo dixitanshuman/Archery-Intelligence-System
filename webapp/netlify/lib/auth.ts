@@ -90,7 +90,8 @@ export async function requestCode(deps: AuthDeps, input: unknown, meta: Meta): P
     await store.deleteCodesBefore(new Date(now - CODE_RETENTION_MS));
     try {
       await deps.mailer.sendCode(email, code);
-    } catch {
+    } catch (error) {
+      console.error("mail send failed:", error instanceof Error ? error.message : "unknown error");
       await store.voidCode(codeId);
       await store.logSignIn(email, "send_failed", meta.ip, meta.userAgent);
       return reply(502, { error: "send_failed", message: MESSAGES.send_failed });
@@ -127,6 +128,10 @@ export async function verifyCode(deps: AuthDeps, input: unknown, meta: Meta): Pr
   }
   // Counted before comparing, so parallel guesses cannot dodge the limit.
   const attempts = await deps.store.bumpAttempts(current.codeId);
+  if (attempts === null) {
+    await log("expired");
+    return reply(400, { error: "no_code", message: MESSAGES.no_code });
+  }
   if (attempts > MAX_ATTEMPTS) {
     await deps.store.voidCode(current.codeId);
     await log("locked");
@@ -147,7 +152,10 @@ export async function verifyCode(deps: AuthDeps, input: unknown, meta: Meta): Pr
     });
   }
 
-  await deps.store.markUsed(current.codeId);
+  if (!(await deps.store.markUsed(current.codeId))) {
+    await log("expired");
+    return reply(400, { error: "no_code", message: MESSAGES.no_code });
+  }
   const expiresAt = new Date(now.getTime() + SESSION_SECONDS * 1000);
   const sessionId = await deps.store.createSession(email, expiresAt);
   await log("signed_in");

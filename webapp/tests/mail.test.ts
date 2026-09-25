@@ -38,6 +38,18 @@ describe("GmailMailer", () => {
     const sendInit = fetch.mock.calls[1][1] as RequestInit;
     expect((sendInit.headers as Record<string, string>).authorization).toBe("Bearer tok");
   });
+  it("times out both fetches instead of hanging forever", async () => {
+    const fetch = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      expect(init?.signal).toBeInstanceOf(AbortSignal);
+      if (String(url).includes("oauth2")) {
+        return new Response(JSON.stringify({ access_token: "tok", expires_in: 3600 }), { status: 200 });
+      }
+      return new Response("{}", { status: 200 });
+    });
+    const mailer = new GmailMailer({ clientId: "c", clientSecret: "s", refreshToken: "r", sender: "me@vijayibharat.org", fetch: fetch as unknown as typeof globalThis.fetch });
+    await mailer.sendCode("you@vijayibharat.org", "123456");
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
   it("fails loudly when Gmail refuses", async () => {
     const fetch = vi.fn(async (_url: string | URL | Request, _init?: RequestInit) => new Response("no", { status: 401 }));
     const mailer = new GmailMailer({ clientId: "c", clientSecret: "s", refreshToken: "r", sender: "me@vijayibharat.org", fetch: fetch as unknown as typeof globalThis.fetch });

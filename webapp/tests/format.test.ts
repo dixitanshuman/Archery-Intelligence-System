@@ -27,6 +27,7 @@ describe("format", () => {
     expect(safeNext("/archer/AAI-2416?cat=RM70")).toBe("/archer/AAI-2416?cat=RM70");
     expect(safeNext("//evil.com")).toBe("/");
     expect(safeNext("https://evil.com")).toBe("/");
+    expect(safeNext("/\\evil.com")).toBe("/");
     expect(safeNext(null)).toBe("/");
   });
   it("names the world level a rating sits at", () => {

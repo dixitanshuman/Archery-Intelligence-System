@@ -48,8 +48,19 @@ export class FakeAuthStore implements AuthStore {
     return c ? { codeId: c.codeId, codeHash: c.codeHash, expiresAt: c.expiresAt, attempts: c.attempts } : null;
   }
 
-  async bumpAttempts(codeId: number) { const c = this.find(codeId)!; c.attempts += 1; return c.attempts; }
-  async markUsed(codeId: number) { const c = this.find(codeId); if (c) c.usedAt = this.clock(); }
+  async bumpAttempts(codeId: number) {
+    const c = this.find(codeId);
+    if (!c || c.usedAt || c.voidedAt) return null;
+    c.attempts += 1;
+    return c.attempts;
+  }
+
+  async markUsed(codeId: number) {
+    const c = this.find(codeId);
+    if (!c || c.usedAt || c.voidedAt) return false;
+    c.usedAt = this.clock();
+    return true;
+  }
 
   async createSession(email: string, expiresAt: Date) {
     const id = `00000000-0000-4000-8000-${String(this.sessions.size + 1).padStart(12, "0")}`;
