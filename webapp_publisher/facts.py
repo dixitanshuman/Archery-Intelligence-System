@@ -317,8 +317,10 @@ def _merge(*, totals, single, first_distances, ranks, round_nos=None, gaps=None,
     counted = [(t, rk) for t, rk in full if t >= FLOOR]
     if counted:
         final_rank, printed_rank = counted[0][1] if len(counted) == 1 else (None, None)
-        measured = [gaps[i] for i in filtered_indices
-                    if gaps and gaps[i] is not None and totals[i] is not None and totals[i] >= FLOOR]
+        counted_indices = [i for i in filtered_indices if totals[i] is not None and totals[i] >= FLOOR]
+        measured = [gaps[i] for i in counted_indices if gaps and gaps[i] is not None]
+        if len(measured) < len(counted_indices):
+            measured = []  # R14: a gap only when every counted round has one
 
         def mean_of(k: int) -> float | None:
             return round(fmean(g[k] for g in measured), 2) if measured else None

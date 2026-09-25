@@ -214,3 +214,12 @@ def test_an_international_line_is_the_world_field():
            "distances_recorded": 2, "rank": 2}
     [r] = build_international_rounds([row], {}, {("w:3", 1): [695, 691, 690, 688, 686, 685, 684, 683, 680]})
     assert r.best_other == 695.0 and r.top8_mean == 687.75
+
+
+def test_a_short_field_in_any_counted_round_gives_no_gap_at_all():
+    rows = [nat_row(682, 1), nat_row(678, 2), nat_row(686, 3)]
+    fields = {**TRIAL_FIELDS, ("n:9", 2): [686, 684, 682, 680, 678]}
+    [r] = build_national_rounds(rows, {}, fields)
+    assert r.score == 682.0
+    assert r.gap_leader is None and r.gap_top8 is None
+    assert r.best_other is None and r.top8_mean is None

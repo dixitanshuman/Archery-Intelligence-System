@@ -366,7 +366,9 @@ the rating**.
 
 - **The field** is everyone with a counting score (400 or over, not
   single-distance) in the same event (bow × gender × age level × distance) and
-  the same round. A field under 8 archers gives no gap.
+  the same round. A field under 8 archers gives no gap. A multi-round
+  competition has a gap only when every counted round's field has 8 or more,
+  so the score and the gap always average the same rounds.
 - **Gap to the leader** = the archer's score minus the best score among the
   *other* archers in that field. Negative is behind (−9), 0 is a tie for the
   top, positive is the margin by which they led (+4 over 2nd).
