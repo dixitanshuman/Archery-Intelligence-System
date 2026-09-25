@@ -7,7 +7,7 @@ Nothing to show is None, which the site draws as "—", never 0.
 from __future__ import annotations
 
 from datetime import date, timedelta
-from statistics import fmean
+from statistics import fmean, median
 from typing import Iterable, Sequence
 
 from webapp_publisher.facts import Match, Round, RoundRobinMatch
@@ -15,6 +15,18 @@ from webapp_publisher.facts import Match, Round, RoundRobinMatch
 RECENT_N = 4
 QUAL_ARROWS = 72
 MIN_MATCHES_FOR_WIN_PCT = 6
+#: The gap medians need this many competitions, the rating's own minimum.
+MIN_COMPETITIONS_FOR_GAP = 3
+#: The gap tiles look back as far as the rating does.
+GAP_YEARS = 2
+
+
+def window_start(today: date, years: int = GAP_YEARS) -> date:
+    """The rating window's first day, cut exactly as PerformancePipeline cuts it."""
+    try:
+        return date(today.year - years, today.month, today.day)
+    except ValueError:                      # 29 February, two years back
+        return date(today.year - years, today.month, today.day - 1)
 
 
 def _counted(rounds: Iterable[Round]) -> list[Round]:
@@ -73,6 +85,20 @@ def round_robin(matches: Iterable[RoundRobinMatch]) -> dict | None:
     }
 
 
+def gap(counted: Sequence[Round], *, today: date) -> dict | None:
+    start = window_start(today)
+    measured = [r for r in counted if r.gap_leader is not None and r.day >= start]
+    if not measured:
+        return None
+    enough = len(measured) >= MIN_COMPETITIONS_FOR_GAP
+    return {
+        "leader": round(median(r.gap_leader for r in measured), 1) if enough else None,
+        "top8": round(median(r.gap_top8 for r in measured), 1) if enough else None,
+        "led": sum(r.gap_leader >= 0 for r in measured),
+        "n": len(measured),
+    }
+
+
 def headline(rounds: Iterable[Round], matches: Iterable[Match],
              rr: Iterable[RoundRobinMatch], *, today: date) -> dict:
     counted = _counted(rounds)
@@ -88,6 +114,7 @@ def headline(rounds: Iterable[Round], matches: Iterable[Match],
                             "rounds": len(last_year)} if last_year else None),
         "elimination": elimination(matches),
         "round_robin": round_robin(rr),
+        "gap": gap(counted, today=today),
         "form_line": form_line(counted),
     }
 

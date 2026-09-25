@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date
 
 from webapp_publisher.facts import Match, Round, RoundRobinMatch
-from webapp_publisher.stats import by_filter, headline
+from webapp_publisher.stats import by_filter, headline, window_start
 
 TODAY = date(2026, 9, 23)
 NRT = ("all", "national", "nrt")
@@ -85,3 +85,37 @@ def test_each_filter_sees_only_its_own_results():
     assert blocks["all"]["best_all"]["score"] == 691.0
     assert blocks["nrt"]["best_all"]["score"] == 682.0
     assert blocks["world_cup"]["competitions"] == 1
+
+
+def gapped(day, leader, top8, filters=NRT):
+    return rnd(day, 680.0, filters, gap_leader=leader, gap_top8=top8)
+
+
+def test_the_gap_block_takes_medians_over_two_years():
+    rounds = [gapped("2024-09-01", -30.0, -20.0),      # before the window (2024-09-23)
+              gapped("2025-01-10", -9.0, -1.5), gapped("2025-06-12", 0.0, 2.0),
+              gapped("2026-01-25", 4.0, 10.0), gapped("2026-05-15", -3.0, -0.4),
+              rnd("2026-06-01", 681.0)]                  # no field of 8: no gap
+    assert headline(rounds, [], [], today=TODAY)["gap"] == {"leader": -1.5, "top8": 0.8, "led": 2, "n": 4}
+
+
+def test_below_three_competitions_the_gap_shows_its_count_but_no_median():
+    rounds = [gapped("2026-01-25", 4.0, 10.0), gapped("2026-05-15", -3.0, -0.4)]
+    assert headline(rounds, [], [], today=TODAY)["gap"] == {"leader": None, "top8": None, "led": 1, "n": 2}
+
+
+def test_no_gap_at_all_is_none():
+    assert headline([rnd("2026-05-15", 682.0)], [], [], today=TODAY)["gap"] is None
+
+
+def test_the_gap_follows_the_filter():
+    rounds = [gapped("2025-06-12", 0.0, 2.0), gapped("2026-01-25", 4.0, 10.0),
+              gapped("2026-05-15", -3.0, -0.4), gapped("2026-07-07", -12.0, -6.0, filters=WC)]
+    blocks = by_filter(rounds, [], [], today=TODAY, filters=["all", "nrt", "world_cup"])
+    assert blocks["nrt"]["gap"]["n"] == 3 and blocks["all"]["gap"]["n"] == 4
+    assert blocks["world_cup"]["gap"] == {"leader": None, "top8": None, "led": 0, "n": 1}
+
+
+def test_the_window_starts_the_same_day_two_years_back():
+    assert window_start(date(2026, 9, 23)) == date(2024, 9, 23)
+    assert window_start(date(2028, 2, 29)) == date(2026, 2, 28)
