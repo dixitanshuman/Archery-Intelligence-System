@@ -41,9 +41,9 @@
 | --- | --- | --- |
 | **1. Foundation (this plan)** | Site migrations, publisher for archer documents and the search index, sign-in and data functions, app shell, sign-in page, home search, archer page (header, rating, headline numbers, score history, arrow target, results) | Sign in locally and open any archer, in both themes |
 | 2. Live on Netlify | A `page/meta` document and the page footer "National results as of … · world results as of …" (Part 1, Freshness), the US East Neon project, `migrate --site`, `push`, `--status` against the site, `sessions`/`revoke`/`unblock`, Gmail authorisation and the consent-screen check, the Analyzer stage, `migrate_to_cloud.py --exclude-schema`, the Netlify site, environment variables, first deploy, README and HANDOFF | Staff sign in at `vbf-archery.netlify.app` |
-| 3. Archer page complete and people pages | Trend, consistency, where they stand, qualification → finish, match play by round, abroad, pathway, talent index, bracket-only finishes; Home, Leaderboards, Compare, States, Squad, Talent ID | Every page built around archers |
+| 3. Archer page complete and people pages | Trend, consistency, where they stand, qualification → finish, match play by round, abroad, pathway, talent index, bracket-only finishes; Home, Leaderboards (with the median gap-to-leader column), Compare, States, Squad, Talent ID | Every page built around archers |
 | 4. Competitions and India vs the World | Competition and event pages (qualification table, bracket, podium, round robin, trial standings), "India at <event>" pages, world overview | Every results page |
-| 5. Analytics and Method | The nine Analytics charts, the Method page, known-gap notes, palette validation against the dataviz skill | The whole of Part 1 |
+| 5. Analytics and Method | The ten Analytics charts (10: leading score by competition, added 2026-09-25), the Method page, known-gap notes, palette validation against the dataviz skill | The whole of Part 1 |
 
 Each later plan is written when the previous one is merged, so it can build on real code instead of guesses.
 

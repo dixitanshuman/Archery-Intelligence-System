@@ -132,6 +132,8 @@ minimum:
 | Recent average | The latest 4 rounds |
 | Trend | Points per year, Theil–Sen. Shown only with 6+ rounds spanning 12+ months; otherwise the change actually observed |
 | Consistency | 4+ rounds |
+| Gap to leader | The median of their competition gaps to the leader over the 2-year window, with "led N of M". Minimum 3 competitions. See *Gap to the leader* |
+| vs top 8 | The median of their competition gaps to the top-8 average over the same window. Minimum 3 competitions |
 
 **Match play:**
 
@@ -155,7 +157,10 @@ Arrow averages come from:
 
 1. **Score history.** Every 720 round over time, national and international
    marked differently, with a Form line (the mean of the latest 4) and the world
-   #1/#3/#8/#32 qualifying scores as flat reference lines.
+   #1/#3/#8/#32 qualifying scores as flat reference lines. A **Score | Gap to
+   leader** switch redraws the same competitions as their gap: the zero line is
+   the leader, a point above it means they led, and the world lines and Form
+   line give way to a line at the median gap.
 2. **Where they stand.** Their position in this season's national field for
    the category.
 3. **Qualification → finish.** For each competition, the rank they qualified at
@@ -169,9 +174,9 @@ Arrow averages come from:
 7. **Talent index.** Each component with its score, its weight and the reason
    behind it.
 
-**Tables:** every result (competition, date, age on the day, score, qualifying
-rank, final place, medal, source document and page) and every match, with each
-opponent linked.
+**Tables:** every result (competition, date, age on the day, score, gap to the
+leader, qualifying rank, final place, medal, source document and page) and every
+match, with each opponent linked.
 
 Single-distance rounds, such as Bokaro 2026's weather-shortened 70 m, appear in
 the results table marked as such, and never in a chart or a number.
@@ -194,7 +199,7 @@ to them.*
 
 - **Columns:** rank, archer, state, age, rating, best score (12 months), recent
   average, competitions, medals, elimination win %, qualification arrow
-  average. Any column can be used to sort.
+  average, median gap to leader. Any column can be used to sort.
 - **Filters:** age (under 18, under 21, all, using the birth date; archers
   without one appear only under All), state, competition type.
 - **Ranked rows need 3 or more competitions** in the rating window. Everyone
@@ -258,6 +263,7 @@ international.
 | 7 | **Seed to finish** | The four views of the *Where Medallists Qualify* artifact (claude.ai/artifact/UairhwYN7s1HFeC6Tjv2cf): medalists' qualifying bands, the medal rate for each qualifying rank, one dot per medalist, and the podium standard. It now shows **national beside world**. Formats are compared only with like: National Championships alongside World Championships and World Cups; NRTs in their own row, because only their top 16 enter the bracket; **selection trials and Final NRTs excluded**. |
 | 8 | **Podium standard** | Medalists' qualification scores per category, national against world, with the benchmark scores marked. |
 | 9 | **Age of medalists** | The age spread of national medalists against Olympic, World Championship and World Cup medalists, per category. |
+| 10 | **Leading score by competition** | Per category, each competition's leading qualification score over time, with the category's interquartile band shaded, so low-scoring days stand out. Labelled "low-scoring event", never "windy": the archive holds no weather, and a weak field also lowers the leading score. |
 
 A first pass on chart 7 (2026-09-23): NRT medalists qualified in the top 8 80%
 of the time, median 4th. National Championship medalists: 68%, median 5th, and
@@ -341,6 +347,34 @@ the window. Potential 691.0 → 88.7, Average 678.3 → 80.5, Form 683.2 → 93.
 | Reference lines | World #1/#3/#8/#32 lines use the Average (A) anchors, the mean score that qualified at that position |
 | Freshness | The footer shows "National results as of <date>; world results as of <date>", the newest **`extracted_at`**, never `loaded_at`, which a refresh rewrites for every document |
 | Sources | Every result and match names its source document and page |
+| Gap to the leader | See *Gap to the leader* below |
+
+## Gap to the leader
+
+Conditions move every score: across national events the leading Recurve Men
+70 m score runs from 655 to 695, and Recurve Women 70 m from 621 to 686. The
+leader tracks the field (correlation with the top-8 mean 0.79–0.95 by category),
+so a score read against the leader on the same day is far less exposed to
+conditions than the raw score. It is a descriptive analytic and **never enters
+the rating**.
+
+- **The field** is everyone with a counting score (400 or over, not
+  single-distance) in the same event (bow × gender × age level × distance) and
+  the same round. A field under 8 archers gives no gap.
+- **Gap to the leader** = the archer's score minus the best score among the
+  *other* archers in that field. Negative is behind (−9), 0 is a tie for the
+  top, positive is the margin by which they led (+4 over 2nd).
+- **vs top 8** = the archer's score minus the mean of the field's top 8 scores
+  (the archer included when they are in it). It is steadier than the leader gap
+  when one archer runs away with qualification (the leader's margin over 2nd is
+  usually 3 points, but has reached 32).
+- **Multi-round competitions** average the per-round gaps of rounds 1–3 into one
+  gap per competition, as scores are averaged.
+- **International** gaps are taken against the full world field, which the
+  archive holds, so they measure the distance to world-class leaders; the
+  competition-type filter keeps them apart from national gaps.
+- **"Led"** means a competition gap of 0 or more.
+- Shown to one decimal where rounds were averaged, as a whole number otherwise.
 
 ## Known gaps, shown where they matter
 
@@ -398,8 +432,9 @@ sign-in.
 | World scope | Indian archers only; the world as yardstick |
 | Language | English only |
 | Site shape | Built around archers |
-| Analytics | The nine charts above, including *Where Medallists Qualify* extended to national data |
+| Analytics | The ten charts above, including *Where Medallists Qualify* extended to national data |
 | Restored for staff | Talent index, pathway chart, birth date and age, VBF squad view |
 | Additions | Match win %, arrow averages by stage, competition-type filter |
 | Not built | Flag a problem, Archery AI, photos |
 | Style | A (Night Range) as night mode, B (Broadcast) as light mode |
+| Gap to the leader (2026-09-25) | Added: gap to the leader and vs top 8 on the archer page (tiles, a chart switch, a results column), a leaderboard column, and Analytics chart 10. Descriptive only; the rating is unchanged |
