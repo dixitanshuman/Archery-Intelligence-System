@@ -22,6 +22,7 @@ def result_row(r: Round) -> dict:
         "rank": r.rank, "rank_calculated": r.rank_calculated, "finish": r.finish, "medal": r.medal,
         "source": r.source, "page": r.page, "single_distance": r.single_distance,
         "first_distance": r.first_distance, "below_floor": r.below_floor,
+        "gap_leader": r.gap_leader, "gap_top8": r.gap_top8,
     }
 
 

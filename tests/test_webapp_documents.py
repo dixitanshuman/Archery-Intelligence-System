@@ -70,7 +70,7 @@ def test_filters_stats_and_results_newest_first():
     assert first["medal"] == "Gold" and first["filters"] == ["all", "national", "nrt"]
     assert set(first) == {"day", "competition", "competition_id", "archive", "filters", "score",
                           "rounds", "rank", "rank_calculated", "finish", "medal", "source", "page",
-                          "single_distance", "first_distance", "below_floor"}
+                          "single_distance", "first_distance", "below_floor", "gap_leader", "gap_top8"}
 
 
 def test_a_matches_only_category_still_gets_a_tab():

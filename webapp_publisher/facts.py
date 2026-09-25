@@ -16,7 +16,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date
 from statistics import fmean
-from typing import Iterable
+from typing import Iterable, Sequence
 
 from database.connection import fetch_all
 from webapp_publisher.categories import category_key
@@ -28,7 +28,14 @@ FLOOR = 400
 AVERAGED_ROUNDS = (1, 2, 3)
 #: A national compound match is five ends of three arrows.
 COMPOUND_MATCH_ARROWS = 15
+#: A field smaller than this gives no gap: leading a handful of archers says little.
+MIN_FIELD = 8
+#: The steadier reference: the mean of this many leading scores.
+TOP_N = 8
 _MEDAL_ORDER = {"Gold": 0, "Silver": 1, "Bronze": 2}
+
+#: (event key "n:29" | "w:3", round_no) -> every counting total in that field, best first.
+FieldTable = dict[tuple[str, int], list[int]]
 
 #: (finish, medal, page, source)
 Placing = tuple[int | None, str | None, int | None, str | None]
@@ -55,6 +62,8 @@ class Round:
     single_distance: bool = False
     first_distance: int | None = None
     below_floor: bool = False
+    gap_leader: float | None = None  # vs the best other score in the field; positive means they led
+    gap_top8: float | None = None    # vs the mean of the field's top 8
 
     @property
     def counts(self) -> bool:
@@ -187,6 +196,23 @@ INTERNATIONAL_PLACINGS_SQL = """
     where w.aai_id is not null
 """
 
+# Every archer in the field counts here, with or without an AAI id: the leader
+# at a World Cup is usually not Indian.
+NATIONAL_FIELDS_SQL = f"""
+    select q.event_id, q.round_no, q.total
+    from qualification_results q
+    join events e using (event_id)
+    join competitions c using (competition_id)
+    where c.scope = 'national' and q.total >= {FLOOR}
+      and q.distances_recorded is distinct from 1
+"""
+
+INTERNATIONAL_FIELDS_SQL = f"""
+    select wa_event_id as event_id, total
+    from wa_qualification
+    where total >= {FLOOR} and distances_recorded is distinct from 1
+"""
+
 
 # -- placings ----------------------------------------------------------------
 
@@ -236,9 +262,39 @@ def medal_counts(rows: Iterable[dict]) -> dict[str, dict[str, int]]:
     return dict(out)
 
 
+# -- fields ------------------------------------------------------------------
+
+def build_fields(national: Iterable[dict], international: Iterable[dict]) -> FieldTable:
+    """Every counting total in each field, best first."""
+    fields: dict[tuple[str, int], list[int]] = defaultdict(list)
+    for row in national:
+        fields[(f"n:{row['event_id']}", row["round_no"])].append(row["total"])
+    for row in international:
+        fields[(f"w:{row['event_id']}", 1)].append(row["total"])
+    return {key: sorted(totals, reverse=True) for key, totals in fields.items()}
+
+
+def field_gaps(total: int | None, field: Sequence[int] | None) -> tuple[float, float] | None:
+    """(gap to the leader, gap to the top-8 mean) for one counted score in its field.
+
+    The leader is the best of the *other* archers, so the leader's own gap is
+    their margin over second place and a tie for the top is 0.
+    """
+    if total is None or not field or len(field) < MIN_FIELD or total not in field:
+        return None
+    others = list(field)
+    others.remove(total)
+    return float(total - others[0]), total - fmean(field[:TOP_N])
+
+
+def _gap(fields: FieldTable, key: tuple[str, int], total: int | None,
+         single: bool) -> tuple[float, float] | None:
+    return None if single else field_gaps(total, fields.get(key))
+
+
 # -- rounds ------------------------------------------------------------------
 
-def _merge(*, totals, single, first_distances, ranks, round_nos=None, **fields) -> Round:
+def _merge(*, totals, single, first_distances, ranks, round_nos=None, gaps=None, **fields) -> Round:
     """One event's rounds -> one Round, by the performance-analysis rules."""
     # Filter to only averaged rounds (1-3 for national, all for international)
     if round_nos is None:
@@ -248,9 +304,13 @@ def _merge(*, totals, single, first_distances, ranks, round_nos=None, **fields) 
     counted = [(t, rk) for t, rk in full if t >= FLOOR]
     if counted:
         final_rank, printed_rank = counted[0][1] if len(counted) == 1 else (None, None)
+        measured = [gaps[i] for i in filtered_indices
+                    if gaps and gaps[i] is not None and totals[i] is not None and totals[i] >= FLOOR]
         return Round(**fields, score=round(fmean(t for t, _ in counted), 2),
                      rounds=len(counted), rank=final_rank,
-                     rank_calculated=final_rank is not None and printed_rank is None)
+                     rank_calculated=final_rank is not None and printed_rank is None,
+                     gap_leader=round(fmean(g[0] for g in measured), 2) if measured else None,
+                     gap_top8=round(fmean(g[1] for g in measured), 2) if measured else None)
     if full:
         return Round(**fields, score=round(fmean(t for t, _ in full), 2), rounds=0,
                      rank=None, below_floor=True)
@@ -260,7 +320,8 @@ def _merge(*, totals, single, first_distances, ranks, round_nos=None, **fields) 
                  single_distance=any(single[i] for i in filtered_indices), first_distance=distance)
 
 
-def build_national_rounds(rows: Iterable[dict], placings: dict) -> list[Round]:
+def build_national_rounds(rows: Iterable[dict], placings: dict, fields: FieldTable | None = None) -> list[Round]:
+    fields = fields or {}
     grouped: dict[tuple[str, int], list[dict]] = defaultdict(list)
     for row in rows:
         grouped[(row["aai_id"], row["event_id"])].append(row)
@@ -280,11 +341,14 @@ def build_national_rounds(rows: Iterable[dict], placings: dict) -> list[Round]:
             single=[r["distances_recorded"] == 1 for r in group],
             first_distances=[r["score_1"] for r in group],
             ranks=[(r["final_rank"], r["printed_rank"]) for r in group],
-            round_nos=[r["round_no"] for r in group]))
+            round_nos=[r["round_no"] for r in group],
+            gaps=[_gap(fields, (f"n:{event_id}", r["round_no"]), r["total"], r["distances_recorded"] == 1)
+                  for r in group]))
     return out
 
 
-def build_international_rounds(rows: Iterable[dict], placings: dict) -> list[Round]:
+def build_international_rounds(rows: Iterable[dict], placings: dict, fields: FieldTable | None = None) -> list[Round]:
+    fields = fields or {}
     out: list[Round] = []
     for row in rows:
         key = category_key(row["bow_style"], row["gender"], row["distance_m"])
@@ -297,7 +361,8 @@ def build_international_rounds(rows: Iterable[dict], placings: dict) -> list[Rou
             day=row["day"], category=key, filters=international_tags(row["level"]),
             finish=finish, medal=medal, page=None, source="World Archery",
             totals=[row["total"]], single=[row["distances_recorded"] == 1],
-            first_distances=[row["score_1"]], ranks=[(row["rank"], row["rank"])]))
+            first_distances=[row["score_1"]], ranks=[(row["rank"], row["rank"])],
+            gaps=[_gap(fields, (f"w:{row['event_id']}", 1), row["total"], row["distances_recorded"] == 1)]))
     return out
 
 
@@ -355,10 +420,11 @@ def build_round_robin(rows: Iterable[dict]) -> list[RoundRobinMatch]:
 def load_facts() -> Facts:
     """Read the archive once. About a second on the 2026-09 archive."""
     national_rows = fetch_all(NATIONAL_PLACINGS_SQL)
+    fields = build_fields(fetch_all(NATIONAL_FIELDS_SQL), fetch_all(INTERNATIONAL_FIELDS_SQL))
     return Facts(
-        rounds=build_national_rounds(fetch_all(NATIONAL_ROUNDS_SQL), national_placings(national_rows))
+        rounds=build_national_rounds(fetch_all(NATIONAL_ROUNDS_SQL), national_placings(national_rows), fields)
         + build_international_rounds(fetch_all(INTERNATIONAL_ROUNDS_SQL),
-                                     international_placings(fetch_all(INTERNATIONAL_PLACINGS_SQL))),
+                                     international_placings(fetch_all(INTERNATIONAL_PLACINGS_SQL)), fields),
         matches=build_national_matches(fetch_all(NATIONAL_MATCHES_SQL))
         + build_international_matches(fetch_all(INTERNATIONAL_MATCHES_SQL)),
         round_robin=build_round_robin(fetch_all(ROUND_ROBIN_SQL)),

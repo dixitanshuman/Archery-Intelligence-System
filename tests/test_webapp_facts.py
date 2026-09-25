@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from datetime import date
 
-from webapp_publisher.facts import (FLOOR, build_international_matches,
+from webapp_publisher.facts import (FLOOR, build_fields, build_international_matches,
                                     build_international_rounds, build_national_matches,
                                     build_national_rounds, build_round_robin,
-                                    medal_counts, national_placings)
+                                    field_gaps, medal_counts, national_placings)
 
 DAY = date(2026, 5, 15)
 
@@ -117,3 +117,66 @@ def test_round_robin_rows():
                                "distance_m": 70, "score": 144, "arrows": 15, "won": True}])
     assert (r.score, r.arrows, r.won, r.category) == (144, 15, True, "RM70")
     assert r.filters == ("all", "national", "trial")
+
+
+FIELD10 = [700, 695, 690, 688, 685, 684, 680, 679, 670, 660]
+
+
+def test_a_gap_is_against_the_best_other_score_and_the_top_8_mean():
+    assert field_gaps(690, FIELD10) == (-10.0, 2.375)      # top-8 mean 687.625
+    assert field_gaps(700, FIELD10) == (5.0, 12.375)        # the leader's margin over 2nd
+    assert field_gaps(660, FIELD10) == (-40.0, -27.625)
+
+
+def test_a_tie_for_the_top_is_a_gap_of_zero():
+    assert field_gaps(700, [700, 700, 690, 688, 685, 684, 680, 679]) == (0.0, 11.75)
+
+
+def test_a_field_under_8_or_a_score_outside_it_gives_no_gap():
+    assert field_gaps(690, FIELD10[:7]) is None
+    assert field_gaps(691, FIELD10) is None
+    assert field_gaps(None, FIELD10) is None
+
+
+def test_fields_hold_every_counting_total_best_first():
+    fields = build_fields([{"event_id": 9, "round_no": 1, "total": 650},
+                           {"event_id": 9, "round_no": 1, "total": 690},
+                           {"event_id": 9, "round_no": 2, "total": 670}],
+                          [{"event_id": 3, "total": 640}, {"event_id": 3, "total": 691}])
+    assert fields == {("n:9", 1): [690, 650], ("n:9", 2): [670], ("w:3", 1): [691, 640]}
+
+
+R1 = [690, 688, 686, 684, 682, 680, 678, 676]
+R2 = [686, 684, 682, 680, 678, 676, 674, 672]
+R3 = [686, 680, 679, 678, 677, 676, 675, 674]
+TRIAL_FIELDS = {("n:9", 1): R1, ("n:9", 2): R2, ("n:9", 3): R3, ("n:9", 4): [600] * 8}
+
+
+def test_a_trial_averages_its_round_gaps_like_its_scores():
+    rows = [nat_row(682, 1), nat_row(678, 2), nat_row(686, 3), nat_row(600, 4)]
+    [r] = build_national_rounds(rows, {}, TRIAL_FIELDS)
+    assert r.score == 682.0
+    assert r.gap_leader == -3.33 and r.gap_top8 == 1.96   # (-8, -8, +6) and (-1, -1, +7.875)
+
+
+def test_a_round_below_the_floor_has_no_gap():
+    rows = [nat_row(682, 1), nat_row(FLOOR - 1, 2), nat_row(686, 3)]
+    [r] = build_national_rounds(rows, {}, TRIAL_FIELDS)
+    assert r.score == 684.0 and r.gap_leader == -1.0 and r.gap_top8 == 3.44
+
+
+def test_no_field_means_no_gap_and_single_distance_has_none():
+    [r] = build_national_rounds([nat_row(682, 1)], {})
+    assert r.gap_leader is None and r.gap_top8 is None
+    [s] = build_national_rounds([nat_row(None, distances=1, score_1=331, ctype="NRT")], {}, TRIAL_FIELDS)
+    assert s.gap_leader is None
+
+
+def test_an_international_gap_is_against_the_whole_world_field():
+    row = {"aai_id": "AAI-1", "competition_id": 14535, "competition": "Madrid WC", "day": DAY,
+           "level": "World Cup", "event_id": 3, "bow_style": "Recurve", "gender": "Male",
+           "age_level": "Senior", "distance_m": 70, "total": 691, "score_1": 345,
+           "distances_recorded": 2, "rank": 2}
+    world = {("w:3", 1): [695, 691, 690, 688, 686, 685, 684, 683, 680]}
+    [r] = build_international_rounds([row], {}, world)
+    assert r.gap_leader == -4.0 and r.gap_top8 == round(691 - 687.75, 2)
