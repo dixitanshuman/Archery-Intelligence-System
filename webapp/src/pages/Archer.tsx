@@ -111,7 +111,7 @@ export function Archer() {
         <div className="card">
           <h3>{HEADINGS[view]}</h3>
           <div className="switch" role="group" aria-label="Chart">
-            {([["score", "Score"], ["field", "vs leader"], ["leader", "Gap to leader"], ["top8", "vs top 8"]] as const).map(([key, label]) => (
+            {([["score", "Score"], ["field", "Score & leader"], ["leader", "Gap to leader"], ["top8", "vs top 8"]] as const).map(([key, label]) => (
               <button key={key} type="button" className="pill" aria-pressed={view === key}
                 onClick={() => update({ chart: key === "score" ? null : key })}>{label}</button>
             ))}
@@ -133,6 +133,8 @@ export function Archer() {
               <p className="sub">Their score against the best score of everyone else in the same field, shaded where they led or trailed</p>
               <div className="legend">
                 <span><i className="lg-line" />{data.name}</span>
+                <span><i className="lg-dot" />National</span>
+                <span><i className="lg-ring" />International</span>
                 <span><i className="lg-lead" />Leader · the runner-up when they led</span>
                 <span><i className="lg-t8" />Top-8 average</span>
                 <span><i className="lg-led" />Led</span>

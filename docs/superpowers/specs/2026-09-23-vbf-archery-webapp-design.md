@@ -157,13 +157,14 @@ Arrow averages come from:
 
 1. **Score history.** Every 720 round over time, national and international
    marked differently, with a Form line (the mean of the latest 4) and the world
-   #1/#3/#8/#32 qualifying scores as flat reference lines. A **Score | vs
+   #1/#3/#8/#32 qualifying scores as flat reference lines. A **Score | Score &
    leader | Gap to leader | vs top 8** switch redraws the same competitions:
-   - **vs leader** draws their score line against the leader's line, the best
-     score of everyone else in the field (the runner-up when they led, so a win
-     shows as a margin above it), with the field's top-8 average as a faint
-     dashed line and the space between their line and the leader's shaded in
-     their colour where they led and the leader's where they trailed;
+   - **Score & leader** draws their score line against the leader's line, the
+     best score of everyone else in the field (the runner-up when they led, so
+     a win shows as a margin above it), with the field's top-8 average as a
+     faint dashed line and the space between their line and the leader's
+     shaded in their colour where they led and the leader's where they
+     trailed, the lines averaged over rounds like the score;
    - in the two gap views the zero line is the reference (the leader, or the
      top-8 average), a point above it means ahead, and a dashed line marks the
      2-year median when there are 3 or more competitions.
@@ -446,4 +447,4 @@ sign-in.
 | Additions | Match win %, arrow averages by stage, competition-type filter |
 | Not built | Flag a problem, Archery AI, photos |
 | Style | A (Night Range) as night mode, B (Broadcast) as light mode |
-| Gap to the leader (2026-09-25) | Added: gap to the leader and vs top 8 on the archer page (tiles, a chart switch, a results column), a leaderboard column, and Analytics chart 10. Descriptive only; the rating is unchanged |
+| Gap to the leader (2026-09-25) | Added: gap to the leader and vs top 8 on the archer page (tiles, a chart switch, a results column), a leaderboard column, and Analytics chart 10. Descriptive only; the rating is unchanged; a Score & leader line view (the best score of everyone else, the runner-up when they led), with a gap only when every counted round's field has 8 or more |

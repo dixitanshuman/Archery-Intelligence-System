@@ -135,6 +135,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, [tabindex]:focus-vis
 .athl { fill: none; stroke: var(--series); stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
 .restl { fill: none; stroke: var(--lead); stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
 .t8l { fill: none; stroke: var(--ink2); stroke-width: 1.4; stroke-dasharray: 4 4; }
+.restk { stroke: var(--lead); stroke-width: 2.4; stroke-linecap: round; }
+.t8k { stroke: var(--ink2); stroke-width: 1.6; stroke-linecap: round; }
 .band-led { fill: var(--series); opacity: .22; }
 .band-behind { fill: var(--lead); opacity: .18; }
 
