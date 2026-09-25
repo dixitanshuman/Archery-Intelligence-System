@@ -44,7 +44,7 @@ export function Archer() {
       <section className="hero">
         <div className="who">
           <div className="kicker">{category.label}{data.age_category ? ` · ${data.age_category}` : ""}</div>
-          <h1>{lead && <span className="first">{lead}</span>}{" "}<span className="last">{last}</span></h1>
+          <h1>{lead && <span className="first">{lead} </span>}<span className="last">{last}</span></h1>
           <div className="chips">
             <span>{data.aai_id}</span>
             {data.state && <span>{data.state}</span>}
