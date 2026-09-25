@@ -64,6 +64,8 @@ class Round:
     below_floor: bool = False
     gap_leader: float | None = None  # vs the best other score in the field; positive means they led
     gap_top8: float | None = None    # vs the mean of the field's top 8
+    best_other: float | None = None  # the best score among the others in the field, averaged like the score
+    top8_mean: float | None = None   # the mean of the field's top 8, averaged like the score
 
     @property
     def counts(self) -> bool:
@@ -274,22 +276,33 @@ def build_fields(national: Iterable[dict], international: Iterable[dict]) -> Fie
     return {key: sorted(totals, reverse=True) for key, totals in fields.items()}
 
 
-def field_gaps(total: int | None, field: Sequence[int] | None) -> tuple[float, float] | None:
-    """(gap to the leader, gap to the top-8 mean) for one counted score in its field.
+def field_marks(total: int | None, field: Sequence[int] | None) -> tuple[float, float] | None:
+    """(best score among the other archers, mean of the field's top 8) for one counted score.
 
-    The leader is the best of the *other* archers, so the leader's own gap is
-    their margin over second place and a tie for the top is 0.
+    When the archer led, the best other score is the runner-up's, so a win
+    shows as a margin above it and a tie for the top as no margin at all.
     """
     if total is None or not field or len(field) < MIN_FIELD or total not in field:
         return None
     others = list(field)
     others.remove(total)
-    return float(total - others[0]), total - fmean(field[:TOP_N])
+    return float(others[0]), fmean(field[:TOP_N])
+
+
+def field_gaps(total: int | None, field: Sequence[int] | None) -> tuple[float, float] | None:
+    """(gap to the leader, gap to the top-8 mean): the score minus each of its field marks."""
+    marks = field_marks(total, field)
+    return None if marks is None else (total - marks[0], total - marks[1])
 
 
 def _gap(fields: FieldTable, key: tuple[str, int], total: int | None,
-         single: bool) -> tuple[float, float] | None:
-    return None if single else field_gaps(total, fields.get(key))
+         single: bool) -> tuple[float, float, float, float] | None:
+    """(gap to the leader, gap to the top-8 mean, best other score, top-8 mean) for one round."""
+    marks = None if single else field_marks(total, fields.get(key))
+    if marks is None:
+        return None
+    best, top8 = marks
+    return total - best, total - top8, best, top8
 
 
 # -- rounds ------------------------------------------------------------------
@@ -306,11 +319,14 @@ def _merge(*, totals, single, first_distances, ranks, round_nos=None, gaps=None,
         final_rank, printed_rank = counted[0][1] if len(counted) == 1 else (None, None)
         measured = [gaps[i] for i in filtered_indices
                     if gaps and gaps[i] is not None and totals[i] is not None and totals[i] >= FLOOR]
+
+        def mean_of(k: int) -> float | None:
+            return round(fmean(g[k] for g in measured), 2) if measured else None
         return Round(**fields, score=round(fmean(t for t, _ in counted), 2),
                      rounds=len(counted), rank=final_rank,
                      rank_calculated=final_rank is not None and printed_rank is None,
-                     gap_leader=round(fmean(g[0] for g in measured), 2) if measured else None,
-                     gap_top8=round(fmean(g[1] for g in measured), 2) if measured else None)
+                     gap_leader=mean_of(0), gap_top8=mean_of(1),
+                     best_other=mean_of(2), top8_mean=mean_of(3))
     if full:
         return Round(**fields, score=round(fmean(t for t, _ in full), 2), rounds=0,
                      rank=None, below_floor=True)

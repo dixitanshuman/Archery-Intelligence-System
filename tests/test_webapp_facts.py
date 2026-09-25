@@ -7,7 +7,7 @@ from datetime import date
 from webapp_publisher.facts import (FLOOR, build_fields, build_international_matches,
                                     build_international_rounds, build_national_matches,
                                     build_national_rounds, build_round_robin,
-                                    field_gaps, medal_counts, national_placings)
+                                    field_gaps, field_marks, medal_counts, national_placings)
 
 DAY = date(2026, 5, 15)
 
@@ -180,3 +180,37 @@ def test_an_international_gap_is_against_the_whole_world_field():
     world = {("w:3", 1): [695, 691, 690, 688, 686, 685, 684, 683, 680]}
     [r] = build_international_rounds([row], {}, world)
     assert r.gap_leader == -4.0 and r.gap_top8 == round(691 - 687.75, 2)
+
+
+def test_marks_are_the_best_other_score_and_the_top_8_mean():
+    assert field_marks(690, FIELD10) == (700.0, 687.625)
+    assert field_marks(700, FIELD10) == (695.0, 687.625)      # the leader's line is the runner-up
+    assert field_marks(700, [700, 700, 690, 688, 685, 684, 680, 679]) == (700.0, 688.25)
+    assert field_marks(690, FIELD10[:7]) is None
+
+
+def test_a_trial_averages_its_lines_like_its_scores():
+    rows = [nat_row(682, 1), nat_row(678, 2), nat_row(686, 3), nat_row(600, 4)]
+    [r] = build_national_rounds(rows, {}, TRIAL_FIELDS)
+    assert r.best_other == 685.33 and r.top8_mean == 680.04   # (690, 686, 680) and (683, 679, 678.125)
+    assert round(r.score - r.best_other, 2) == r.gap_leader and round(r.score - r.top8_mean, 2) == r.gap_top8
+
+
+def test_lines_skip_the_rounds_the_gaps_skip():
+    rows = [nat_row(682, 1), nat_row(FLOOR - 1, 2), nat_row(686, 3)]
+    [r] = build_national_rounds(rows, {}, TRIAL_FIELDS)
+    assert r.best_other == 685.0 and r.top8_mean == 680.56
+
+
+def test_no_field_means_no_lines():
+    [r] = build_national_rounds([nat_row(682, 1)], {})
+    assert r.best_other is None and r.top8_mean is None
+
+
+def test_an_international_line_is_the_world_field():
+    row = {"aai_id": "AAI-1", "competition_id": 14535, "competition": "Madrid WC", "day": DAY,
+           "level": "World Cup", "event_id": 3, "bow_style": "Recurve", "gender": "Male",
+           "age_level": "Senior", "distance_m": 70, "total": 691, "score_1": 345,
+           "distances_recorded": 2, "rank": 2}
+    [r] = build_international_rounds([row], {}, {("w:3", 1): [695, 691, 690, 688, 686, 685, 684, 683, 680]})
+    assert r.best_other == 695.0 and r.top8_mean == 687.75

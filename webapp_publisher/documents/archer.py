@@ -23,6 +23,7 @@ def result_row(r: Round) -> dict:
         "source": r.source, "page": r.page, "single_distance": r.single_distance,
         "first_distance": r.first_distance, "below_floor": r.below_floor,
         "gap_leader": r.gap_leader, "gap_top8": r.gap_top8,
+        "best_other": r.best_other, "top8_mean": r.top8_mean,
     }
 
 
