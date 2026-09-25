@@ -623,3 +623,357 @@ Use the running `netlify dev` at http://localhost:8888, signed in.
 2. The filter changes the tiles and the chart. The rating does not change.
 3. An archer with fewer than 3 competitions in the window gets "—" and "needs 3".
 4. Both themes, at 1440 px and 375 px: tiles in 4 columns and 2 columns, the switch wraps, and there is no horizontal page scroll.
+
+
+## Addendum (2026-09-25): the leader-line chart
+
+The operator asked for a chart with the archer's score line and the leader's line over time. They chose option (a): the second line is **the best score of everyone else** in the field. When the archer led, that is the runner-up, so a win shows as the archer's line *above* it by the winning margin, and the distance between the lines is exactly `gap_leader`. A faint dashed line shows the field's top-8 average.
+
+Additional global constraint: `score − best_other = gap_leader` and `score − top8_mean = gap_top8` for every result with a gap, to within 0.02 of rounding.
+
+### Task 5: Publish the lines (best of the others, top-8 mean)
+
+**Files:**
+- Modify: `webapp_publisher/facts.py`, `webapp_publisher/documents/archer.py`
+- Test: `tests/test_webapp_facts.py`, `tests/test_webapp_documents.py`
+
+**Interfaces:**
+- Produces: `field_marks(total, field) -> tuple[float, float] | None`, returning (best other score, top-8 mean); `Round.best_other: float | None`, `Round.top8_mean: float | None` (default None); result rows gain `"best_other"` and `"top8_mean"`.
+- Unchanged: `field_gaps` (same values, now built on `field_marks`), `gap_leader`, `gap_top8`.
+
+- [ ] **Step 1: Write the failing tests.** In `tests/test_webapp_facts.py`, add `field_marks` to the import and append:
+
+```python
+def test_marks_are_the_best_other_score_and_the_top_8_mean():
+    assert field_marks(690, FIELD10) == (700.0, 687.625)
+    assert field_marks(700, FIELD10) == (695.0, 687.625)      # the leader's line is the runner-up
+    assert field_marks(700, [700, 700, 690, 688, 685, 684, 680, 679]) == (700.0, 688.25)
+    assert field_marks(690, FIELD10[:7]) is None
+
+
+def test_a_trial_averages_its_lines_like_its_scores():
+    rows = [nat_row(682, 1), nat_row(678, 2), nat_row(686, 3), nat_row(600, 4)]
+    [r] = build_national_rounds(rows, {}, TRIAL_FIELDS)
+    assert r.best_other == 685.33 and r.top8_mean == 680.04   # (690, 686, 680) and (683, 679, 678.125)
+    assert round(r.score - r.best_other, 2) == r.gap_leader and round(r.score - r.top8_mean, 2) == r.gap_top8
+
+
+def test_lines_skip_the_rounds_the_gaps_skip():
+    rows = [nat_row(682, 1), nat_row(FLOOR - 1, 2), nat_row(686, 3)]
+    [r] = build_national_rounds(rows, {}, TRIAL_FIELDS)
+    assert r.best_other == 685.0 and r.top8_mean == 680.56
+
+
+def test_no_field_means_no_lines():
+    [r] = build_national_rounds([nat_row(682, 1)], {})
+    assert r.best_other is None and r.top8_mean is None
+
+
+def test_an_international_line_is_the_world_field():
+    row = {"aai_id": "AAI-1", "competition_id": 14535, "competition": "Madrid WC", "day": DAY,
+           "level": "World Cup", "event_id": 3, "bow_style": "Recurve", "gender": "Male",
+           "age_level": "Senior", "distance_m": 70, "total": 691, "score_1": 345,
+           "distances_recorded": 2, "rank": 2}
+    [r] = build_international_rounds([row], {}, {("w:3", 1): [695, 691, 690, 688, 686, 685, 684, 683, 680]})
+    assert r.best_other == 695.0 and r.top8_mean == 687.75
+```
+
+In `tests/test_webapp_documents.py`, add `"best_other", "top8_mean"` to the asserted result-row key set.
+
+- [ ] **Step 2: Run them and watch them fail.** Run `& "…python.exe" -m pytest -q tests/test_webapp_facts.py tests/test_webapp_documents.py`. Expect an ImportError for `field_marks` and a failing key set.
+
+- [ ] **Step 3: Implement in `webapp_publisher/facts.py`.**
+
+  In `Round`, after `gap_top8`:
+
+```python
+    best_other: float | None = None  # the best score among the others in the field, averaged like the score
+    top8_mean: float | None = None   # the mean of the field's top 8, averaged like the score
+```
+
+  Replace `field_gaps` and `_gap` with:
+
+```python
+def field_marks(total: int | None, field: Sequence[int] | None) -> tuple[float, float] | None:
+    """(best score among the other archers, mean of the field's top 8) for one counted score.
+
+    When the archer led, the best other score is the runner-up's, so a win
+    shows as a margin above it and a tie for the top as no margin at all.
+    """
+    if total is None or not field or len(field) < MIN_FIELD or total not in field:
+        return None
+    others = list(field)
+    others.remove(total)
+    return float(others[0]), fmean(field[:TOP_N])
+
+
+def field_gaps(total: int | None, field: Sequence[int] | None) -> tuple[float, float] | None:
+    """(gap to the leader, gap to the top-8 mean): the score minus each of its field marks."""
+    marks = field_marks(total, field)
+    return None if marks is None else (total - marks[0], total - marks[1])
+
+
+def _gap(fields: FieldTable, key: tuple[str, int], total: int | None,
+         single: bool) -> tuple[float, float, float, float] | None:
+    """(gap to the leader, gap to the top-8 mean, best other score, top-8 mean) for one round."""
+    marks = None if single else field_marks(total, fields.get(key))
+    if marks is None:
+        return None
+    best, top8 = marks
+    return total - best, total - top8, best, top8
+```
+
+  In `_merge`'s counted branch, replace the two `gap_…=` arguments with the four averaged components:
+
+```python
+        def mean_of(k: int) -> float | None:
+            return round(fmean(g[k] for g in measured), 2) if measured else None
+        return Round(**fields, score=round(fmean(t for t, _ in counted), 2),
+                     rounds=len(counted), rank=final_rank,
+                     rank_calculated=final_rank is not None and printed_rank is None,
+                     gap_leader=mean_of(0), gap_top8=mean_of(1),
+                     best_other=mean_of(2), top8_mean=mean_of(3))
+```
+
+  In `webapp_publisher/documents/archer.py` `result_row`, add `"best_other": r.best_other, "top8_mean": r.top8_mean`.
+
+- [ ] **Step 4: Run the tests.** Run the two files, then the full `-m pytest -q`. All must pass, including every Task 1 gap test unchanged.
+
+- [ ] **Step 5: Publish locally and check the invariant.**
+  1. Run `& "…python.exe" -m webapp_publisher --dry-run`. Expect no REFUSED block and `unrated: 0`.
+  2. Run `& "…python.exe" -m webapp_publisher`.
+  3. Run this read-only query through a scratch script (in the session scratchpad, never committed). Expect `leader_off = 0`, `top8_off = 0` and `with_line = with_gap`:
+
+```sql
+select count(*) filter (where r->>'gap_leader' is not null) as with_gap,
+       count(*) filter (where r->>'best_other' is not null) as with_line,
+       count(*) filter (where r->>'gap_leader' is not null and abs((r->>'score')::numeric
+             - (r->>'best_other')::numeric - (r->>'gap_leader')::numeric) > 0.02) as leader_off,
+       count(*) filter (where r->>'gap_top8' is not null and abs((r->>'score')::numeric
+             - (r->>'top8_mean')::numeric - (r->>'gap_top8')::numeric) > 0.02) as top8_off
+from webapp.documents d,
+     jsonb_array_elements(d.doc->'categories') c,
+     jsonb_array_elements(c->'results') r
+where d.kind = 'archer';
+```
+
+  Also put Dhiraj's (AAI-2416) RM70 rows for 1 Mar 2025 and 19 Feb 2025 in the report: score, best_other, top8_mean and gap_leader.
+
+- [ ] **Step 6: Commit.** Commit `facts.py`, `documents/archer.py` and the two test files, with a full sentence and the trailer.
+
+---
+
+### Task 6: The "vs leader" chart view
+
+**Files:**
+- Create: `webapp/src/charts/LeaderLines.tsx`
+- Modify: `webapp/src/types.ts`, `webapp/src/lib/format.ts`, `webapp/src/pages/Archer.tsx`, `webapp/src/styles/tokens.css`, `webapp/src/styles/app.css`
+- Test: `webapp/tests/format.test.ts`
+
+**Interfaces:**
+- Consumes: the result-row keys `best_other`, `top8_mean` and `gap_leader`.
+- Produces: `gapPhrase(v)`, `LeaderLines`, and the `chart=field` URL value.
+
+- [ ] **Step 1: Write the failing test.** Add `gapPhrase` to the import in `webapp/tests/format.test.ts`, and add inside `describe("format")`:
+
+```ts
+  it("puts a gap to the leader into words", () => {
+    expect(gapPhrase(3)).toBe("led by 3");
+    expect(gapPhrase(0)).toBe("tied for the lead");
+    expect(gapPhrase(-0.04)).toBe("tied for the lead");
+    expect(gapPhrase(-10.33)).toBe("10.3 behind the leader");
+    expect(gapPhrase(null)).toBe(DASH);
+    expect(gapPhrase(undefined)).toBe(DASH);
+  });
+```
+
+- [ ] **Step 2: Run it and watch it fail.** Run `npm --prefix webapp test`.
+
+- [ ] **Step 3: Implement.**
+
+  `webapp/src/lib/format.ts`, after `fmtGap`:
+
+```ts
+/** A gap to the leader in words: "led by 3", "tied for the lead", "10.3 behind the leader". */
+export function gapPhrase(v: number | null | undefined): string {
+  if (missing(v)) return DASH;
+  const text = fmtScore(Math.abs(v));
+  if (text === "0" || text === "0.0") return "tied for the lead";
+  return v > 0 ? `led by ${text}` : `${text} behind the leader`;
+}
+```
+
+  `webapp/src/types.ts`, in `ResultRow`: add `best_other: number | null; top8_mean: number | null;`.
+
+  `webapp/src/charts/LeaderLines.tsx` (new):
+
+```tsx
+import { scaleLinear, scaleUtc } from "d3-scale";
+import { area, line } from "d3-shape";
+import { useEffect, useId, useState } from "react";
+import { MONTHS, fmtDate, fmtScore, gapPhrase } from "../lib/format";
+import type { ResultRow } from "../types";
+
+const W = 760;
+const H = 300;
+const M = { l: 44, r: 24, t: 16, b: 30 };
+
+function utc(iso: string): Date {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d));
+}
+
+interface Mark { r: ResultRow; t: number; score: number; best: number; top8: number | null }
+
+/** Their score and the best score of everyone else at each competition, with the gap between shaded. */
+export function LeaderLines({ results, filter }: { results: ResultRow[]; filter: string }) {
+  const clip = `ll${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
+  const [active, setActive] = useState<number | null>(null);
+  useEffect(() => { setActive(null); }, [filter, results]);
+  // Chronological order is the drawing order, not a statistic.
+  const marks: Mark[] = results
+    .filter((r) => r.filters.includes(filter) && r.score !== null && !r.below_floor && !r.single_distance && r.best_other != null)
+    .map((r) => ({ r, t: utc(r.day).getTime(), score: r.score as number, best: r.best_other as number, top8: r.top8_mean ?? null }))
+    .sort((a, b) => a.t - b.t);
+  if (marks.length === 0) return <p className="empty">No competition with a field of 8 or more for this filter.</p>;
+
+  // Axis extents only: layout, not a statistic shown to anyone.
+  const values = marks.flatMap((m) => (m.top8 === null ? [m.score, m.best] : [m.score, m.best, m.top8]));
+  const lo = Math.floor((Math.min(...values) - 5) / 10) * 10;
+  const hi = Math.ceil((Math.max(...values) + 5) / 10) * 10;
+  const times = marks.map((m) => m.t);
+  const pad = Math.max((Math.max(...times) - Math.min(...times)) * 0.04, 15 * 86_400_000);
+  const x = scaleUtc().domain([new Date(Math.min(...times) - pad), new Date(Math.max(...times) + pad)]).range([M.l, W - M.r]);
+  const y = scaleLinear().domain([lo, hi]).range([H - M.b, M.t]);
+  const X = (m: Mark) => x(m.t);
+  const athlete = line<Mark>().x(X).y((m) => y(m.score))(marks) ?? "";
+  const rest = line<Mark>().x(X).y((m) => y(m.best))(marks) ?? "";
+  const withTop8 = marks.filter((m) => m.top8 !== null);
+  const top8 = line<Mark>().x(X).y((m) => y(m.top8 as number))(withTop8) ?? "";
+  const band = area<Mark>().x(X).y0((m) => y(m.best)).y1((m) => y(m.score))(marks) ?? "";
+  const above = area<Mark>().x(X).y0(M.t).y1((m) => y(m.best))(marks) ?? "";
+  const below = area<Mark>().x(X).y0((m) => y(m.best)).y1(H - M.b)(marks) ?? "";
+  const shown = active !== null && active < marks.length ? marks[active] : null;
+
+  return (
+    <svg className="chart" viewBox={`0 0 ${W} ${H}`} width="100%" role="img"
+      aria-label={`Score and the leader's score over time: ${marks.length} competitions`}>
+      <defs>
+        <clipPath id={`${clip}-up`}><path d={above} /></clipPath>
+        <clipPath id={`${clip}-down`}><path d={below} /></clipPath>
+      </defs>
+      {y.ticks(5).map((v) => (
+        <g key={v}>
+          <line className="gl" x1={M.l} x2={W - M.r} y1={y(v)} y2={y(v)} />
+          <text className="ax" x={M.l - 8} y={y(v) + 4} textAnchor="end">{v}</text>
+        </g>
+      ))}
+      {x.ticks(5).map((t) => (
+        <text key={t.getTime()} className="ax" x={x(t)} y={H - 8} textAnchor="middle">
+          {MONTHS[t.getUTCMonth()]} {t.getUTCFullYear()}
+        </text>
+      ))}
+      <path className="band-led" d={band} clipPath={`url(#${clip}-up)`} />
+      <path className="band-behind" d={band} clipPath={`url(#${clip}-down)`} />
+      {withTop8.length > 1 && <path className="t8l" d={top8} />}
+      <path className="restl" d={rest} />
+      <path className="athl" d={athlete} />
+      {marks.map((m, i) => {
+        const label = `${m.r.competition}, ${fmtDate(m.r.day)}: ${fmtScore(m.score)}, ${gapPhrase(m.r.gap_leader)}`;
+        return (
+          <circle key={`${m.r.competition_id}:${m.r.day}:${i}`} className={m.r.archive === "national" ? "pn" : "pi"}
+            cx={X(m)} cy={y(m.score)} r={4.2} tabIndex={0} aria-label={label}
+            onMouseEnter={() => setActive(i)} onMouseLeave={() => setActive(null)}
+            onFocus={() => setActive(i)} onBlur={() => setActive(null)}>
+            <title>{label}</title>
+          </circle>
+        );
+      })}
+      {shown && (() => {
+        const px = X(shown);
+        const py = y(shown.score);
+        const tipW = 270;
+        const tipH = 62;
+        const gap = 10;
+        const tipX = Math.min(Math.max(px - tipW / 2, M.l), W - M.r - tipW);
+        const over = py - gap - tipH;
+        const tipY = over < M.t ? py + gap : over;
+        const name = shown.r.competition.length > 30 ? `${shown.r.competition.slice(0, 30)}…` : shown.r.competition;
+        const other = (shown.r.gap_leader ?? 0) > 0 ? "Runner-up" : "Leader";
+        return (
+          <g className="tip" pointerEvents="none">
+            <rect x={tipX} y={tipY} width={tipW} height={tipH} rx={6} />
+            <text className="tip-strong" x={tipX + 10} y={tipY + 18}>{fmtScore(shown.score)} · {gapPhrase(shown.r.gap_leader)}</text>
+            <text x={tipX + 10} y={tipY + 34}>{other} {fmtScore(shown.best)} · top-8 average {fmtScore(shown.top8)}</text>
+            <text x={tipX + 10} y={tipY + 50}>{fmtDate(shown.r.day)} · {name}</text>
+          </g>
+        );
+      })()}
+    </svg>
+  );
+}
+```
+
+  `webapp/src/pages/Archer.tsx`:
+  - Import `LeaderLines`.
+  - `view` also accepts `"field"`:
+    `const view = chartParam === "leader" || chartParam === "top8" || chartParam === "field" ? chartParam : "score";`
+  - `gapMedian` only for the two gap views:
+    `const gapMedian = view === "leader" ? g?.leader ?? null : view === "top8" ? g?.top8 ?? null : null;`
+  - Headings: "Score history" / "Score and the leader" / "Gap to the leader" / "Against the top 8", for `score` / `field` / `leader` / `top8`. Use a small const map outside the component, rather than nesting ternaries further.
+  - The switch has four entries, in this order: `["score", "Score"], ["field", "vs leader"], ["leader", "Gap to leader"], ["top8", "vs top 8"]`.
+  - The render becomes `view === "score" ? (…existing…) : view === "field" ? (…new…) : (…existing gap block…)`, where the new block is:
+
+```tsx
+            <>
+              <p className="sub">Their score against the best score of everyone else in the same field, shaded where they led or trailed</p>
+              <div className="legend">
+                <span><i className="lg-line" />{data.name}</span>
+                <span><i className="lg-lead" />Leader · the runner-up when they led</span>
+                <span><i className="lg-t8" />Top-8 average</span>
+                <span><i className="lg-led" />Led</span>
+                <span><i className="lg-behind" />Behind</span>
+              </div>
+              <LeaderLines results={category.results} filter={filter} />
+            </>
+```
+
+  `webapp/src/styles/tokens.css`: add a `--lead` token to **both** theme blocks. Night uses `--lead: #6CB6FF;`, because the night theme's `--series` (the archer's own colour) is already gold. Light uses `--lead: #A86B00;`, an amber readable on white.
+  Compute the WCAG contrast of each against its theme's `--card`, and of the light `--series` against the light `--card`. Every value must be at least 3:1, since these are graphics. Report the numbers. If one misses, darken or lighten it until it passes, and say so.
+
+  `webapp/src/styles/app.css`, after the chart marks:
+
+```css
+.athl { fill: none; stroke: var(--series); stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
+.restl { fill: none; stroke: var(--lead); stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
+.t8l { fill: none; stroke: var(--ink2); stroke-width: 1.4; stroke-dasharray: 4 4; }
+.band-led { fill: var(--series); opacity: .22; }
+.band-behind { fill: var(--lead); opacity: .18; }
+```
+
+  After `.lg-zero`:
+
+```css
+.lg-lead { width: 16px; height: 3px; background: var(--lead); border-radius: 2px; }
+.lg-t8 { width: 16px; border-top: 2px dashed var(--ink2); }
+.lg-led, .lg-behind { width: 12px; height: 10px; }
+.lg-led { background: var(--series); opacity: .45; }
+.lg-behind { background: var(--lead); opacity: .4; }
+```
+
+- [ ] **Step 4: Run the gates.** Run `npm --prefix webapp run typecheck`, `npm --prefix webapp test` and `npm --prefix webapp run build`. All must be clean.
+
+- [ ] **Step 5: Commit.** Commit `webapp/src` and `webapp/tests/format.test.ts`, with a full sentence and the trailer.
+
+---
+
+### Task 7 (controller): browser check of the new view
+
+1. Dhiraj, `/archer/AAI-2416?cat=RM70&chart=field`:
+   - The four-way switch shows "vs leader" pressed, and the heading reads "Score and the leader".
+   - The 1 Mar 2025 point (673) sits above the leader line by 3 (tooltip: "673 · led by 3", "Runner-up 670 …").
+   - World Cup points sit below the line.
+2. The shading is the archer's colour where they led and the leader's colour where they trailed. The shading swaps cleanly where the lines cross.
+3. The filter redraws the chart. "All national" shows only national points. The tooltip clears on filter change.
+4. Both themes: the leader line and shading are legible; the athlete line is gold in night and blue in light.
+5. At 375 px: the switch wraps, the legend wraps, and there is no horizontal page scroll.

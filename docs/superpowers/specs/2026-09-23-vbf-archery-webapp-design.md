@@ -157,11 +157,16 @@ Arrow averages come from:
 
 1. **Score history.** Every 720 round over time, national and international
    marked differently, with a Form line (the mean of the latest 4) and the world
-   #1/#3/#8/#32 qualifying scores as flat reference lines. A **Score | Gap to
-   leader | vs top 8** switch redraws the same competitions as their gap: in
-   both gap views the zero line is the reference (the leader, or the top-8
-   average), a point above it means ahead, and a dashed line marks the 2-year
-   median when there are 3 or more competitions.
+   #1/#3/#8/#32 qualifying scores as flat reference lines. A **Score | vs
+   leader | Gap to leader | vs top 8** switch redraws the same competitions:
+   - **vs leader** draws their score line against the leader's line, the best
+     score of everyone else in the field (the runner-up when they led, so a win
+     shows as a margin above it), with the field's top-8 average as a faint
+     dashed line and the space between their line and the leader's shaded in
+     their colour where they led and the leader's where they trailed;
+   - in the two gap views the zero line is the reference (the leader, or the
+     top-8 average), a point above it means ahead, and a dashed line marks the
+     2-year median when there are 3 or more competitions.
 2. **Where they stand.** Their position in this season's national field for
    the category.
 3. **Qualification → finish.** For each competition, the rank they qualified at
