@@ -83,9 +83,10 @@ def test_international_rounds_carry_the_world_level():
 
 
 def match_row(bow, score_for, score_against, won=True):
-    return {"aai_id": "AAI-1", "competition_id": 4, "day": DAY, "ctype": "NRT",
+    return {"aai_id": "AAI-1", "competition_id": 4, "competition": "NRT", "day": DAY, "ctype": "NRT",
             "bow_style": bow, "gender": "Male", "distance_m": 70 if bow == "Recurve" else 50,
             "round": "1/8", "score_for": score_for, "score_against": score_against,
+            "opponent": "ARJUN  KUMAR", "opponent_id": "AAI-9",
             "went_to_shoot_off": False, "won": won}
 
 
@@ -102,13 +103,42 @@ def test_national_recurve_matches_have_set_points_only():
 
 
 def test_international_matches_use_the_arrow_table():
-    base = {"aai_id": "AAI-1", "match_id": 1, "competition_id": 7, "day": DAY, "level": "World Cup",
-            "bow_style": "Recurve", "gender": "Male", "distance_m": 70, "round": "1/16",
+    base = {"aai_id": "AAI-1", "match_id": 1, "competition_id": 7, "competition": "Madrid WC", "day": DAY,
+            "level": "World Cup", "bow_style": "Recurve", "gender": "Male", "distance_m": 70, "round": "1/16",
+            "match_mode": "Set", "score_for": 6, "score_against": 5,
+            "opponent": "KIM Woojin", "opponent_noc": "KOR", "opponent_id": None,
             "won": True, "went_to_shoot_off": False}
     [with_arrows] = build_international_matches([{**base, "points": 140, "arrows": 15}])
     [without] = build_international_matches([{**base, "points": None, "arrows": None}])
     assert (with_arrows.points, with_arrows.arrows) == (140.0, 15)
     assert (without.points, without.arrows) == (None, None)
+
+
+def test_a_national_match_names_its_opponent_and_its_scoring():
+    [m] = build_national_matches([match_row("Recurve", 6, 4)])
+    assert (m.opponent, m.opponent_id, m.opponent_noc, m.competition) == ("Arjun Kumar", "AAI-9", None, "NRT")
+    assert (m.score_for, m.score_against, m.sets, m.close) == (6, 4, True, True)
+    [c] = build_national_matches([match_row("Compound", 150, 140)])
+    assert (c.sets, c.close) == (False, False)
+
+
+def test_closeness_is_two_set_points_or_three_arrow_points():
+    assert build_national_matches([match_row("Recurve", 7, 3)])[0].close is False
+    assert build_national_matches([match_row("Compound", 147, 144)])[0].close is True
+    assert build_national_matches([match_row("Compound", None, None)])[0].close is None
+
+
+def test_an_international_match_knows_the_opponents_nation():
+    base = {"aai_id": "AAI-1", "match_id": 1, "competition_id": 7, "competition": "Madrid WC", "day": DAY,
+            "level": "World Cup", "bow_style": "Recurve", "gender": "Male", "distance_m": 70,
+            "round": "R16", "match_mode": "Set", "score_for": 6, "score_against": 5,
+            "opponent": "KIM Woojin", "opponent_noc": "KOR", "opponent_id": None,
+            "won": True, "went_to_shoot_off": True, "points": None, "arrows": None}
+    [m] = build_international_matches([base])
+    assert (m.opponent, m.opponent_noc, m.opponent_id, m.competition) == ("Kim Woojin", "KOR", None, "Madrid WC")
+    assert (m.sets, m.close, m.shoot_off) == (True, True, True)
+    [t] = build_international_matches([{**base, "match_mode": "Total", "score_for": 145, "score_against": 149}])
+    assert (t.sets, t.close) == (False, False)
 
 
 def test_round_robin_rows():

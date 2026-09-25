@@ -21,6 +21,7 @@ from typing import Iterable, Sequence
 from database.connection import fetch_all
 from webapp_publisher.categories import category_key
 from webapp_publisher.filters import international_tags, national_tags
+from webapp_publisher.names import tidy_name
 
 #: Below this a 720 is a retirement, not a performance.
 FLOOR = 400
@@ -28,6 +29,10 @@ FLOOR = 400
 AVERAGED_ROUNDS = (1, 2, 3)
 #: A national compound match is five ends of three arrows.
 COMPOUND_MATCH_ARROWS = 15
+#: A match is close within two set points (6-4, 6-5) or three arrow points (147-144):
+#: the prototype's calibration in archery_intel/analytics/metrics.py.
+CLOSE_SETS = 2
+CLOSE_POINTS = 3
 #: A field smaller than this gives no gap: leading a handful of archers says little.
 MIN_FIELD = 8
 #: The steadier reference: the mean of this many leading scores.
@@ -87,6 +92,20 @@ class Match:
     walkover: bool
     points: float | None         # arrow points toward the arrow average; None when the source has none
     arrows: int | None
+    competition: str = ""
+    opponent: str | None = None      # tidied name, as the archive holds it
+    opponent_id: str | None = None   # their AAI id, which links to their page
+    opponent_noc: str | None = None  # their nation, international matches only
+    score_for: int | None = None     # set points or an arrow total, as the match was decided
+    score_against: int | None = None
+    sets: bool = False               # decided on set points (recurve) rather than a total
+
+    @property
+    def close(self) -> bool | None:
+        """Within CLOSE_SETS set points or CLOSE_POINTS arrow points; None without both scores."""
+        if self.score_for is None or self.score_against is None:
+            return None
+        return abs(self.score_for - self.score_against) <= (CLOSE_SETS if self.sets else CLOSE_POINTS)
 
 
 @dataclass(frozen=True, slots=True)
@@ -140,15 +159,17 @@ INTERNATIONAL_ROUNDS_SQL = """
 """
 
 NATIONAL_MATCHES_SQL = """
-    select a.aai_id, c.competition_id, c.comp_date as day, c.competition_type as ctype,
-           e.bow_style, e.gender, e.distance_m, m.round,
+    select a.aai_id, c.competition_id, c.name as competition, c.comp_date as day,
+           c.competition_type as ctype, e.bow_style, e.gender, e.distance_m, m.round,
            case when m.athlete1_id = a.athlete_id then m.score_1 else m.score_2 end as score_for,
            case when m.athlete1_id = a.athlete_id then m.score_2 else m.score_1 end as score_against,
+           o.aai_id as opponent_id, o.display_name as opponent,
            m.went_to_shoot_off, (m.winner_athlete_id = a.athlete_id) as won
     from elimination_matches m
     join events e using (event_id)
     join competitions c using (competition_id)
     join athletes a on a.athlete_id in (m.athlete1_id, m.athlete2_id)
+    join athletes o on o.athlete_id in (m.athlete1_id, m.athlete2_id) and o.athlete_id <> a.athlete_id
     where m.athlete1_id is not null and m.athlete2_id is not null
       and m.winner_athlete_id is not null and a.aai_id is not null
 """
@@ -161,13 +182,19 @@ INTERNATIONAL_MATCHES_SQL = """
         group by 1, 2
     )
     select w.aai_id, m.wa_match_id as match_id, c.wa_competition_id as competition_id,
-           c.start_date as day, c.level, e.bow_style, e.gender, e.distance_m, m.round,
+           c.name as competition, c.start_date as day, c.level, e.bow_style, e.gender,
+           e.distance_m, m.round, m.match_mode,
+           case when m.athlete_1 = w.wa_athlete_id then m.score_1 else m.score_2 end as score_for,
+           case when m.athlete_1 = w.wa_athlete_id then m.score_2 else m.score_1 end as score_against,
+           o.name as opponent, o.noc as opponent_noc, o.aai_id as opponent_id,
            (m.winner = w.wa_athlete_id) as won, m.went_to_shoot_off,
            ar.points, ar.arrows
     from wa_elimination_matches m
     join wa_events e using (wa_event_id)
     join wa_competitions c using (wa_competition_id)
     join wa_athletes w on w.wa_athlete_id in (m.athlete_1, m.athlete_2)
+    left join wa_athletes o on o.wa_athlete_id in (m.athlete_1, m.athlete_2)
+                            and o.wa_athlete_id <> w.wa_athlete_id
     left join arrows ar on ar.wa_match_id = m.wa_match_id and ar.wa_athlete_id = w.wa_athlete_id
     where w.aai_id is not null and not coalesce(m.is_bye, false)
       and m.irm_1 is null and m.irm_2 is null and m.winner is not null
@@ -401,7 +428,10 @@ def build_national_matches(rows: Iterable[dict]) -> list[Match]:
             round=str(row["round"] or ""), won=bool(row["won"]),
             shoot_off=bool(row["went_to_shoot_off"]), walkover=walkover,
             points=float(row["score_for"]) if scored else None,
-            arrows=COMPOUND_MATCH_ARROWS if scored else None))
+            arrows=COMPOUND_MATCH_ARROWS if scored else None,
+            competition=row["competition"], opponent=tidy_name(row["opponent"]) or None,
+            opponent_id=row["opponent_id"], score_for=row["score_for"],
+            score_against=row["score_against"], sets=not compound))
     return out
 
 
@@ -418,7 +448,11 @@ def build_international_matches(rows: Iterable[dict]) -> list[Match]:
             filters=international_tags(row["level"]), round=str(row["round"] or ""),
             won=bool(row["won"]), shoot_off=bool(row["went_to_shoot_off"]), walkover=False,
             points=float(row["points"]) if has_arrows else None,
-            arrows=int(row["arrows"]) if has_arrows else None))
+            arrows=int(row["arrows"]) if has_arrows else None,
+            competition=row["competition"], opponent=tidy_name(row["opponent"]) or None,
+            opponent_id=row["opponent_id"], opponent_noc=row["opponent_noc"],
+            score_for=row["score_for"], score_against=row["score_against"],
+            sets=row["match_mode"] == "Set"))
     return out
 
 
