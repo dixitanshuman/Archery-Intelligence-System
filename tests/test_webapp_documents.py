@@ -8,6 +8,7 @@ from webapp_publisher.context import Person, world_lines
 from webapp_publisher.documents.archer import build_archer_document
 from webapp_publisher.documents.search import build_search_index
 from webapp_publisher.facts import Match, Round
+from webapp_publisher.standing import build_standings
 
 TODAY = date(2026, 9, 23)
 ANCHORS = [
@@ -95,3 +96,21 @@ def test_search_index():
     index = build_search_index([doc])
     assert index == {"archers": [{"id": "AAI-2416", "name": "Bommadevara Dhiraj", "state": "Delhi",
                                   "cats": ["RM70", "CM50"], "vbf": True, "prov": False}]}
+
+
+def test_every_category_lists_its_matches_newest_first_and_a_standing_per_filter():
+    early = Match("AAI-2416", "national", "n:1", date(2026, 1, 25), "RM70", ("all", "national", "nrt"),
+                  "R16", True, False, False, None, None, competition="NRT 2", opponent="Arjun",
+                  opponent_id="AAI-9", score_for=6, score_against=4, sets=True)
+    late = Match("AAI-2416", "national", "n:2", date(2026, 5, 15), "RM70", ("all", "national", "nrt"),
+                 "Final", True, False, False, None, None, competition="Trial", opponent="Tarun",
+                 opponent_id="AAI-7", score_for=6, score_against=5, sets=True)
+    rounds = [rnd("2026-05-15", 682.0), rnd("2026-01-25", 688.0)]
+    doc = build(rounds=rounds, matches=[early, late], standings=build_standings(rounds))
+    rm = doc["categories"][0]
+    assert [m["competition"] for m in rm["matches"]] == ["Trial", "NRT 2"]
+    assert set(rm["matches"][0]) == {"day", "competition", "competition_id", "archive", "filters", "round",
+                                     "opponent", "opponent_id", "opponent_noc", "score_for", "score_against",
+                                     "sets", "won", "shoot_off", "walkover"}
+    assert rm["stats"]["nrt"]["standing"]["seasons"][0]["rank"] == 1
+    assert build()["categories"][0]["stats"]["all"]["standing"] is None

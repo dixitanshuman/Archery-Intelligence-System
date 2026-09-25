@@ -20,6 +20,7 @@ from webapp_publisher.documents.archer import build_archer_document
 from webapp_publisher.documents.search import build_search_index
 from webapp_publisher.facts import load_facts
 from webapp_publisher.rating import ratings_from_pipeline, run_pipeline
+from webapp_publisher.standing import build_standings
 
 SITE_LIMIT_BYTES = 512 * 1024 * 1024
 SIZE_CEILING = 0.8
@@ -95,12 +96,14 @@ def build_documents(today: date) -> tuple[list[Document], dict, set[tuple[str, s
         matches[m.aai_id].append(m)
     for x in facts.round_robin:
         rr[x.aai_id].append(x)
+    standings = build_standings(facts.rounds)
 
     no_medals = {"gold": 0, "silver": 0, "bronze": 0}
     archer_docs = [
         build_archer_document(person, rounds[aai], matches[aai], rr[aai], ratings=ratings,
                               world_rank=ranks.get(aai), lines=lines,
-                              medals=facts.medals.get(aai, no_medals), vbf=aai in vbf, today=today)
+                              medals=facts.medals.get(aai, no_medals), vbf=aai in vbf, today=today,
+                              standings=standings)
         for aai, person in sorted(people.items())
     ]
     documents = [Document("archer", d["aai_id"], "all", d) for d in archer_docs]

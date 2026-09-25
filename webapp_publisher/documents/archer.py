@@ -10,6 +10,7 @@ from webapp_publisher.categories import category_label
 from webapp_publisher.context import Person, WorldLines
 from webapp_publisher.facts import Match, Round, RoundRobinMatch
 from webapp_publisher.filters import present
+from webapp_publisher.standing import NATIONAL_FILTERS, Standings, standing
 from webapp_publisher.stats import by_filter
 
 AGE_LABELS = {U18: "Sub Junior", U21: "Junior", SENIOR_CATEGORY: "Senior"}
@@ -27,6 +28,25 @@ def result_row(r: Round) -> dict:
     }
 
 
+#: Where a round sits in a draw, so a competition's matches list its latest round first.
+ROUND_POSITION = {"Lower bracket": 0, "R128": 1, "R64": 2, "R32": 3, "R16": 4, "Quarter": 5,
+                  "Semi": 7, "3rd-4th": 8, "Final": 9}
+
+
+def match_row(m: Match) -> dict:
+    return {
+        "day": m.day.isoformat(), "competition": m.competition, "competition_id": m.competition_id,
+        "archive": m.archive, "filters": list(m.filters), "round": m.round,
+        "opponent": m.opponent, "opponent_id": m.opponent_id, "opponent_noc": m.opponent_noc,
+        "score_for": m.score_for, "score_against": m.score_against, "sets": m.sets,
+        "won": m.won, "shoot_off": m.shoot_off, "walkover": m.walkover,
+    }
+
+
+def _match_order(m: Match) -> tuple:
+    return (m.day, m.competition_id, ROUND_POSITION.get(m.round, 6))
+
+
 def _category_order(category: dict) -> tuple:
     points = (category["rating"] or {}).get("final_points")
     return (points is None, -(points or 0), -len(category["results"]), category["key"])
@@ -34,7 +54,8 @@ def _category_order(category: dict) -> tuple:
 
 def build_archer_document(person: Person, rounds: Sequence[Round], matches: Sequence[Match],
                           rr: Sequence[RoundRobinMatch], *, ratings: dict, world_rank: dict | None,
-                          lines: WorldLines, medals: dict, vbf: bool, today: date) -> dict:
+                          lines: WorldLines, medals: dict, vbf: bool, today: date,
+                          standings: Standings | None = None) -> dict:
     categories = []
     for key in sorted({x.category for x in (*rounds, *matches, *rr)}):
         own_rounds = [r for r in rounds if r.category == key]
@@ -43,15 +64,20 @@ def build_archer_document(person: Person, rounds: Sequence[Round], matches: Sequ
         filters = present([*(r.filters for r in own_rounds), *(m.filters for m in own_matches),
                            *(x.filters for x in own_rr)])
         rating = ratings.get((person.aai_id, key))
+        stats = by_filter(own_rounds, own_matches, own_rr, today=today, filters=filters)
+        for value, block in stats.items():
+            block["standing"] = (standing(standings, person.aai_id, key, value)
+                                 if standings is not None and value in NATIONAL_FILTERS else None)
         categories.append({
             "key": key,
             "label": category_label(key),
             "rating": rating,
             "filters": filters,
-            "stats": by_filter(own_rounds, own_matches, own_rr, today=today, filters=filters),
+            "stats": stats,
             "world_lines": lines.for_category(key, rating["benchmark"] if rating else None),
             "results": [result_row(r) for r in
                         sorted(own_rounds, key=lambda r: (r.day, r.event_id), reverse=True)],
+            "matches": [match_row(m) for m in sorted(own_matches, key=_match_order, reverse=True)],
         })
     categories.sort(key=_category_order)
 
