@@ -5,23 +5,31 @@ import { FilterBar } from "../components/FilterBar";
 import { MatchesTable } from "../components/MatchesTable";
 import { SearchBox } from "../components/SearchBox";
 import { useDoc } from "../lib/api";
+import { betterSide, type Direction } from "../lib/compare";
 import { DASH, fmtArrow, fmtGap, fmtPct, fmtScore } from "../lib/format";
 import type { ArcherCategory, ArcherDoc, Stats } from "../types";
 
 type Cell = (c: ArcherCategory, s: Stats | undefined) => string;
-const ROWS: [string, Cell][] = [
-  ["Rating · Final Points", (c) => fmtScore(c.rating?.final_points)],
-  ["Best · 12 months", (_c, s) => fmtScore(s?.best_12m?.score)],
-  ["Best ever", (_c, s) => fmtScore(s?.best_all?.score)],
-  ["Recent average", (_c, s) => fmtScore(s?.recent_avg?.value)],
-  ["Trend", (_c, s) => (s?.trend ? `${fmtGap(s.trend.per_year ?? s.trend.observed)}${s.trend.per_year !== null ? "/yr" : ""}` : DASH)],
-  ["Consistency", (_c, s) => (s?.consistency ? `±${fmtScore(s.consistency.sd)}` : DASH)],
-  ["Qual. arrow avg", (_c, s) => fmtArrow(s?.qual_arrow_avg?.value)],
-  ["Gap to leader", (_c, s) => fmtGap(s?.gap?.leader)],
-  ["vs top 8", (_c, s) => fmtGap(s?.gap?.top8)],
-  ["Elimination win %", (_c, s) => (s?.elimination?.win_pct != null ? `${fmtPct(s.elimination.win_pct)}%` : DASH)],
-  ["Round robin win %", (_c, s) => (s?.round_robin?.win_pct != null ? `${fmtPct(s.round_robin.win_pct)}%` : DASH)],
-  ["Competitions", (_c, s) => (s ? String(s.competitions) : DASH)],
+type Value = (c: ArcherCategory, s: Stats | undefined) => number | null | undefined;
+interface Row { label: string; show: Cell; value: Value; better: Direction }
+/** Higher is better except Consistency (a smaller spread); Competitions is a count, not a merit.
+ *  Trend compares only per-year rates: an observed change is a different measure. */
+const ROWS: Row[] = [
+  { label: "Rating · Final Points", show: (c) => fmtScore(c.rating?.final_points), value: (c) => c.rating?.final_points, better: "high" },
+  { label: "Best · 12 months", show: (_c, s) => fmtScore(s?.best_12m?.score), value: (_c, s) => s?.best_12m?.score, better: "high" },
+  { label: "Best ever", show: (_c, s) => fmtScore(s?.best_all?.score), value: (_c, s) => s?.best_all?.score, better: "high" },
+  { label: "Recent average", show: (_c, s) => fmtScore(s?.recent_avg?.value), value: (_c, s) => s?.recent_avg?.value, better: "high" },
+  { label: "Trend", show: (_c, s) => (s?.trend ? `${fmtGap(s.trend.per_year ?? s.trend.observed)}${s.trend.per_year !== null ? "/yr" : ""}` : DASH),
+    value: (_c, s) => s?.trend?.per_year, better: "high" },
+  { label: "Consistency", show: (_c, s) => (s?.consistency ? `±${fmtScore(s.consistency.sd)}` : DASH), value: (_c, s) => s?.consistency?.sd, better: "low" },
+  { label: "Qual. arrow avg", show: (_c, s) => fmtArrow(s?.qual_arrow_avg?.value), value: (_c, s) => s?.qual_arrow_avg?.value, better: "high" },
+  { label: "Gap to leader", show: (_c, s) => fmtGap(s?.gap?.leader), value: (_c, s) => s?.gap?.leader, better: "high" },
+  { label: "vs top 8", show: (_c, s) => fmtGap(s?.gap?.top8), value: (_c, s) => s?.gap?.top8, better: "high" },
+  { label: "Elimination win %", show: (_c, s) => (s?.elimination?.win_pct != null ? `${fmtPct(s.elimination.win_pct)}%` : DASH),
+    value: (_c, s) => s?.elimination?.win_pct, better: "high" },
+  { label: "Round robin win %", show: (_c, s) => (s?.round_robin?.win_pct != null ? `${fmtPct(s.round_robin.win_pct)}%` : DASH),
+    value: (_c, s) => s?.round_robin?.win_pct, better: "high" },
+  { label: "Competitions", show: (_c, s) => (s ? String(s.competitions) : DASH), value: () => null, better: null },
 ];
 
 function Picker({ label, doc, loading, onPick, onClear }: {
@@ -102,9 +110,18 @@ export function Compare() {
                 <table aria-label="Headline numbers">
                   <thead><tr><th scope="col">Number</th><th scope="col" className="n">{A.name}</th><th scope="col" className="n">{B.name}</th></tr></thead>
                   <tbody>
-                    {ROWS.map(([label, cell]) => (
-                      <tr key={label}><th scope="row">{label}</th><td className="n">{cell(catA, catA.stats[filter])}</td><td className="n">{cell(catB, catB.stats[filter])}</td></tr>
-                    ))}
+                    {ROWS.map((row) => {
+                      const sa = catA.stats[filter];
+                      const sb = catB.stats[filter];
+                      const side = betterSide(row.value(catA, sa), row.value(catB, sb), row.better);
+                      return (
+                        <tr key={row.label}>
+                          <th scope="row">{row.label}</th>
+                          <td className={side === "a" ? "n better" : "n"}>{row.show(catA, sa)}{side === "a" && <span className="vh"> (better)</span>}</td>
+                          <td className={side === "b" ? "n better" : "n"}>{row.show(catB, sb)}{side === "b" && <span className="vh"> (better)</span>}</td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

@@ -197,6 +197,8 @@ td .dt, .muted { color: var(--ink2); font-size: 12px; }
 
 /* compare */
 .ca { fill: var(--series); }
+td.better { background: var(--me); font-weight: 700; }
+td.better::before { content: "▲ "; color: var(--series); font-size: 10px; }
 .cb { fill: var(--lead); }
 .picker .k { font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: var(--ink2); font-weight: 700; margin-bottom: 6px; }
 .picked { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; font-size: 16px; }
