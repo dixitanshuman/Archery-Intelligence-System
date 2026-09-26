@@ -99,7 +99,7 @@ def test_two_categories_shot_on_the_same_newest_day_keep_the_rating_order():
     assert build_squad([both], BOARDS)["members"][0]["category"] == "RM60"
 
 
-def test_the_event_boards_list_every_member_in_every_event_they_shoot_best_first():
+def test_the_event_boards_list_every_member_rated_in_each_event_best_first():
     ujwal = doc("U", "Ujwal", [cat("RM70", "Recurve Men · 70 m", 78.7, [result("2026-09-12", "3rd NTPC", "n:43")], form=80.0, average=76.0),
                                cat("RM60", "Recurve Men · 60 m", 89.3, [result("2025-05-04", "Old", "n:1")])])
     events = build_squad([*DOCS, ujwal], BOARDS)["events"]
@@ -109,8 +109,9 @@ def test_the_event_boards_list_every_member_in_every_event_they_shoot_best_first
     assert [(r["id"], r["rating"], r["band"], r["rank"]) for r in rm70["rows"]] == [("B", 86.2, "world8", 5), ("U", 78.7, "world8", None)]
     assert rm70["rows"][1]["rise"] == 4.0
     assert [r["id"] for r in events[1]["rows"]] == ["U"]
-    assert events[3]["rows"][0]["id"] == "A" and events[4]["rows"] == []
-    assert [(r["id"], r["band"], r["rise"]) for r in events[5]["rows"]] == [("C", "unrated", None)]
+    assert [r["id"] for r in events[2]["rows"]] == ["A"]
+    assert events[3]["rows"] == [] and events[4]["rows"] == []   # Asha has 60 m results but no 60 m rating
+    assert events[5]["rows"] == []   # Chitra has a compound result but no rating: left off
 
 
 def test_the_band_is_the_world_level_the_rating_reaches():

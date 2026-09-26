@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import { DASH, fmtGap, fmtScore } from "../lib/format";
+import { fmtGap, fmtScore } from "../lib/format";
 import type { SquadEvent } from "../types";
 import { Info } from "./Info";
 
@@ -9,14 +9,13 @@ const BANDS = [
 ] as const;
 
 function Board({ event }: { event: SquadEvent }) {
-  const rated = event.rows.filter((r) => r.rating !== null).length;
   return (
     <section className="evboard" aria-labelledby={`ev-${event.key}`}>
       <header>
         <h4 id={`ev-${event.key}`}><Link to={`/leaderboards?cat=${event.key}`}>{event.label}</Link></h4>
-        <span>{event.rows.length === 0 ? "no squad archer" : `${rated} rated${event.rows.length > rated ? ` · ${event.rows.length - rated} unrated` : ""}`}</span>
+        <span>{event.rows.length === 0 ? "no squad archer rated" : `${event.rows.length} rated`}</span>
       </header>
-      {event.rows.length === 0 ? <p className="empty">No squad member has shot this event.</p> : (
+      {event.rows.length === 0 ? <p className="empty">No squad member is rated in this event yet.</p> : (
         <>
           <div className="ev-scale" aria-hidden="true">
             <span />
@@ -25,10 +24,10 @@ function Board({ event }: { event: SquadEvent }) {
           <ol className="ev-rows">
             {event.rows.map((r, i) => (
               <li key={r.id} className={`ev-row ${r.band}`}>
-                <span className={`ev-pos p${i + 1}`}>{r.rating === null ? DASH : i + 1}</span>
+                <span className={`ev-pos p${i + 1}`}>{i + 1}</span>
                 <span className="ev-who">
                   <Link to={`/archer/${r.id}?cat=${event.key}`}>{r.name}</Link>
-                  <small>{r.rank !== null ? `national #${r.rank}` : r.rating === null ? "no rating yet" : "not ranked"}{r.provisional ? " · provisional" : ""}</small>
+                  <small>{r.rank !== null ? `national #${r.rank}` : "not ranked"}{r.provisional ? " · provisional" : ""}</small>
                 </span>
                 <span className="ev-bar" role="img" aria-label={r.rating === null ? "unrated" : `rating ${fmtScore(r.rating)}`}>
                   {r.rating !== null && <i style={{ width: `${Math.min(r.rating, 100)}%` }} />}

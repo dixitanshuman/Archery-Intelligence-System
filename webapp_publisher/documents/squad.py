@@ -6,7 +6,7 @@ one they shot most recently, so an archer moving up a distance (a junior from 60
 to 70 m) is shown at the new one even while the old rating is still higher; a tie
 on the newest day keeps the document's rating order. Ranks are the "all"
 leaderboards'. The event boards list each member in every one of the six events they
-have a result in, with the world level their rating reaches. Nothing here recomputes
+are rated in, with the world level their rating reaches. Nothing here recomputes
 a number: the page is rebuilt from the new results on every publish.
 """
 
@@ -52,11 +52,13 @@ def _event_row(doc: dict, category: dict, ranks: dict[tuple[str, str], int]) -> 
 
 
 def _events(squad: list[dict], ranks: dict[tuple[str, str], int]) -> list[dict]:
-    """Every member in every one of the six events they have a result in, best rated first."""
+    """Every member rated in each of the six events, best first. An archer without a rating there
+    (nothing counted in the rating's two years) is left off that board."""
     out = []
     for key in SQUAD_EVENTS:
-        rows = [_event_row(d, c, ranks) for d in squad for c in d["categories"] if c["key"] == key]
-        rows.sort(key=lambda r: (r["rating"] is None, -(r["rating"] or 0), r["name"]))
+        rows = [_event_row(d, c, ranks) for d in squad for c in d["categories"]
+                if c["key"] == key and c["rating"] and c["rating"]["final_points"] is not None]
+        rows.sort(key=lambda r: (-r["rating"], r["name"]))
         out.append({"key": key, "label": category_label(key), "rows": rows})
     return out
 

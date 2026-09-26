@@ -360,7 +360,7 @@ export function Method() {
             </p>
             <p>
               <b>The squad by event</b> gives each of the six events (recurve men and women at 70 m and 60 m, compound men and
-              women) its own board. Every member appears in every event they have a result in, best rated first. The bar is their
+              women) its own board. Every member appears in every event they are rated in, best first; an archer with no rating in an event is left off it. The bar is their
               rating, its colour the world level it reaches: green from 90 (world #3), light green from 75 (#8), amber from 50 (#32)
               and red below. The arrow is their rating's Form points against their Average points: ▲ means they are shooting above
               their own two-year level right now. The boards are rebuilt whenever new results are published.
