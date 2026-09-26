@@ -1,3 +1,4 @@
+import { APP_TITLE } from "./brand";
 /** Sending the code. Gmail's REST API with a send-only refresh token; no Google library. */
 export interface Mailer {
   sendCode(to: string, code: string): Promise<void>;
@@ -5,7 +6,7 @@ export interface Mailer {
 
 export function codeMessage(code: string): { subject: string; text: string } {
   return {
-    subject: `VBF Archery sign-in code: ${code}`,
+    subject: `${APP_TITLE} sign-in code: ${code}`,
     text: [
       `Your sign-in code is ${code}.`,
       "",

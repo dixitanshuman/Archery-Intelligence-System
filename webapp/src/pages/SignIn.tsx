@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router";
-import { TargetMark } from "../components/Brand";
+import { APP_TAGLINE, APP_TITLE } from "../../netlify/lib/brand";
+import { BullsMark } from "../components/Brand";
 import { postJson } from "../lib/api";
 import { safeNext } from "../lib/format";
 
@@ -44,8 +45,9 @@ export function SignIn() {
   return (
     <main className="signin">
       <div className="signin-card">
-        <TargetMark size={40} />
-        <h1>VBF Archery</h1>
+        <BullsMark size={56} />
+        <h1>{APP_TITLE}</h1>
+        <div className="tagline">{APP_TAGLINE}</div>
         {step === "email" ? (
           <form onSubmit={sendCode}>
             <p>For Vijayi Bharat staff. Sign in with your VBF email and we'll send you a code.</p>

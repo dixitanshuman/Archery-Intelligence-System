@@ -16,7 +16,7 @@ describe("the message", () => {
     const decoded = Buffer.from(rawMessage("me@vijayibharat.org", "you@vijayibharat.org", "042917"), "base64url").toString("utf-8");
     expect(decoded).toContain("From: me@vijayibharat.org\r\n");
     expect(decoded).toContain("To: you@vijayibharat.org\r\n");
-    expect(decoded).toContain("Subject: VBF Archery sign-in code: 042917\r\n");
+    expect(decoded).toContain("Subject: VBF's BullsAi sign-in code: 042917\r\n");
     expect(decoded).toContain("expires in 10 minutes");
   });
 });

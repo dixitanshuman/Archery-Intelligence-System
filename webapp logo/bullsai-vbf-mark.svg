@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
+  <title>BullsAi mark, VBF colours (for light backgrounds)</title>
+  <!-- The open outer ring, VBF orange -->
+  <path d="M32.1 93.5 A34 34 0 1 1 67.4 43" fill="none" stroke="#E85838" stroke-width="9" stroke-linecap="butt"/>
+  <path d="M70.6 50.5 A34 34 0 0 1 71.3 55" fill="none" stroke="#E85838" stroke-width="9"/>
+  <!-- Navy ring, white gap, gold bull's-eye -->
+  <circle cx="38" cy="60" r="24" fill="#0A1F4D"/>
+  <circle cx="38" cy="60" r="17" fill="#FFFFFF"/>
+  <circle cx="38" cy="60" r="11" fill="#F5A70F"/>
+  <!-- Rising bars -->
+  <rect x="74" y="58" width="6" height="12" fill="#E85838"/>
+  <rect x="82" y="52" width="6" height="18" fill="#E85838"/>
+  <rect x="90" y="44" width="6" height="26" fill="#E85838"/>
+  <!-- The arrow in the gold -->
+  <line x1="38" y1="60" x2="76" y2="22" stroke="#0B1B2E" stroke-width="4" stroke-linecap="round"/>
+  <polygon points="66.3,31.7 76.2,21.8 83,24 72.5,34.5" fill="#0B1B2E"/>
+  <polygon points="66.3,31.7 76.2,21.8 74,15 63.5,25.5" fill="#0B1B2E"/>
+  <circle cx="38" cy="60" r="2" fill="#FFFFFF" stroke="#0B1B2E" stroke-width="1.5"/>
+</svg>
