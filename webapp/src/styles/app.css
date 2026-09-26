@@ -28,7 +28,19 @@ button:focus-visible, a:focus-visible, input:focus-visible, [tabindex]:focus-vis
 .bar-tools { display: flex; align-items: center; gap: 12px; margin-left: auto; }
 .session { font-size: 12px; color: var(--on-bg2); white-space: nowrap; display: flex; align-items: center; gap: 6px; }
 .session i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
-.icon-btn { background: transparent; border: 1px solid var(--chip-line); color: var(--ink); border-radius: 8px; padding: 6px 10px; font: inherit; font-size: 12px; cursor: pointer; }
+/* The theme switch: Light | an arrow whose target slides to the chosen side | Night */
+.tswitch { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--chip-line); border-radius: 999px; padding: 3px 8px; }
+.ts-side { background: none; border: 0; padding: 3px 4px; font: inherit; font-size: 12px; color: var(--ink2); cursor: pointer; white-space: nowrap; }
+.ts-side[aria-pressed="true"] { color: var(--accent); font-weight: 700; }
+.ts-track { position: relative; width: 64px; height: 24px; padding: 0; border: 0; background: none; cursor: pointer; flex: none; }
+.ts-arrow { position: absolute; inset: 2px 0; width: 64px; height: 20px; }
+.ts-arrow line { stroke: var(--ink2); stroke-width: 2; stroke-linecap: round; }
+.ts-arrow .ts-vane { fill: #E85838; }
+.ts-arrow .ts-point { fill: var(--ink2); }
+.ts-knob { position: absolute; top: 1px; left: 6px; width: 22px; height: 22px; border-radius: 50%;
+  box-shadow: 0 1px 4px rgba(0,0,0,.45); transition: transform .32s cubic-bezier(.34, 1.56, .64, 1); }
+.ts-track[data-side="night"] .ts-knob { transform: translateX(30px); }
+.ts-track:hover .ts-knob { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 40%, transparent), 0 1px 4px rgba(0,0,0,.45); }
 
 /* search */
 .search { position: relative; }
