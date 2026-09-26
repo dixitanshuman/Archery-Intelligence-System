@@ -6,6 +6,7 @@ import { Archer } from "./pages/Archer";
 import { Compare } from "./pages/Compare";
 import { Home } from "./pages/Home";
 import { Leaderboards } from "./pages/Leaderboards";
+import { MedalRace } from "./pages/MedalRace";
 import { Method } from "./pages/Method";
 import { NotFound } from "./pages/NotFound";
 import { SignIn } from "./pages/SignIn";
@@ -36,6 +37,7 @@ export function App() {
           <Route path="leaderboards" element={<Leaderboards />} />
           <Route path="compare" element={<Compare />} />
           <Route path="squad" element={<Squad />} />
+          <Route path="medals" element={<MedalRace />} />
           <Route path="method" element={<Method />} />
           <Route path="team" element={<Team />} />
           <Route path="*" element={<NotFound />} />

@@ -331,6 +331,18 @@ export function Method() {
               national, across all categories. Selection trials award places in the team, not medals.
             </p>
           </Section>
+          <Section id="medal-race" target={target} where="Medal race">
+            <p>
+              Each archer's medal tally, growing one competition at a time from the first on record to the latest. National medals
+              come from each event's bracket; international ones are Indian archers' medals at World Archery events. An archer
+              counts one medal per event, their best, in individual events only, and only archers with an AAI id are included.
+            </p>
+            <p>
+              Each step is a competition that awarded a medal in the chosen scope and event. Arrows are ordered by total medals,
+              then by golds, then silvers; the shaft shows the gold, silver and bronze in it. On the last competition the
+              leader's arrow goes into the gold. The race is rebuilt from the archive every time the site is published.
+            </p>
+          </Section>
           <Section id="results" target={target} where="the archer page's Results and Matches tables">
             <p>
               <b>Results</b> lists every competition, newest first, as qualification rank → where they finished. "Q6 → Gold" means

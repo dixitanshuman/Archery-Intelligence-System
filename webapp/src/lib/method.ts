@@ -34,6 +34,7 @@ export const METHOD_GROUPS = [
     { id: "leaderboards", title: "Leaderboards" },
     { id: "ages", title: "Age and age groups" },
     { id: "medals", title: "Medals" },
+    { id: "medal-race", title: "Medal race" },
     { id: "results", title: "Results and matches tables" },
     { id: "home", title: "Home: podiums, top rated, risers" },
     { id: "squad", title: "The VBF squad" },

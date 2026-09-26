@@ -121,6 +121,15 @@ export interface HomeDoc {
   top: { key: string; label: string; rows: { rank: number; id: string; name: string; state: string | null; rating: number; vbf?: boolean }[] }[];
   risers: { id: string; name: string; category: string; label: string; rating: number; form: number; average: number; rise: number; vbf?: boolean }[];
 }
+/** The medal race: one frame per medal-awarding competition, the running table after it. */
+export interface RaceRow { id: string; gold: number; silver: number; bronze: number; total: number }
+export interface RaceFrame {
+  day: string; competition: string; scope: "national" | "international"; medals: number; winners: string[]; rows: RaceRow[];
+}
+export interface RaceDoc {
+  scope: string; event: string; label: string; frames: RaceFrame[]; medals: number; archers: number;
+  champion: RaceRow | null; archers_shown: Record<string, { name: string; state: string | null; vbf: boolean }>;
+}
 /** How we measure: the code's own thresholds, and the world lines per benchmark row. */
 export interface MethodDoc {
   constants: Record<string, number>;

@@ -21,6 +21,7 @@ from webapp_publisher.documents.archer import build_archer_document
 from webapp_publisher.documents.home import build_home, load_latest
 from webapp_publisher.documents.leaderboard import (active_filters, build_leaderboards,
                                                      leaderboard_index)
+from webapp_publisher.documents.medal_race import build_races, load_medals
 from webapp_publisher.documents.method import build_method
 from webapp_publisher.documents.search import build_search_index
 from webapp_publisher.documents.squad import build_squad
@@ -134,6 +135,10 @@ def build_documents(today: date) -> tuple[list[Document], dict, set[tuple[str, s
     documents.append(Document("page", "squad", "all", build_squad(
         archer_docs, boards, [{"id": p.aai_id, "name": p.name} for p in unrecorded.values()])))
     documents.append(Document("page", "method", "all", build_method(lines)))
+    medals = load_medals()
+    racers = {**people, **load_people({m.aai_id for m in medals} - set(people))}
+    documents.extend(Document("page", key, "all", race) for key, race in build_races(
+        medals, {a: {"name": p.name, "state": p.state, "vbf": a in vbf} for a, p in racers.items()}))
     notes = {
         "archers": len(archer_docs),
         "facts_without_person": len(facts.archers() - set(people)),
@@ -141,6 +146,7 @@ def build_documents(today: date) -> tuple[list[Document], dict, set[tuple[str, s
         "vbf": len(vbf),
         "photos": photos,
         "leaderboards": len(boards),
+        "medals_raced": len(medals),
         "seconds": round(time.monotonic() - started, 1),
     }
     return documents, notes, set(ratings)
