@@ -24,17 +24,19 @@ const ROWS: [string, Cell][] = [
   ["Competitions", (_c, s) => (s ? String(s.competitions) : DASH)],
 ];
 
-function Picker({ label, doc, onPick, onClear }: { label: string; doc: ArcherDoc | undefined; onPick: (id: string) => void; onClear: () => void }) {
+function Picker({ label, doc, loading, onPick, onClear }: {
+  label: string; doc: ArcherDoc | undefined; loading: boolean; onPick: (id: string) => void; onClear: () => void;
+}) {
   return (
     <div className="picker">
       <div className="k">{label}</div>
-      {doc ? (
+      {loading ? <p className="muted">Loading…</p> : doc ? (
         <div className="picked">
           <Link to={`/archer/${doc.aai_id}`}>{doc.name}</Link>
           <span className="muted">{doc.aai_id}{doc.state ? ` · ${doc.state}` : ""}</span>
           <button type="button" className="link" onClick={onClear}>Change</button>
         </div>
-      ) : <SearchBox onPick={onPick} placeholder="Choose an archer: name or AAI id" />}
+      ) : <SearchBox onPick={onPick} placeholder="Choose an archer: name or AAI id" label={`Choose ${label}`} />}
     </div>
   );
 }
@@ -75,8 +77,8 @@ export function Compare() {
         <p>Two archers in the same category, side by side. The rating ignores the competition filter; every other number follows it.</p>
       </section>
       <section className="row2 even">
-        <div className="card"><Picker label="Archer A" doc={A} onPick={(id) => update({ a: id, cat: null, filter: null })} onClear={() => update({ a: null, cat: null, filter: null })} /></div>
-        <div className="card"><Picker label="Archer B" doc={B} onPick={(id) => update({ b: id, cat: null, filter: null })} onClear={() => update({ b: null, cat: null, filter: null })} /></div>
+        <div className="card"><Picker label="Archer A" doc={A} loading={!!a && docA.loading} onPick={(id) => update({ a: id, cat: null, filter: null })} onClear={() => update({ a: null, cat: null, filter: null })} /></div>
+        <div className="card"><Picker label="Archer B" doc={B} loading={!!b && docB.loading} onPick={(id) => update({ b: id, cat: null, filter: null })} onClear={() => update({ b: null, cat: null, filter: null })} /></div>
       </section>
       {(docA.error || docB.error) && <p className="problem">One of these archers couldn't be loaded.</p>}
       {A && B && A.aai_id === B.aai_id && <p className="problem">Choose two different archers.</p>}
@@ -98,10 +100,10 @@ export function Compare() {
               <p className="sub">{catA.label}</p>
               <div className="table-wrap">
                 <table aria-label="Headline numbers">
-                  <thead><tr><th /><th className="n">{A.name}</th><th className="n">{B.name}</th></tr></thead>
+                  <thead><tr><th scope="col">Number</th><th scope="col" className="n">{A.name}</th><th scope="col" className="n">{B.name}</th></tr></thead>
                   <tbody>
                     {ROWS.map(([label, cell]) => (
-                      <tr key={label}><td>{label}</td><td className="n">{cell(catA, catA.stats[filter])}</td><td className="n">{cell(catB, catB.stats[filter])}</td></tr>
+                      <tr key={label}><th scope="row">{label}</th><td className="n">{cell(catA, catA.stats[filter])}</td><td className="n">{cell(catB, catB.stats[filter])}</td></tr>
                     ))}
                   </tbody>
                 </table>

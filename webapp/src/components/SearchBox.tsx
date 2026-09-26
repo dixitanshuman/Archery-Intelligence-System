@@ -4,7 +4,9 @@ import { useDoc } from "../lib/api";
 import { matchArchers } from "../lib/search";
 import type { SearchIndex } from "../types";
 
-export function SearchBox({ big = false, onPick, placeholder }: { big?: boolean; onPick?: (id: string) => void; placeholder?: string }) {
+export function SearchBox({ big = false, onPick, placeholder, label }: {
+  big?: boolean; onPick?: (id: string) => void; placeholder?: string; label?: string;
+}) {
   const { data } = useDoc<SearchIndex>("page", "search");
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -16,7 +18,7 @@ export function SearchBox({ big = false, onPick, placeholder }: { big?: boolean;
   return (
     <div className={`search${big ? " big" : ""}`}>
       <input
-        type="search" placeholder={placeholder ?? "Find an archer: name or AAI id"} aria-label="Find an archer"
+        type="search" placeholder={placeholder ?? "Find an archer: name or AAI id"} aria-label={label ?? "Find an archer"}
         role="combobox" aria-expanded={results.length > 0} aria-controls={`${uid}-results`} aria-autocomplete="list"
         aria-activedescendant={results.length > 0 ? `${uid}-option-${active}` : undefined}
         value={query}

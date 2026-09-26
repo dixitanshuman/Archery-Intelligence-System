@@ -165,6 +165,7 @@ table.mini td, table.mini th { padding: 4px 14px 4px 0; border-bottom: 0; }
 table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
 th { text-align: left; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink2); font-weight: 700; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 td { padding: 9px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+tbody th { padding: 9px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; font-size: 13px; letter-spacing: 0; text-transform: none; font-weight: 400; color: var(--card-ink); white-space: normal; }
 td.n, th.n { text-align: right; }
 td .cn { font-weight: 600; }
 td .dt, .muted { color: var(--ink2); font-size: 12px; }
