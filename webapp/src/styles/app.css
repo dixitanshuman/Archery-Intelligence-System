@@ -187,6 +187,8 @@ td .dt, .muted { color: var(--ink2); font-size: 12px; }
 .facts3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 10px; }
 .facts3 strong { display: block; font-family: var(--num); font-size: 28px; line-height: 1.05; }
 .facts3 span { font-size: 12px; color: var(--ink2); }
+.scroll-list { max-height: 260px; overflow-y: auto; }
+.scroll-list thead th { position: sticky; top: 0; background: var(--card); }
 .noc { font-size: 11px; font-weight: 700; letter-spacing: .06em; color: var(--ink2); margin-left: 6px; }
 .card a { color: var(--card-ink); text-decoration-color: var(--ink2); text-underline-offset: 2px; }
 

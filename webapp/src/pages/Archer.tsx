@@ -106,7 +106,7 @@ export function Archer() {
           sub={stats?.recent_avg ? `latest ${stats.recent_avg.n} round${stats.recent_avg.n === 1 ? "" : "s"}` : undefined} />
         <StatTile label="Trend" value={t ? fmtGap(t.per_year ?? t.observed) : DASH}
           unit={t && t.per_year !== null ? "/yr" : undefined}
-          sub={!t ? "needs 4 rounds" : t.per_year !== null
+          sub={!t ? "needs 4 rounds in 2 years" : t.per_year !== null
             ? `points a year · ${t.rounds} rounds over ${fmtScore(t.months)} months`
             : "change seen, first 3 rounds to last 3"} />
         <StatTile label="Consistency" value={cons ? `±${fmtScore(cons.sd)}` : DASH}

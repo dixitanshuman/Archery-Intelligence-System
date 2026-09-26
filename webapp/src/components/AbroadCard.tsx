@@ -16,14 +16,16 @@ export function AbroadCard({ abroad }: { abroad: Abroad | null }) {
       </div>
       <p className="sub">{abroad.wins}–{abroad.losses} in matches abroad{abroad.win_pct !== null ? ` · ${fmtPct(abroad.win_pct)}%` : ""}</p>
       {abroad.nations.length > 0 && (
-        <table className="mini">
-          <thead><tr><th>Against</th><th className="n">Won</th><th className="n">Lost</th></tr></thead>
-          <tbody>
-            {abroad.nations.map((n) => (
-              <tr key={n.noc}><td>{n.noc}</td><td className="n">{n.wins}</td><td className="n">{n.losses}</td></tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="scroll-list">
+          <table className="mini">
+            <thead><tr><th>Against</th><th className="n">Won</th><th className="n">Lost</th></tr></thead>
+            <tbody>
+              {abroad.nations.map((n) => (
+                <tr key={n.noc}><td>{n.noc}</td><td className="n">{n.wins}</td><td className="n">{n.losses}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </>
   );
