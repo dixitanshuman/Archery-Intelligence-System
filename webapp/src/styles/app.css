@@ -283,6 +283,26 @@ th[aria-sort="descending"] .sort::after { content: " ▼"; }
   .mtoc > div { break-inside: avoid; }
 }
 @media (max-width: 520px) { .mtoc { columns: 1; } }
+/* The team: people cards, and the hierarchy joined by a spine */
+.people { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
+.person { width: 176px; text-align: center; padding: 14px 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); }
+.face { width: 88px; height: 88px; border-radius: 50%; object-fit: cover; object-position: top; border: 2px solid var(--accent); display: block; margin: 0 auto 8px; }
+.face.initials { display: flex; align-items: center; justify-content: center; font-family: var(--disp); font-size: 30px; letter-spacing: .04em;
+  color: var(--ink2); background: var(--field); border-style: dashed; }
+.person .p-name { font-weight: 700; line-height: 1.25; }
+.person .p-role { font-size: 12.5px; color: var(--ink2); line-height: 1.3; margin-top: 2px; }
+.person .p-fav { font-size: 12px; margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--line); }
+.person .p-fav > span:first-child { display: block; font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--ink2); }
+.card h3.with-mark { display: flex; align-items: center; gap: 10px; }
+.card h3.with-mark .vbf-mark { margin-left: 0; }
+.tree { list-style: none; margin: 8px 0 0; padding: 0; }
+.tier { position: relative; padding-top: 34px; text-align: center; }
+.tier:first-child { padding-top: 0; }
+.tier + .tier::before { content: ""; position: absolute; top: 0; left: 50%; width: 2px; height: 24px; background: var(--accent); transform: translateX(-1px); }
+.tier h4 { margin: 0 0 10px; font-size: 11px; text-transform: uppercase; letter-spacing: .12em; color: var(--ink2); }
+.tier .people { padding: 14px 10px; border-radius: var(--radius); border-top: 2px solid var(--accent); }
+.tier:first-child .people { border-top: 0; padding-top: 0; }
+@media (max-width: 520px) { .person { width: calc(50% - 7px); } .face { width: 72px; height: 72px; } }
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 @media (max-width: 980px) {

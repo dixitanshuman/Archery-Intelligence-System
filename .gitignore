@@ -67,3 +67,6 @@ credentials/
 # Archer portraits are personal images: served by the site, kept out of git.
 webapp/public/photos/*
 !webapp/public/photos/.gitkeep
+# Team portraits likewise.
+webapp/public/team/*
+!webapp/public/team/.gitkeep

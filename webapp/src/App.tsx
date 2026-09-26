@@ -10,6 +10,7 @@ import { Method } from "./pages/Method";
 import { NotFound } from "./pages/NotFound";
 import { SignIn } from "./pages/SignIn";
 import { Squad } from "./pages/Squad";
+import { Team } from "./pages/Team";
 
 function Shell() {
   const session = useSession();
@@ -36,6 +37,7 @@ export function App() {
           <Route path="compare" element={<Compare />} />
           <Route path="squad" element={<Squad />} />
           <Route path="method" element={<Method />} />
+          <Route path="team" element={<Team />} />
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>
