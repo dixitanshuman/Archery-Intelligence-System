@@ -93,3 +93,9 @@ export interface LeaderRow {
 }
 export interface Leaderboard { category: string; label: string; filter: string; ranked: LeaderRow[]; provisional: LeaderRow[]; states: string[] }
 export interface LeaderIndex { categories: { key: string; label: string; filters: string[]; ranked: number; provisional: number }[] }
+export interface HomeDoc {
+  latest: { competition: string; day: string; type: string | null;
+    events: { category: string; label: string; podium: { medal: string; id: string | null; name: string }[] }[] } | null;
+  top: { key: string; label: string; rows: { rank: number; id: string; name: string; state: string | null; rating: number }[] }[];
+  risers: { id: string; name: string; category: string; label: string; rating: number; form: number; average: number; rise: number }[];
+}

@@ -1,11 +1,90 @@
+import { Link } from "react-router";
 import { SearchBox } from "../components/SearchBox";
+import { useDoc } from "../lib/api";
+import { fmtDate, fmtGap, fmtScore } from "../lib/format";
+import type { HomeDoc } from "../types";
 
 export function Home() {
+  const { data } = useDoc<HomeDoc>("page", "home");
   return (
-    <section className="home">
-      <h1>Find an archer</h1>
-      <p>Every Indian archer with a result on record, national and international: their rating, their numbers and every competition.</p>
-      <SearchBox big />
-    </section>
+    <>
+      <section className="home">
+        <h1>Find an archer</h1>
+        <p>Every Indian archer with a result on record, national and international: their rating, their numbers and every competition.</p>
+        <SearchBox big />
+      </section>
+      {data?.latest && (
+        <section className="row1">
+          <div className="card">
+            <h3>Latest podiums</h3>
+            <p className="sub">{data.latest.competition} · {fmtDate(data.latest.day)} · the most recently added competition</p>
+            <div className="podiums">
+              {data.latest.events.map((ev) => (
+                <div className="pod" key={ev.label}>
+                  <h4>{ev.label}</h4>
+                  <ol>
+                    {ev.podium.map((p) => (
+                      <li key={`${p.medal}:${p.name}`}>
+                        <span className={`md ${p.medal.toLowerCase()}`}>{p.medal}</span>
+                        {p.id ? <Link to={`/archer/${p.id}?cat=${ev.category}`}>{p.name}</Link> : p.name}
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+      {data && data.top.length > 0 && (
+        <section className="row1">
+          <div className="card">
+            <h3>Top rated</h3>
+            <p className="sub">The VBF rating (Final Points), top 5 in each category · <Link to="/leaderboards">every leaderboard</Link></p>
+            <div className="tops">
+              {data.top.map((c) => (
+                <div className="top" key={c.key}>
+                  <h4><Link to={`/leaderboards?cat=${c.key}`}>{c.label}</Link></h4>
+                  <ol>
+                    {c.rows.map((r) => (
+                      <li key={r.id}>
+                        <span className="rk">{r.rank}</span>
+                        <Link to={`/archer/${r.id}?cat=${c.key}`}>{r.name}</Link>
+                        <b>{fmtScore(r.rating)}</b>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+      {data && data.risers.length > 0 && (
+        <section className="row1">
+          <div className="card">
+            <h3>Biggest risers</h3>
+            <p className="sub">Ranked archers whose Form points most exceed their Average points</p>
+            <div className="table-wrap">
+              <table aria-label="Biggest risers">
+                <thead><tr><th>Archer</th><th>Category</th><th className="n">Form</th><th className="n">Average</th><th className="n">Rise</th><th className="n">Rating</th></tr></thead>
+                <tbody>
+                  {data.risers.map((r) => (
+                    <tr key={`${r.id}:${r.category}`}>
+                      <td><Link to={`/archer/${r.id}?cat=${r.category}`}>{r.name}</Link></td>
+                      <td className="muted">{r.label}</td>
+                      <td className="n">{fmtScore(r.form)}</td>
+                      <td className="n">{fmtScore(r.average)}</td>
+                      <td className="n"><b>{fmtGap(r.rise)}</b></td>
+                      <td className="n">{fmtScore(r.rating)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      )}
+    </>
   );
 }
