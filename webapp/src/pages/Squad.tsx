@@ -1,3 +1,4 @@
+import { VbfMark } from "../components/VbfMark";
 import { Link } from "react-router";
 import { useDoc } from "../lib/api";
 import { DASH, fmtDate, fmtScore, ordinal } from "../lib/format";
@@ -15,7 +16,7 @@ export function Squad() {
   return (
     <>
       <section className="board-head">
-        <h1>VBF squad</h1>
+        <h1 className="with-mark"><VbfMark size={56} decorative />VBF squad</h1>
         <p>{data.roster ?? data.members.length} members, from the VBF profile workbook that Rita Reporter uses, matched on AAI id. Ratings are the VBF rating (Final Points).</p>
         {(data.no_results?.length ?? 0) > 0 && (
           <p>No results on record yet: {data.no_results!.map((p) => `${p.name} (${p.id})`).join(", ")}.</p>
@@ -47,7 +48,7 @@ export function Squad() {
       <section className="row1">
         <div className="card">
           <h3>Members</h3>
-          <p className="sub">Main category first; rank is the category's leaderboard rank</p>
+          <p className="sub">Each archer's main category is the one they shot most recently; rank is that category's leaderboard rank</p>
           {data.members.length === 0 ? <p className="empty">No squad member has a result on record.</p> : (
             <div className="table-wrap">
               <table aria-label="Squad members">

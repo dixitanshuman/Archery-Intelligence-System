@@ -2,7 +2,9 @@
 
 Membership is the archer documents' own `vbf` flag, set from the same roster as
 Rita Reporter (load_vbf_ids), matched on AAI id. A member's main category is the
-first in their document, which is ordered by rating. Ranks are the "all"
+one they shot most recently, so an archer moving up a distance (a junior from 60 m
+to 70 m) is shown at the new one even while the old rating is still higher; a tie
+on the newest day keeps the document's rating order. Ranks are the "all"
 leaderboards'. Nothing here recomputes a number.
 """
 
@@ -14,8 +16,13 @@ def _ranks(boards: list[tuple[str, str, dict]]) -> dict[tuple[str, str], int]:
             for key, value, board in boards if value == "all" for row in board["ranked"]}
 
 
+def _main(categories: list[dict]) -> dict:
+    """The category shot most recently; max() keeps the first, the best rated, on a tie."""
+    return max(categories, key=lambda c: c["results"][0]["day"] if c["results"] else "")
+
+
 def _member(doc: dict, ranks: dict[tuple[str, str], int]) -> dict:
-    main = doc["categories"][0]
+    main = _main(doc["categories"])
     rating = main["rating"]
     return {
         "id": doc["aai_id"], "name": doc["name"], "state": doc["state"], "age": doc["age"],
@@ -26,7 +33,7 @@ def _member(doc: dict, ranks: dict[tuple[str, str], int]) -> dict:
         "form": ({"score": rating["form"]["score"], "points": rating["form"]["points"]} if rating else None),
         "last_competed": doc["last_competed"],
         "latest": main["results"][0] if main["results"] else None,
-        "others": [c["label"] for c in doc["categories"][1:]],
+        "others": [c["label"] for c in doc["categories"] if c is not main],
     }
 
 

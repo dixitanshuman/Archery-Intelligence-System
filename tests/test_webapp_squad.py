@@ -80,3 +80,16 @@ def test_a_member_with_a_document_but_nothing_counted_is_unrecorded():
     empty = {"aai_id": "E", "name": "Esha", "state": None, "age": None, "vbf": True, "last_competed": None, "categories": []}
     squad = build_squad([*DOCS, empty], BOARDS)
     assert squad["no_results"] == [{"id": "E", "name": "Esha"}] and squad["roster"] == 4
+
+def test_the_main_category_is_the_one_shot_most_recently_not_the_best_rated():
+    # A junior moving up from 60 m keeps a higher 60 m rating for a while; the page shows 70 m.
+    moved = doc("U", "Ujwal", [cat("RM60", "Recurve Men · 60 m", 89.3, [result("2025-05-04", "Old", "n:1")]),
+                               cat("RM70", "Recurve Men · 70 m", 78.7, [result("2026-09-12", "3rd NTPC", "n:43")])])
+    member = build_squad([moved], BOARDS)["members"][0]
+    assert (member["category"], member["rating"], member["others"]) == ("RM70", 78.7, ["Recurve Men · 60 m"])
+
+
+def test_two_categories_shot_on_the_same_newest_day_keep_the_rating_order():
+    both = doc("T", "Tie", [cat("RM60", "Recurve Men · 60 m", 90.0, [result("2026-09-12", "3rd NTPC", "n:43")]),
+                            cat("RM70", "Recurve Men · 70 m", 80.0, [result("2026-09-12", "3rd NTPC", "n:43")])])
+    assert build_squad([both], BOARDS)["members"][0]["category"] == "RM60"
