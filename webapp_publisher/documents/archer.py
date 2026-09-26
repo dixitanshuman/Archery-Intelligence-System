@@ -47,6 +47,17 @@ def _match_order(m: Match) -> tuple:
     return (m.day, m.competition_id, ROUND_POSITION.get(m.round, 6))
 
 
+def head_to_head(matches: Sequence[Match]) -> dict:
+    """Won and lost against every opponent with an AAI id, national and international; walkovers never count."""
+    out: dict[str, dict[str, list[int]]] = {}
+    for m in matches:
+        if m.walkover or not m.opponent_id:
+            continue
+        cell = out.setdefault(m.opponent_id, {"national": [0, 0], "international": [0, 0]})
+        cell[m.archive][0 if m.won else 1] += 1
+    return out
+
+
 def _category_order(category: dict) -> tuple:
     points = (category["rating"] or {}).get("final_points")
     return (points is None, -(points or 0), -len(category["results"]), category["key"])
@@ -78,6 +89,7 @@ def build_archer_document(person: Person, rounds: Sequence[Round], matches: Sequ
             "results": [result_row(r) for r in
                         sorted(own_rounds, key=lambda r: (r.day, r.event_id), reverse=True)],
             "matches": [match_row(m) for m in sorted(own_matches, key=_match_order, reverse=True)],
+            "h2h": head_to_head(own_matches),
         })
     categories.sort(key=_category_order)
 

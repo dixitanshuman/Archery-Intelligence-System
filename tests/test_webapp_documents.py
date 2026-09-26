@@ -114,3 +114,16 @@ def test_every_category_lists_its_matches_newest_first_and_a_standing_per_filter
                                      "sets", "won", "shoot_off", "walkover"}
     assert rm["stats"]["nrt"]["standing"]["seasons"][0]["rank"] == 1
     assert build()["categories"][0]["stats"]["all"]["standing"] is None
+
+
+def test_head_to_head_counts_each_opponent_by_archive_without_walkovers():
+    def bout(opp, won, archive="national", walkover=False):
+        return Match("AAI-2416", archive, "n:1", date(2026, 1, 25), "RM70", ("all", archive),
+                     "R16", won, False, walkover, None, None, competition="C",
+                     opponent=opp or "Unknown", opponent_id=opp, score_for=6, score_against=4, sets=True)
+    matches = [bout("AAI-9", True), bout("AAI-9", False), bout("AAI-9", True, "international"),
+               bout("AAI-9", True, walkover=True), bout("AAI-7", False), bout(None, True)]
+    doc = build(rounds=[rnd("2026-05-15", 682.0)], matches=matches)
+    rm = doc["categories"][0]
+    assert rm["h2h"] == {"AAI-9": {"national": [1, 1], "international": [1, 0]},
+                         "AAI-7": {"national": [0, 1], "international": [0, 0]}}
