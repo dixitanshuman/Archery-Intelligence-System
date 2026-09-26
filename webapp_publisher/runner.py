@@ -21,6 +21,7 @@ from webapp_publisher.documents.archer import build_archer_document
 from webapp_publisher.documents.home import build_home, load_latest
 from webapp_publisher.documents.leaderboard import (active_filters, build_leaderboards,
                                                      leaderboard_index)
+from webapp_publisher.documents.method import build_method
 from webapp_publisher.documents.search import build_search_index
 from webapp_publisher.documents.squad import build_squad
 from webapp_publisher.facts import load_facts
@@ -132,6 +133,7 @@ def build_documents(today: date) -> tuple[list[Document], dict, set[tuple[str, s
     unrecorded = load_people(vbf - set(people))
     documents.append(Document("page", "squad", "all", build_squad(
         archer_docs, boards, [{"id": p.aai_id, "name": p.name} for p in unrecorded.values()])))
+    documents.append(Document("page", "method", "all", build_method(lines)))
     notes = {
         "archers": len(archer_docs),
         "facts_without_person": len(facts.archers() - set(people)),

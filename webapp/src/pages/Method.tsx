@@ -1,0 +1,373 @@
+import { useEffect, type ReactNode } from "react";
+import { Link, useLocation } from "react-router";
+import { FILTER_LABELS } from "../../netlify/lib/filters";
+import { useDoc } from "../lib/api";
+import { fmtScore } from "../lib/format";
+import { METHOD_GROUPS, methodTitle, type MethodId } from "../lib/method";
+import type { MethodDoc } from "../types";
+
+function Section({ id, target, where, children }: { id: MethodId; target: string; where?: string; children: ReactNode }) {
+  return (
+    <section id={id} className={id === target ? "msec hit" : "msec"} aria-labelledby={`${id}-h`}>
+      <h2 id={`${id}-h`}>{methodTitle(id)}</h2>
+      {children}
+      {where && <p className="where">Where you see it: {where}</p>}
+    </section>
+  );
+}
+
+function See({ id, children }: { id: MethodId; children: ReactNode }) {
+  return <Link to={{ hash: id }}>{children}</Link>;
+}
+
+const LINE_ORDER = ["World #1", "#3", "#8", "#32"];
+
+export function Method() {
+  const { data, error, loading } = useDoc<MethodDoc>("page", "method");
+  const { hash } = useLocation();
+  const target = decodeURIComponent(hash.slice(1));
+
+  useEffect(() => {
+    if (data && target) document.getElementById(target)?.scrollIntoView({ block: "start" });
+  }, [data, target]);
+
+  if (loading) return <div className="loading">Loading How we measure…</div>;
+  if (error || !data) return <div className="problem">This page couldn't be loaded. Try again in a minute.</div>;
+  const c = data.constants;
+  const national = ["nrt", "trial", "nationals", "final_nrt", "khelo", "national_games"] as const;
+  const international = ["olympics", "world_ch", "world_cup", "continental", "other_intl"] as const;
+
+  return (
+    <>
+      <section className="board-head">
+        <h1>How we measure</h1>
+        <p>
+          What every number and chart on this site means, how it is calculated and when it is left blank.
+          The (i) beside a number or chart opens the part that explains it. The thresholds quoted here are read
+          from the code that computes the numbers, so this page always agrees with them.
+        </p>
+      </section>
+      <div className="method">
+        <nav className="mtoc" aria-label="Contents">
+          {METHOD_GROUPS.map((g) => (
+            <div key={g.title}>
+              <h3>{g.title}</h3>
+              <ul>
+                {g.sections.map((s) => (
+                  <li key={s.id}><Link to={{ hash: s.id }} aria-current={s.id === target ? "location" : undefined}>{s.title}</Link></li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </nav>
+        <div className="mbody">
+          <h2 className="mgroup">The rating</h2>
+          <Section id="rating" target={target} where="the archer page's rating block, Leaderboards, Home, Squad and Compare">
+            <p>
+              The rating, Final Points, is VBF's own measure of how an archer's recent qualification scores compare with the
+              scores that qualify at world events. It is not the AAI ranking. It is calculated from three measures, each taken over the
+              counted scores of the last {c.rating_years} years, national and international together:
+            </p>
+            <ul>
+              <li><b>Potential</b>: the mean of their best {c.best_n} scores.</li>
+              <li><b>Average</b>: the mean of all of them.</li>
+              <li><b>Form</b>: the mean of their latest {c.latest_n} scores.</li>
+            </ul>
+            <p>
+              With fewer than {c.best_n} competitions each measure uses every score available, so a new archer still gets a real
+              number. Each measure is converted into <See id="points">benchmark points</See>, and Final Points is the plain mean of the three.
+            </p>
+            <p>
+              There is one rating per archer per category, and it ignores the competition filter. It is the same computation as the
+              performance workbooks, so the number here and the one in the workbook always match.
+            </p>
+          </Section>
+          <Section id="points" target={target} where="the three bars and the world level line under the rating">
+            <p>
+              Each benchmark row has four anchors: the scores that qualified <b>1st, 3rd, 8th and 32nd</b> at world events earn
+              <b> 100, 90, 75 and 50</b> points. Potential, Average and Form each have their own anchors.
+            </p>
+            <ul>
+              <li>Between two anchors, points rise in a straight line. This is monotone and anyone can check it with a ruler.</li>
+              <li>At or above the 100 anchor, points stay at 100.</li>
+              <li>
+                Below the 50 anchor, points fall in a straight line to 0 at a score of 0. That way everyone below world top-32
+                stays spread out and ranked, rather than bunched at zero.
+              </li>
+            </ul>
+            <p>
+              The benchmark row matches the archer's age group at that distance: under 18, under 21 or senior, as in
+              "Recurve Men(U-21)". Age is taken from the date of birth today, or from the level they competed at when there is no
+              date of birth. If a distance has no row for their age group, the row it does have is used.
+            </p>
+            <p>
+              On the archer page the marks on the bars sit at 50, 75 and 90 points (world #32, #8 and #3). The line beneath the number
+              names the band the rating falls in, for example "Between world #8 and #3 level".
+            </p>
+          </Section>
+          <Section id="provisional" target={target} where="Leaderboards, the rating block and Compare">
+            <p>
+              An archer is <b>ranked</b> once they have {c.min_competitions_ranked} or more competitions in the last {c.rating_years} years.
+              With fewer, their rating is still shown but marked <b>provisional</b>, and they are listed below the ranked table
+              without a rank. Archers with equal ratings share a rank.
+            </p>
+          </Section>
+
+          <h2 className="mgroup">Scores</h2>
+          <Section id="counted" target={target} where="every score-based number and chart">
+            <p>
+              A score is one competition's qualification result over a full 720 round ({c.qual_arrows} arrows). When a competition
+              shot more than one qualification round, up to {c.averaged_rounds} are averaged into one score, marked "avg of N". The
+              qualification rank is shown only when exactly one round counted, because an averaged score has no printed rank.
+            </p>
+            <ul>
+              <li>A round below {c.floor} is left out: it records a retirement or a mishap, not a performance.</li>
+              <li>A single-distance round (only one distance shot) is kept on record but never enters a number.</li>
+              <li>A blank shows as "—", never 0: 0 would be a score, and a blank is its absence.</li>
+            </ul>
+          </Section>
+          <Section id="best" target={target} where="the archer page tiles and Compare">
+            <p>
+              <b>Best · 12 months</b> is the highest counted score in the last 365 days. <b>Best ever</b> is the highest on record.
+              If two scores are level, the more recent one is shown.
+            </p>
+          </Section>
+          <Section id="recent-average" target={target} where="the Recent average tile, Leaderboards, Squad's Form column and the score chart's Form line">
+            <p>
+              <b>Recent average</b> is the mean of the latest {c.recent_n} counted scores. The <b>Form line</b> on the score chart is
+              the same mean, drawn at every round from the {c.recent_n}th on. The rating's Form, shown with its points on Squad and
+              Home, is the same mean scored against the benchmark.
+            </p>
+          </Section>
+          <Section id="trend" target={target} where="the Trend tile and Compare">
+            <p>
+              Trend is how fast the scores are moving, in points a year, over the counted scores of the last {c.gap_years} years.
+              It uses the Theil–Sen method: it takes the slope between every pair of rounds and quotes the median. Because it's a
+              median, one unusually good or bad round cannot drag it.
+            </p>
+            <p>
+              A rate a year needs {c.min_rounds_trend} rounds spanning {c.min_months_trend} months or more. With fewer, from{" "}
+              {c.min_rounds_change} rounds, the tile shows the change actually seen instead: the mean of the last 3 rounds minus the
+              mean of the first 3, with no "/yr". Compare highlights the better Trend only between two rates a year.
+            </p>
+          </Section>
+          <Section id="consistency" target={target} where="the Consistency tile and Compare">
+            <p>
+              Consistency is the spread of the latest {c.consistency_window} counted scores: their standard deviation, shown as
+              "± points". It also appears as a share of their mean (the coefficient of variation). Smaller means steadier. It needs{" "}
+              {c.min_rounds_consistency} rounds, and in Compare the smaller spread is the one highlighted.
+            </p>
+          </Section>
+          <Section id="arrow-average" target={target} where="the Qual. arrow avg tile, Leaderboards and the Arrow average target">
+            <ul>
+              <li><b>Qualification</b>: the mean counted score of the last 12 months, divided by {c.qual_arrows} arrows.</li>
+              <li>
+                <b>Elimination matches</b>: the arrow points shot in matches, divided by the arrows shot. Only matches whose result
+                sheet gives arrow points count. Matches decided on set points alone are counted separately and left out. A national
+                compound match is {c.compound_match_arrows} arrows.
+              </li>
+              <li><b>Round robin</b>: worked out the same way from selection-trial round-robin matches.</li>
+            </ul>
+            <p>The target places each average on a 10-ring face, so the three stages can be compared by eye.</p>
+          </Section>
+          <Section id="score-history" target={target} where="the archer page's Score chart and Compare's Score history">
+            <p>
+              Each dot is one counted score: filled for national results, a ring for international ones. The solid line is{" "}
+              <See id="recent-average">Form</See>, the mean of the latest {c.recent_n}. The dashed lines are the world qualifying
+              scores for the archer's benchmark row: the Average scores that qualified 1st, 3rd, 8th and 32nd at world events.
+            </p>
+            {data.anchors.length > 0 && (
+              <div className="table-wrap">
+                <table className="mini manchors" aria-label="World qualifying scores by benchmark row">
+                  <thead><tr><th>Benchmark row</th>{LINE_ORDER.map((l) => <th key={l} className="n">{l}</th>)}</tr></thead>
+                  <tbody>
+                    {data.anchors.map((a) => (
+                      <tr key={a.label}>
+                        <td>{a.label}</td>
+                        {LINE_ORDER.map((l) => <td key={l} className="n">{fmtScore(a.lines.find((x) => x.label === l)?.score)}</td>)}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Section>
+
+          <h2 className="mgroup">Against the field</h2>
+          <Section id="gap-to-leader" target={target} where="the Gap to leader tile, its chart, Leaderboards and Compare">
+            <p>
+              The same score means different things on a calm day and a windy one. Gap to the leader measures a score against the
+              day itself: their score minus the <b>best score of everyone else</b> in the same field, averaged over the same rounds
+              as theirs. Above 0 means they led by that many points. Below 0 means they trailed by that many.
+            </p>
+            <ul>
+              <li>The field is every archer with a counted score in that event.</li>
+              <li>
+                A field needs {c.min_field} or more archers, because leading a handful of archers says little. A competition shot
+                over several rounds gets a gap only when every counted round had a field of {c.min_field} or more.
+              </li>
+              <li>
+                The tile is the median gap over the competitions of the last {c.gap_years} years. It needs{" "}
+                {c.min_competitions_gap} competitions and says how many of them they led.
+              </li>
+            </ul>
+          </Section>
+          <Section id="vs-top-8" target={target} where="the vs top 8 tile, its chart and Compare">
+            <p>
+              The same idea as <See id="gap-to-leader">Gap to the leader</See>, but measured against the mean of the field's top{" "}
+              {c.top_n} scores. One archer's exceptional day moves the leader but barely moves the top-{c.top_n} mean, so this is
+              the steadier reference. The same field and window rules apply.
+            </p>
+          </Section>
+          <Section id="leader-lines" target={target} where="the archer page's Score & leader chart">
+            <p>
+              Two lines through time. One is their score. The other is the best score of everyone else in the same field, which is
+              the runner-up whenever they led. The gap between the lines is shaded where they led and where they were behind, and a
+              third line shows the field's top-{c.top_n} mean. Competitions with too small a field have no leader line, as in{" "}
+              <See id="gap-to-leader">Gap to the leader</See>.
+            </p>
+          </Section>
+          <Section id="standing" target={target} where="the archer page's Where they stand card">
+            <p>
+              Where their best score of the season sits in the national field. The archery season runs from 1 April to 31 March.
+            </p>
+            <ul>
+              <li>
+                The field is every archer with a counted national score in that category, season and competition filter. Each
+                archer is placed by their season's best.
+              </li>
+              <li>Their rank is 1 plus the number of archers with a higher season best, so tied archers share a rank.</li>
+              <li>The chart groups the field in {c.standing_bin}-point bands and highlights the band their best falls in.</li>
+            </ul>
+            <p>International results have no national field, so they don't appear here.</p>
+          </Section>
+          <Section id="qualification-finish" target={target} where="the archer page's Qualification → finish card">
+            <p>
+              Where they qualified (their seed) against where they finished, for every competition that has both. Places gained is
+              the qualification rank minus the finish, so a positive number means they finished above their seed. The card counts
+              how often they finished better, level or worse, and gives the median move.
+            </p>
+          </Section>
+
+          <h2 className="mgroup">Matches</h2>
+          <Section id="elimination" target={target} where="the Elimination tile, Leaderboards' Win % and Compare">
+            <p>
+              Elimination matches won and lost. A win percentage is given from {c.min_matches_win_pct} matches; below that only
+              the record is shown. Walkovers are not matches and are not counted, and neither are byes. Shoot-offs are counted
+              separately, as won out of shot.
+            </p>
+          </Section>
+          <Section id="round-robin" target={target} where="the Round robin tile and Compare">
+            <p>
+              The round-robin matches of selection trials, won and lost. As with eliminations, a percentage is given from{" "}
+              {c.min_matches_win_pct} matches.
+            </p>
+          </Section>
+          <Section id="match-play" target={target} where="the archer page's Match play card">
+            <ul>
+              <li>
+                <b>By round</b>: the record in each round of the draw, from the round of 128 to the final and bronze match. Place
+                matches are grouped, and a trial's lower bracket has its own row.
+              </li>
+              <li>
+                <b>Close matches</b>: decided by {c.close_sets} set points or fewer (6–4, 6–5) or by {c.close_points} arrow points
+                or fewer (147–144). A match without both scores on record can't be judged close.
+              </li>
+              <li>
+                <b>Met most often</b>: up to {c.top_opponents} opponents they have faced at least twice, most meetings first.
+              </li>
+            </ul>
+          </Section>
+          <Section id="head-to-head" target={target} where="Compare">
+            <p>
+              Compare places two archers side by side in a category they share. The head-to-head record is every match between
+              them, national and international, matched by AAI id. Walkovers are not counted.
+            </p>
+            <p>
+              In the headline numbers the better value is highlighted: higher is better, except Consistency, where the smaller
+              spread wins. Competitions is a count, not a merit, so it is never highlighted. Neither side is highlighted when the
+              values tie or one of them is blank.
+            </p>
+          </Section>
+          <Section id="abroad" target={target} where="the archer page's Abroad card">
+            <p>
+              Results at World Archery events: how many events, the median and best qualification rank, the best finish, and the
+              record in matches abroad. The table gives the record against each nation met, Indian opponents excluded.
+            </p>
+          </Section>
+
+          <h2 className="mgroup">Pages, filters and people</h2>
+          <Section id="competition-filter" target={target} where="the archer page, Leaderboards and Compare">
+            <p>
+              Every number except the rating can be narrowed to one type of competition. The filter shows only the types an archer
+              actually has.
+            </p>
+            <ul>
+              <li><b>{FILTER_LABELS.all}</b>: everything.</li>
+              <li><b>{FILTER_LABELS.national}</b>: {national.map((f) => FILTER_LABELS[f]).join(", ")}.</li>
+              <li><b>{FILTER_LABELS.international}</b>: {international.map((f) => FILTER_LABELS[f]).join(", ")}.</li>
+            </ul>
+          </Section>
+          <Section id="leaderboards" target={target} where="Leaderboards">
+            <p>
+              One board per category, with archers placed by their <See id="rating">rating</See>. A filtered board lists only the
+              archers with a counted result of that type in the last {c.rating_years} years. Each column follows the filter except
+              the rating, Rated comps (the rating's own competition count) and Medals (national, all categories).
+            </p>
+            <p>
+              The age filter uses each archer's age today: <b>Under 18</b>, <b>Under 21</b> or <b>21 and over</b>. Archers with no
+              date of birth on record appear only under All ages.
+            </p>
+          </Section>
+          <Section id="ages" target={target} where="the archer page and Leaderboards">
+            <p>
+              Age is completed years today, from the date of birth on the AAI roster. The age group follows from it:{" "}
+              <b>Sub Junior</b> under 18, <b>Junior</b> under 21, <b>Senior</b> from 21.
+            </p>
+          </Section>
+          <Section id="medals" target={target} where="the archer page, Leaderboards and Home">
+            <p>
+              Medals are read from the bracket: the final gives gold and silver, the bronze match gives bronze. The count is
+              national, across all categories. Selection trials award places in the team, not medals.
+            </p>
+          </Section>
+          <Section id="results" target={target} where="the archer page's Results and Matches tables">
+            <p>
+              <b>Results</b> lists every competition, newest first, as qualification rank → where they finished. "Q6 → Gold" means
+              they qualified 6th and won. Its "vs leader" column is that competition's <See id="gap-to-leader">gap to the
+              leader</See>, and Source names the result document and page the score was read from. <b>Matches</b> lists every elimination match with the round, the opponent and the score:
+              set points for recurve, arrow totals for compound. Byes are not matches.
+            </p>
+          </Section>
+          <Section id="home" target={target} where="Home">
+            <ul>
+              <li>
+                <b>Latest podiums</b> come from the competition most recently added to the archive, taken by the day its result
+                document was read, then by competition date.
+              </li>
+              <li><b>Top rated</b>: the top {c.home_top} ranked archers in each category.</li>
+              <li>
+                <b>Biggest risers</b>: up to {c.home_risers} ranked archers whose rating Form points most exceed their Average points.
+                These are archers shooting above their own two-year level right now.
+              </li>
+            </ul>
+          </Section>
+          <Section id="squad" target={target} where="Squad, and the VBF mark beside a member anywhere on the site">
+            <p>
+              The squad is the VBF profile workbook that Rita Reporter uses, matched to results by AAI id. Each member's main category
+              is the one they shot most recently, so an archer moving up a distance shows at the new one straight away. Rank is that
+              category's leaderboard rank. Members with nothing on record yet are named separately.
+            </p>
+          </Section>
+          <Section id="identity" target={target} where="the archer page and Leaderboards">
+            <p>
+              An archer in the results who is not on the AAI roster gets a provisional id (PROV-…), so their results still stay
+              together. They are marked "not on roster". Without a roster entry there is usually no date of birth, and so no age, which
+              is why they appear only under All ages on Leaderboards.
+            </p>
+          </Section>
+        </div>
+      </div>
+    </>
+  );
+}

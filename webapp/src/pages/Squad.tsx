@@ -1,3 +1,4 @@
+import { Info } from "../components/Info";
 import { VbfMark } from "../components/VbfMark";
 import { Link } from "react-router";
 import { useDoc } from "../lib/api";
@@ -25,7 +26,7 @@ export function Squad() {
       {data.latest && (
         <section className="row1">
           <div className="card">
-            <h3>Latest squad competition</h3>
+            <h3>Latest squad competition<Info id="squad" /></h3>
             <p className="sub">{data.latest.competition} · {fmtDate(data.latest.day)}</p>
             <div className="table-wrap">
               <table aria-label="Latest squad competition">
@@ -47,12 +48,12 @@ export function Squad() {
       )}
       <section className="row1">
         <div className="card">
-          <h3>Members</h3>
+          <h3>Members<Info id="squad" /></h3>
           <p className="sub">Each archer's main category is the one they shot most recently; rank is that category's leaderboard rank</p>
           {data.members.length === 0 ? <p className="empty">No squad member has a result on record.</p> : (
             <div className="table-wrap">
               <table aria-label="Squad members">
-                <thead><tr><th>Archer</th><th>Category</th><th className="n">Rating</th><th className="n">Rank</th><th className="n">Form</th><th>Latest result</th></tr></thead>
+                <thead><tr><th>Archer</th><th>Category</th><th className="n">Rating<Info id="rating" /></th><th className="n">Rank</th><th className="n">Form<Info id="recent-average" /></th><th>Latest result</th></tr></thead>
                 <tbody>
                   {data.members.map((m) => (
                     <tr key={m.id}>

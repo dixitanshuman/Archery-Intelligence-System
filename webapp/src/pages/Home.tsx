@@ -1,5 +1,6 @@
 import { VbfMark } from "../components/VbfMark";
 import { Link } from "react-router";
+import { Info } from "../components/Info";
 import { SearchBox } from "../components/SearchBox";
 import { useDoc } from "../lib/api";
 import { fmtDate, fmtGap, fmtScore } from "../lib/format";
@@ -20,7 +21,7 @@ export function Home() {
       {data?.latest && (
         <section className="row1">
           <div className="card">
-            <h3>Latest podiums</h3>
+            <h3>Latest podiums<Info id="home" /></h3>
             <p className="sub">
               {[data.latest.competition, data.latest.type, fmtDate(data.latest.day), "the most recently added competition"]
                 .filter(Boolean).join(" · ")}
@@ -52,7 +53,7 @@ export function Home() {
       {data && data.top.length > 0 && (
         <section className="row1">
           <div className="card">
-            <h3>Top rated</h3>
+            <h3>Top rated<Info id="home" /></h3>
             <p className="sub">The VBF rating (Final Points), top 5 in each category · <Link to="/leaderboards">every leaderboard</Link></p>
             <div className="tops">
               {data.top.map((c) => (
@@ -76,7 +77,7 @@ export function Home() {
       {data && data.risers.length > 0 && (
         <section className="row1">
           <div className="card">
-            <h3>Biggest risers</h3>
+            <h3>Biggest risers<Info id="home" /></h3>
             <p className="sub">Ranked archers whose Form points most exceed their Average points</p>
             <div className="table-wrap">
               <table aria-label="Biggest risers">

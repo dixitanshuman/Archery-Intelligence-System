@@ -114,3 +114,8 @@ export interface HomeDoc {
   top: { key: string; label: string; rows: { rank: number; id: string; name: string; state: string | null; rating: number; vbf?: boolean }[] }[];
   risers: { id: string; name: string; category: string; label: string; rating: number; form: number; average: number; rise: number; vbf?: boolean }[];
 }
+/** How we measure: the code's own thresholds, and the world lines per benchmark row. */
+export interface MethodDoc {
+  constants: Record<string, number>;
+  anchors: { label: string; lines: { label: string; score: number }[] }[];
+}

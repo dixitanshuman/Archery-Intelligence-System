@@ -1,0 +1,56 @@
+/** Every section of How we measure, in page order. An (i) link names one of these ids, so a
+ *  link to a section that doesn't exist fails the typecheck rather than landing nowhere. */
+export const METHOD_GROUPS = [
+  { title: "The rating", sections: [
+    { id: "rating", title: "Rating · Final Points" },
+    { id: "points", title: "Benchmark points and world levels" },
+    { id: "provisional", title: "Ranked and provisional" },
+  ] },
+  { title: "Scores", sections: [
+    { id: "counted", title: "Which scores count" },
+    { id: "best", title: "Best · 12 months and best ever" },
+    { id: "recent-average", title: "Recent average and form" },
+    { id: "trend", title: "Trend" },
+    { id: "consistency", title: "Consistency" },
+    { id: "arrow-average", title: "Arrow averages" },
+    { id: "score-history", title: "Score history chart" },
+  ] },
+  { title: "Against the field", sections: [
+    { id: "gap-to-leader", title: "Gap to the leader" },
+    { id: "vs-top-8", title: "Against the top 8" },
+    { id: "leader-lines", title: "Score and the leader chart" },
+    { id: "standing", title: "Where they stand" },
+    { id: "qualification-finish", title: "Qualification → finish" },
+  ] },
+  { title: "Matches", sections: [
+    { id: "elimination", title: "Elimination record" },
+    { id: "round-robin", title: "Round robin" },
+    { id: "match-play", title: "Match play and close matches" },
+    { id: "head-to-head", title: "Head to head and Compare" },
+    { id: "abroad", title: "Abroad" },
+  ] },
+  { title: "Pages, filters and people", sections: [
+    { id: "competition-filter", title: "The competition filter" },
+    { id: "leaderboards", title: "Leaderboards" },
+    { id: "ages", title: "Age and age groups" },
+    { id: "medals", title: "Medals" },
+    { id: "results", title: "Results and matches tables" },
+    { id: "home", title: "Home: podiums, top rated, risers" },
+    { id: "squad", title: "The VBF squad" },
+    { id: "identity", title: "Archers not on the AAI roster" },
+  ] },
+] as const;
+
+export type MethodId = (typeof METHOD_GROUPS)[number]["sections"][number]["id"];
+
+const TITLES: Record<string, string> = Object.fromEntries(
+  METHOD_GROUPS.flatMap((g) => g.sections.map((s) => [s.id, s.title])),
+);
+
+export function methodTitle(id: MethodId): string {
+  return TITLES[id];
+}
+
+export function methodHref(id: MethodId): string {
+  return `/method#${id}`;
+}

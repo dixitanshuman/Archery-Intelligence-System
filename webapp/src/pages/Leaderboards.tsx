@@ -1,22 +1,24 @@
 import { VbfMark } from "../components/VbfMark";
 import { Link, useSearchParams } from "react-router";
 import { FilterBar } from "../components/FilterBar";
+import { Info } from "../components/Info";
 import { useDoc } from "../lib/api";
 import { DASH, fmtArrow, fmtGap, fmtPct, fmtScore } from "../lib/format";
+import type { MethodId } from "../lib/method";
 import type { LeaderIndex, LeaderRow, Leaderboard } from "../types";
 
 type SortKey = "rank" | "name" | "age" | "rating" | "best_12m" | "recent_avg" | "competitions" | "win_pct" | "arrow_avg" | "gap";
-const COLUMNS: { key: SortKey; label: string; title?: string }[] = [
+const COLUMNS: { key: SortKey; label: string; title?: string; info?: MethodId }[] = [
   { key: "rank", label: "Rank" },
   { key: "name", label: "Archer" },
-  { key: "age", label: "Age" },
-  { key: "rating", label: "Rating", title: "Final Points: the VBF rating, which ignores the competition filter" },
-  { key: "best_12m", label: "Best · 12 mo" },
-  { key: "recent_avg", label: "Recent avg", title: "Mean of the latest 4 rounds" },
-  { key: "competitions", label: "Rated comps", title: "Competitions in the rating's 2-year window" },
-  { key: "win_pct", label: "Win %", title: "Elimination matches, from 6" },
-  { key: "arrow_avg", label: "Arrow avg", title: "Qualification arrow average, last 12 months" },
-  { key: "gap", label: "Gap to leader", title: "Median gap to the field's leader, last 2 years" },
+  { key: "age", label: "Age", info: "ages" },
+  { key: "rating", label: "Rating", title: "Final Points: the VBF rating, which ignores the competition filter", info: "rating" },
+  { key: "best_12m", label: "Best · 12 mo", info: "best" },
+  { key: "recent_avg", label: "Recent avg", title: "Mean of the latest 4 rounds", info: "recent-average" },
+  { key: "competitions", label: "Rated comps", title: "Competitions in the rating's 2-year window", info: "provisional" },
+  { key: "win_pct", label: "Win %", title: "Elimination matches, from 6", info: "elimination" },
+  { key: "arrow_avg", label: "Arrow avg", title: "Qualification arrow average, last 12 months", info: "arrow-average" },
+  { key: "gap", label: "Gap to leader", title: "Median gap to the field's leader, last 2 years", info: "gap-to-leader" },
 ];
 const ASCENDING = new Set<SortKey>(["rank", "name", "age"]);
 const AGES = [["all", "All ages"], ["u21", "Under 21"], ["u18", "Under 18"], ["21plus", "21 and over"]] as const;
@@ -81,10 +83,10 @@ function BoardTable({ rows, cat, filter, sort, onSort, label }: {
             {COLUMNS.map((c) => (
               <th key={c.key} className={c.key === "name" ? "" : "n"} title={c.title}
                 aria-sort={sort === c.key ? (ASCENDING.has(c.key) ? "ascending" : "descending") : "none"}>
-                <button type="button" className="sort" onClick={() => onSort(c.key)}>{c.label}</button>
+                <button type="button" className="sort" onClick={() => onSort(c.key)}>{c.label}</button>{c.info && <Info id={c.info} />}
               </th>
             ))}
-            <th className="n" title="National medals: gold · silver · bronze">Medals</th>
+            <th className="n" title="National medals: gold · silver · bronze">Medals<Info id="medals" /></th>
           </tr>
         </thead>
         <tbody>{rows.map((r) => <Row key={r.id} r={r} cat={cat} filter={filter} />)}</tbody>
@@ -133,7 +135,7 @@ export function Leaderboards() {
         <p>
           The VBF rating (Final Points), not the AAI ranking. The rating, its competition count and the ranked or
           provisional split ignore the competition filter, and medals are national, all categories; every other
-          column follows the filter.
+          column follows the filter.<Info id="leaderboards" />
         </p>
       </section>
       <div className="tabs" role="group" aria-label="Categories">
@@ -144,7 +146,7 @@ export function Leaderboards() {
       </div>
       <FilterBar available={cat.filters} value={filter} onChange={(f) => update({ filter: f === "all" ? null : f })} />
       <div className="filters">
-        <label htmlFor="lb-age">Age</label>
+        <label htmlFor="lb-age">Age<Info id="ages" /></label>
         <select id="lb-age" value={age} onChange={(e) => update({ age: e.target.value === "all" ? null : e.target.value })}>
           {AGES.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
         </select>
@@ -168,7 +170,7 @@ export function Leaderboards() {
                 <BoardTable rows={ranked} cat={cat.key} filter={filter} sort={sort} onSort={onSort} label="Ranked" />
                 {provisional.length > 0 && (
                   <>
-                    <h3 className="board-h">Provisional · fewer than 3 competitions in 2 years</h3>
+                    <h3 className="board-h">Provisional · fewer than 3 competitions in 2 years<Info id="provisional" /></h3>
                     <BoardTable rows={provisional} cat={cat.key} filter={filter} sort={sort} onSort={onSort} label="Provisional" />
                   </>
                 )}
