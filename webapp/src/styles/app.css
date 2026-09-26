@@ -192,6 +192,14 @@ td .dt, .muted { color: var(--ink2); font-size: 12px; }
 .noc { font-size: 11px; font-weight: 700; letter-spacing: .06em; color: var(--ink2); margin-left: 6px; }
 .card a { color: var(--card-ink); text-decoration-color: var(--ink2); text-underline-offset: 2px; }
 
+/* compare */
+.ca { fill: var(--series); }
+.cb { fill: var(--lead); }
+.picker .k { font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: var(--ink2); font-weight: 700; margin-bottom: 6px; }
+.picked { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; font-size: 16px; }
+.picked .link { margin-top: 0; }
+.chips .chip-link { font-size: 12.5px; padding: 4px 11px; border-radius: 999px; border: 1px dashed var(--chip-line); color: var(--chip-ink); text-decoration: none; }
+
 /* sign-in, home, states */
 .signin { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; }
 .signin-card { width: min(420px, 100%); background: var(--card); color: var(--card-ink); border-radius: var(--radius); padding: 28px; border: 1px solid var(--line); }

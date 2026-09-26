@@ -3,6 +3,7 @@ import { AppBar } from "./components/AppBar";
 import { signInPath } from "./lib/api";
 import { useSession } from "./lib/session";
 import { Archer } from "./pages/Archer";
+import { Compare } from "./pages/Compare";
 import { Home } from "./pages/Home";
 import { Leaderboards } from "./pages/Leaderboards";
 import { NotFound } from "./pages/NotFound";
@@ -30,6 +31,7 @@ export function App() {
           <Route index element={<Home />} />
           <Route path="archer/:aai" element={<Archer />} />
           <Route path="leaderboards" element={<Leaderboards />} />
+          <Route path="compare" element={<Compare />} />
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>

@@ -1,4 +1,4 @@
-import { useParams, useSearchParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
 import { ArrowTarget } from "../charts/ArrowTarget";
 import { GapHistory } from "../charts/GapHistory";
 import { LeaderLines } from "../charts/LeaderLines";
@@ -76,6 +76,7 @@ export function Archer() {
             {data.world_rank && <span className="accent">World #{data.world_rank.rank}</span>}
             {data.vbf && <span className="accent">VBF squad</span>}
             {data.provisional_id && <span>Not on the AAI roster</span>}
+            <Link className="chip-link" to={`/compare?a=${data.aai_id}&cat=${category.key}`}>Compare…</Link>
           </div>
           <div className="medals">
             <i className="g" />{data.medals.gold}<i className="s" />{data.medals.silver}<i className="b" />{data.medals.bronze}

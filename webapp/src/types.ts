@@ -73,6 +73,7 @@ export interface ArcherCategory {
   key: string; label: string; rating: Rating | null; filters: string[];
   stats: Record<string, Stats>; world_lines: WorldLine[]; results: ResultRow[];
   matches: MatchRow[];
+  h2h: Record<string, { national: [number, number]; international: [number, number] }>;
 }
 export interface ArcherDoc {
   aai_id: string; name: string; state: string | null; gender: string | null;
