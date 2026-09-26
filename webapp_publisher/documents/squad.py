@@ -1,0 +1,53 @@
+"""The squad page: every VBF squad member's numbers, and their latest competition together.
+
+Membership is the archer documents' own `vbf` flag, set from the same roster as
+Rita Reporter (load_vbf_ids), matched on AAI id. A member's main category is the
+first in their document, which is ordered by rating. Ranks are the "all"
+leaderboards'. Nothing here recomputes a number.
+"""
+
+from __future__ import annotations
+
+from typing import Iterable
+
+
+def _ranks(boards: list[tuple[str, str, dict]]) -> dict[tuple[str, str], int]:
+    return {(row["id"], key): row["rank"]
+            for key, value, board in boards if value == "all" for row in board["ranked"]}
+
+
+def _member(doc: dict, ranks: dict[tuple[str, str], int]) -> dict:
+    main = doc["categories"][0]
+    rating = main["rating"]
+    return {
+        "id": doc["aai_id"], "name": doc["name"], "state": doc["state"], "age": doc["age"],
+        "category": main["key"], "label": main["label"],
+        "rating": rating["final_points"] if rating else None,
+        "provisional": bool(rating and rating["provisional"]),
+        "rank": ranks.get((doc["aai_id"], main["key"])),
+        "form": ({"score": rating["form"]["score"], "points": rating["form"]["points"]} if rating else None),
+        "last_competed": doc["last_competed"],
+        "latest": main["results"][0] if main["results"] else None,
+        "others": [c["label"] for c in doc["categories"][1:]],
+    }
+
+
+def _latest(members: list[dict]) -> dict | None:
+    rows = [(d, c, r) for d in members for c in d["categories"] for r in c["results"]]
+    if not rows:
+        return None
+    day, cid = max((r["day"], r["competition_id"]) for _, _, r in rows)
+    here = [(d, c, r) for d, c, r in rows if r["competition_id"] == cid]
+    ordered = sorted(here, key=lambda t: (t[2]["finish"] is None, t[2]["finish"] or 0, t[0]["name"]))
+    return {"competition": here[0][2]["competition"], "competition_id": cid, "day": day,
+            "rows": [{"id": d["aai_id"], "name": d["name"], "label": c["label"], "category": c["key"],
+                      "score": r["score"], "rounds": r["rounds"], "rank": r["rank"],
+                      "finish": r["finish"], "medal": r["medal"]} for d, c, r in ordered]}
+
+
+def build_squad(archer_docs: Iterable[dict], boards: list[tuple[str, str, dict]]) -> dict:
+    squad = [d for d in archer_docs if d["vbf"] and d["categories"]]
+    ranks = _ranks(boards)
+    members = sorted((_member(d, ranks) for d in squad),
+                     key=lambda m: (m["rating"] is None, -(m["rating"] or 0), m["name"]))
+    return {"members": members, "latest": _latest(squad)}

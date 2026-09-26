@@ -21,6 +21,7 @@ from webapp_publisher.documents.home import build_home, load_latest
 from webapp_publisher.documents.leaderboard import (active_filters, build_leaderboards,
                                                      leaderboard_index)
 from webapp_publisher.documents.search import build_search_index
+from webapp_publisher.documents.squad import build_squad
 from webapp_publisher.facts import load_facts
 from webapp_publisher.rating import ratings_from_pipeline, run_pipeline
 from webapp_publisher.standing import build_standings
@@ -116,6 +117,7 @@ def build_documents(today: date) -> tuple[list[Document], dict, set[tuple[str, s
     documents.append(Document("leaderboard", "index", "all", leaderboard_index(boards)))
     latest, podium_rows = load_latest()
     documents.append(Document("page", "home", "all", build_home(latest, podium_rows, boards, ratings)))
+    documents.append(Document("page", "squad", "all", build_squad(archer_docs, boards)))
     notes = {
         "archers": len(archer_docs),
         "facts_without_person": len(facts.archers() - set(people)),
