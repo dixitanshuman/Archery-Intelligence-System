@@ -1,0 +1,163 @@
+import { Link, useSearchParams } from "react-router";
+import { FilterBar } from "../components/FilterBar";
+import { useDoc } from "../lib/api";
+import { DASH, fmtArrow, fmtGap, fmtPct, fmtScore } from "../lib/format";
+import type { LeaderIndex, LeaderRow, Leaderboard } from "../types";
+
+type SortKey = "rank" | "name" | "age" | "rating" | "best_12m" | "recent_avg" | "competitions" | "win_pct" | "arrow_avg" | "gap";
+const COLUMNS: { key: SortKey; label: string; title?: string }[] = [
+  { key: "rank", label: "Rank" },
+  { key: "name", label: "Archer" },
+  { key: "age", label: "Age" },
+  { key: "rating", label: "Rating", title: "Final Points: the VBF rating, which ignores the competition filter" },
+  { key: "best_12m", label: "Best · 12 mo" },
+  { key: "recent_avg", label: "Recent avg", title: "Mean of the latest 4 rounds" },
+  { key: "competitions", label: "Comps", title: "Competitions in the rating's 2-year window" },
+  { key: "win_pct", label: "Win %", title: "Elimination matches, from 6" },
+  { key: "arrow_avg", label: "Arrow avg", title: "Qualification arrow average, last 12 months" },
+  { key: "gap", label: "Gap to leader", title: "Median gap to the field's leader, last 2 years" },
+];
+const ASCENDING = new Set<SortKey>(["rank", "name", "age"]);
+const AGES = [["all", "All ages"], ["u21", "Under 21"], ["u18", "Under 18"]] as const;
+
+function inAge(row: LeaderRow, age: string): boolean {
+  if (age === "all") return true;
+  if (row.age === null) return false;
+  return age === "u18" ? row.age < 18 : row.age < 21;
+}
+
+/** Display order only: the Rank column always shows the published rank. */
+function ordered(rows: LeaderRow[], key: SortKey): LeaderRow[] {
+  const up = ASCENDING.has(key);
+  return [...rows].sort((a, b) => {
+    const x = a[key];
+    const y = b[key];
+    if (x === y) return (a.rank ?? Infinity) - (b.rank ?? Infinity) || a.name.localeCompare(b.name);
+    if (x === null) return 1;
+    if (y === null) return -1;
+    const cmp = typeof x === "string" ? x.localeCompare(String(y)) : Number(x) - Number(y);
+    return up ? cmp : -cmp;
+  });
+}
+
+function Row({ r, cat }: { r: LeaderRow; cat: string }) {
+  return (
+    <tr>
+      <td className="n">{r.rank ?? DASH}</td>
+      <td>
+        <Link to={`/archer/${r.id}?cat=${cat}`}>{r.name}</Link>
+        {r.vbf && <span className="tag vbf">VBF</span>}
+        {r.prov_id && <span className="tag">not on roster</span>}
+        <div className="dt">{r.state ?? DASH}</div>
+      </td>
+      <td className="n">{r.age ?? DASH}</td>
+      <td className="n"><b>{fmtScore(r.rating)}</b></td>
+      <td className="n">{fmtScore(r.best_12m)}</td>
+      <td className="n">{fmtScore(r.recent_avg)}</td>
+      <td className="n">{r.competitions}</td>
+      <td className="n">{fmtPct(r.win_pct)}{r.win_pct !== null ? "%" : ""}</td>
+      <td className="n">{fmtArrow(r.arrow_avg)}</td>
+      <td className="n">{fmtGap(r.gap)}</td>
+      <td className="n" title="National medals: gold · silver · bronze">{r.medals.gold} · {r.medals.silver} · {r.medals.bronze}</td>
+    </tr>
+  );
+}
+
+function BoardTable({ rows, cat, sort, onSort }: { rows: LeaderRow[]; cat: string; sort: SortKey; onSort: (key: SortKey) => void }) {
+  if (rows.length === 0) return <p className="empty">No archer matches these filters.</p>;
+  return (
+    <div className="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            {COLUMNS.map((c) => (
+              <th key={c.key} className={c.key === "name" ? "" : "n"} title={c.title}
+                aria-sort={sort === c.key ? (ASCENDING.has(c.key) ? "ascending" : "descending") : "none"}>
+                <button type="button" className="sort" onClick={() => onSort(c.key)}>{c.label}</button>
+              </th>
+            ))}
+            <th className="n" title="National medals: gold · silver · bronze">Medals</th>
+          </tr>
+        </thead>
+        <tbody>{rows.map((r) => <Row key={r.id} r={r} cat={cat} />)}</tbody>
+      </table>
+    </div>
+  );
+}
+
+export function Leaderboards() {
+  const [params, setParams] = useSearchParams();
+  const index = useDoc<LeaderIndex>("leaderboard", "index");
+  const cats = index.data?.categories ?? [];
+  const cat = cats.find((c) => c.key === params.get("cat")) ?? cats[0];
+  const requested = params.get("filter") ?? "all";
+  const filter = cat && cat.filters.includes(requested) ? requested : "all";
+  const board = useDoc<Leaderboard>("leaderboard", cat?.key, filter);
+  const age = AGES.find(([k]) => k === params.get("age"))?.[0] ?? "all";
+  const state = params.get("state") ?? "";
+  const sort = COLUMNS.find((c) => c.key === params.get("sort"))?.key ?? "rank";
+
+  const update = (changes: Record<string, string | null>) => {
+    const next = new URLSearchParams(params);
+    for (const [k, v] of Object.entries(changes)) {
+      if (v === null) next.delete(k); else next.set(k, v);
+    }
+    setParams(next, { replace: true });
+  };
+
+  if (index.loading) return <div className="loading">Loading the leaderboards…</div>;
+  if (index.error || !cat) return <div className="problem">The leaderboards couldn't be loaded. Try again in a minute.</div>;
+
+  const keep = (r: LeaderRow) => inAge(r, age) && (!state || r.state === state);
+  const ranked = board.data ? ordered(board.data.ranked.filter(keep), sort) : [];
+  const provisional = board.data ? ordered(board.data.provisional.filter(keep), sort) : [];
+  const onSort = (key: SortKey) => update({ sort: key === "rank" ? null : key });
+
+  return (
+    <>
+      <section className="board-head">
+        <h1>Leaderboards</h1>
+        <p>The VBF rating (Final Points), not the AAI ranking. The rating ignores the competition filter; every other column follows it.</p>
+      </section>
+      <div className="tabs" role="group" aria-label="Categories">
+        {cats.map((c) => (
+          <button key={c.key} type="button" className="pill" aria-pressed={c.key === cat.key}
+            onClick={() => update({ cat: c.key, filter: null, state: null })}>{c.label}</button>
+        ))}
+      </div>
+      <FilterBar available={cat.filters} value={filter} onChange={(f) => update({ filter: f === "all" ? null : f })} />
+      <div className="filters">
+        <label htmlFor="lb-age">Age</label>
+        <select id="lb-age" value={age} onChange={(e) => update({ age: e.target.value === "all" ? null : e.target.value })}>
+          {AGES.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+        </select>
+        <label htmlFor="lb-state">State</label>
+        <select id="lb-state" value={state} onChange={(e) => update({ state: e.target.value || null })}>
+          <option value="">All states</option>
+          {(board.data?.states ?? []).map((s) => <option key={s} value={s}>{s}</option>)}
+        </select>
+      </div>
+      <section className="row1">
+        <div className="card">
+          {board.loading ? <p className="empty">Loading…</p>
+            : board.error ? <p className="empty">No archer has a result of this type in the last 2 years.</p>
+            : (
+              <>
+                <p className="sub">
+                  {ranked.length} ranked · {provisional.length} provisional
+                  {age !== "all" ? " · archers without a birth date appear only under All ages" : ""}
+                </p>
+                <BoardTable rows={ranked} cat={cat.key} sort={sort} onSort={onSort} />
+                {provisional.length > 0 && (
+                  <>
+                    <h3 className="board-h">Provisional · fewer than 3 competitions in 2 years</h3>
+                    <BoardTable rows={provisional} cat={cat.key} sort={sort} onSort={onSort} />
+                  </>
+                )}
+              </>
+            )}
+        </div>
+      </section>
+    </>
+  );
+}

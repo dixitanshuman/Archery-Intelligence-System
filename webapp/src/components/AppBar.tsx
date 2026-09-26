@@ -10,6 +10,7 @@ export function AppBar({ expiresAt, testing }: { expiresAt: string | null; testi
       <Brand />
       <nav className="nav" aria-label="Main">
         <NavLink to="/" end>Home</NavLink>
+        <NavLink to="/leaderboards">Leaderboards</NavLink>
       </nav>
       <div className="bar-tools">
         <SearchBox />

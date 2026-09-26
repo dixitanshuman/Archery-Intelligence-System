@@ -85,3 +85,11 @@ export interface ArcherDoc {
 }
 export interface SearchEntry { id: string; name: string; state: string | null; cats: string[]; vbf: boolean; prov: boolean }
 export interface SearchIndex { archers: SearchEntry[] }
+export interface LeaderRow {
+  id: string; name: string; state: string | null; age: number | null; vbf: boolean; prov_id: boolean;
+  rating: number; competitions: number; provisional: boolean; rank: number | null;
+  best_12m: number | null; recent_avg: number | null; medals: { gold: number; silver: number; bronze: number };
+  win_pct: number | null; arrow_avg: number | null; gap: number | null;
+}
+export interface Leaderboard { category: string; label: string; filter: string; ranked: LeaderRow[]; provisional: LeaderRow[]; states: string[] }
+export interface LeaderIndex { categories: { key: string; label: string; filters: string[]; ranked: number; provisional: number }[] }

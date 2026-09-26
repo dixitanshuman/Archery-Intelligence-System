@@ -4,6 +4,7 @@ import { signInPath } from "./lib/api";
 import { useSession } from "./lib/session";
 import { Archer } from "./pages/Archer";
 import { Home } from "./pages/Home";
+import { Leaderboards } from "./pages/Leaderboards";
 import { NotFound } from "./pages/NotFound";
 import { SignIn } from "./pages/SignIn";
 
@@ -28,6 +29,7 @@ export function App() {
         <Route element={<Shell />}>
           <Route index element={<Home />} />
           <Route path="archer/:aai" element={<Archer />} />
+          <Route path="leaderboards" element={<Leaderboards />} />
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>
