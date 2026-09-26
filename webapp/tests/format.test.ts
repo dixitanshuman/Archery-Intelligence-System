@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DASH, fmtArrow, fmtDate, fmtGap, fmtPct, fmtScore, gapPhrase, ordinal, safeNext, worldLevel } from "../src/lib/format";
+import { DASH, fmtArrow, fmtDate, fmtGap, fmtPct, fmtScore, gapPhrase, ordinal, roundLabel, safeNext, worldLevel } from "../src/lib/format";
 import { matchArchers } from "../src/lib/search";
 
 describe("format", () => {
@@ -51,6 +51,12 @@ describe("format", () => {
     expect(gapPhrase(-10.33)).toBe("10.3 behind the leader");
     expect(gapPhrase(null)).toBe(DASH);
     expect(gapPhrase(undefined)).toBe(DASH);
+  });
+  it("names bracket rounds the way staff say them", () => {
+    expect(roundLabel("Quarter")).toBe("Quarter-final");
+    expect(roundLabel("3rd-4th")).toBe("Bronze match");
+    expect(roundLabel("5th-6th")).toBe("5th-6th");
+    expect(roundLabel("Place matches")).toBe("Place matches");
   });
 });
 

@@ -59,3 +59,13 @@ export function worldLevel(points: number): string {
   if (points >= 50) return "Between world #32 and #8 level";
   return "Below the world #32 level";
 }
+
+const ROUND_LABELS: Record<string, string> = {
+  R128: "Round of 128", R64: "Round of 64", R32: "Round of 32", R16: "Round of 16",
+  Quarter: "Quarter-final", Semi: "Semi-final", Final: "Final", "3rd-4th": "Bronze match",
+};
+
+/** A bracket round as staff say it; place matches and the lower bracket keep their own names. */
+export function roundLabel(round: string): string {
+  return ROUND_LABELS[round] ?? round;
+}

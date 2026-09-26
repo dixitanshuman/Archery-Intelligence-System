@@ -3,12 +3,14 @@ import { ArrowTarget } from "../charts/ArrowTarget";
 import { GapHistory } from "../charts/GapHistory";
 import { LeaderLines } from "../charts/LeaderLines";
 import { ScoreHistory } from "../charts/ScoreHistory";
+import { SeedFinish } from "../charts/SeedFinish";
+import { StandingChart } from "../charts/StandingChart";
 import { FilterBar } from "../components/FilterBar";
 import { RatingBlock } from "../components/RatingBlock";
 import { ResultsTable } from "../components/ResultsTable";
 import { StatTile } from "../components/StatTile";
 import { useDoc } from "../lib/api";
-import { DASH, fmtArrow, fmtDate, fmtGap, fmtPct, fmtScore } from "../lib/format";
+import { DASH, fmtArrow, fmtDate, fmtGap, fmtPct, fmtScore, ordinal } from "../lib/format";
 import type { ArcherDoc } from "../types";
 import { NotFound } from "./NotFound";
 
@@ -36,6 +38,9 @@ export function Archer() {
   const e = stats?.elimination ?? null;
   const rr = stats?.round_robin ?? null;
   const g = stats?.gap ?? null;
+  const t = stats?.trend ?? null;
+  const cons = stats?.consistency ?? null;
+  const conv = stats?.conversion ?? null;
   const gapSub = !g ? "none measured in the last 2 years"
     : g.leader === null ? `${g.n} competition${g.n === 1 ? "" : "s"} in 2 years · needs 3`
     : `led ${g.led} of ${g.n} · last 2 years`;
@@ -96,6 +101,13 @@ export function Archer() {
           sub={stats?.best_all ? fmtDate(stats.best_all.day) : undefined} />
         <StatTile label="Recent average" value={fmtScore(stats?.recent_avg?.value)}
           sub={stats?.recent_avg ? `latest ${stats.recent_avg.n} round${stats.recent_avg.n === 1 ? "" : "s"}` : undefined} />
+        <StatTile label="Trend" value={t ? fmtGap(t.per_year ?? t.observed) : DASH}
+          unit={t && t.per_year !== null ? "/yr" : undefined}
+          sub={!t ? "needs 4 rounds" : t.per_year !== null
+            ? `points a year · ${t.rounds} rounds over ${fmtScore(t.months)} months`
+            : "change seen, first 3 rounds to last 3"} />
+        <StatTile label="Consistency" value={cons ? `±${fmtScore(cons.sd)}` : DASH}
+          sub={cons ? `points · latest ${cons.rounds} rounds · ${fmtScore(cons.cv)}% of the mean` : "needs 4 rounds"} />
         <StatTile label="Qual. arrow avg" value={fmtArrow(stats?.qual_arrow_avg?.value)}
           sub={stats?.qual_arrow_avg ? `${stats.qual_arrow_avg.rounds} rounds · last 12 months` : "no round in 12 months"} />
         <StatTile label="Gap to leader" value={fmtGap(g?.leader)} sub={gapSub} />
@@ -163,6 +175,38 @@ export function Archer() {
           <p className="sub">Where the average arrow lands, by stage</p>
           <ArrowTarget qual={stats?.qual_arrow_avg?.value ?? null} roundRobin={rr?.arrow_avg?.value ?? null}
             matches={e?.arrow_avg?.value ?? null} setOnly={e?.set_points_only ?? 0} />
+        </div>
+      </section>
+
+      <section className="row2 even">
+        <div className="card">
+          <h3>Where they stand</h3>
+          <p className="sub">Their season's best against every archer's season best in the national field</p>
+          {stats?.standing ? (
+            <>
+              <p className="standing-line">
+                <b>{ordinal(stats.standing.seasons[0].rank)}</b> of {stats.standing.seasons[0].of} in {stats.standing.seasons[0].season}
+                {" · "}season best {fmtScore(stats.standing.seasons[0].best)}
+              </p>
+              <StandingChart standing={stats.standing} />
+              {stats.standing.seasons.length > 1 && (
+                <table className="mini">
+                  <tbody>
+                    {stats.standing.seasons.map((s) => (
+                      <tr key={s.season}><td>{s.season}</td><td className="n">{fmtScore(s.best)}</td><td className="n">{ordinal(s.rank)} of {s.of}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </>
+          ) : <p className="empty">No national result for this filter.</p>}
+        </div>
+        <div className="card">
+          <h3>Qualification → finish</h3>
+          <p className="sub">{conv
+            ? `Finished above their seed in ${conv.better} of ${conv.n}, level in ${conv.same} · median ${fmtGap(conv.median_move)} places`
+            : "Where they qualified against where they finished"}</p>
+          <SeedFinish results={category.results} filter={filter} />
         </div>
       </section>
 

@@ -20,6 +20,29 @@ export interface RoundRobin {
   arrow_avg: { value: number; arrows: number } | null;
 }
 export interface FormPoint { day: string; value: number }
+export interface Trend { per_year: number | null; observed: number; rounds: number; months: number }
+export interface Consistency { sd: number; cv: number; rounds: number }
+export interface Conversion { n: number; better: number; same: number; worse: number; median_move: number }
+export interface RoundRecord { round: string; wins: number; losses: number; win_pct: number | null }
+export interface Opponent { name: string; id: string | null; noc: string | null; wins: number; losses: number }
+export interface MatchPlay {
+  by_round: RoundRecord[];
+  close: { matches: number; wins: number; losses: number; win_pct: number | null };
+  opponents: Opponent[];
+}
+export interface Abroad {
+  events: number; median_rank: number | null; best_rank: number | null; best_finish: number | null;
+  matches: number; wins: number; losses: number; win_pct: number | null;
+  nations: { noc: string; wins: number; losses: number }[];
+}
+export interface SeasonStanding { season: string; best: number; rank: number; of: number }
+export interface Standing { seasons: SeasonStanding[]; bins: { lo: number; n: number }[]; bin: number; mine: number }
+export interface MatchRow {
+  day: string; competition: string; competition_id: string; archive: "national" | "international";
+  filters: string[]; round: string; opponent: string | null; opponent_id: string | null;
+  opponent_noc: string | null; score_for: number | null; score_against: number | null;
+  sets: boolean; won: boolean; shoot_off: boolean; walkover: boolean;
+}
 export interface Stats {
   competitions: number;
   best_12m: BestScore | null;
@@ -30,6 +53,12 @@ export interface Stats {
   round_robin: RoundRobin | null;
   gap: { leader: number | null; top8: number | null; led: number; n: number } | null;
   form_line: FormPoint[];
+  trend: Trend | null;
+  consistency: Consistency | null;
+  conversion: Conversion | null;
+  match_play: MatchPlay | null;
+  abroad: Abroad | null;
+  standing: Standing | null;
 }
 export interface ResultRow {
   day: string; competition: string; competition_id: string; archive: "national" | "international";
@@ -43,6 +72,7 @@ export interface WorldLine { label: string; score: number }
 export interface ArcherCategory {
   key: string; label: string; rating: Rating | null; filters: string[];
   stats: Record<string, Stats>; world_lines: WorldLine[]; results: ResultRow[];
+  matches: MatchRow[];
 }
 export interface ArcherDoc {
   aai_id: string; name: string; state: string | null; gender: string | null;
