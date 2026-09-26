@@ -5,7 +5,10 @@ import { LeaderLines } from "../charts/LeaderLines";
 import { ScoreHistory } from "../charts/ScoreHistory";
 import { SeedFinish } from "../charts/SeedFinish";
 import { StandingChart } from "../charts/StandingChart";
+import { AbroadCard } from "../components/AbroadCard";
 import { FilterBar } from "../components/FilterBar";
+import { MatchesTable } from "../components/MatchesTable";
+import { MatchPlayCard } from "../components/MatchPlayCard";
 import { RatingBlock } from "../components/RatingBlock";
 import { ResultsTable } from "../components/ResultsTable";
 import { StatTile } from "../components/StatTile";
@@ -210,11 +213,32 @@ export function Archer() {
         </div>
       </section>
 
+      <section className="row2 even">
+        <div className="card">
+          <h3>Match play</h3>
+          <p className="sub">Won and lost by round · close means within two set points or three arrow points</p>
+          <MatchPlayCard play={stats?.match_play ?? null} elimination={e} cat={category.key} />
+        </div>
+        <div className="card">
+          <h3>Abroad</h3>
+          <p className="sub">World Archery events: qualifying, finishes and the record against each nation</p>
+          <AbroadCard abroad={stats?.abroad ?? null} />
+        </div>
+      </section>
+
       <section className="row1">
         <div className="card">
           <h3>Results</h3>
           <p className="sub">Qualification rank → where they finished{filter !== "all" ? "" : ` · ${DASH} means none on record`}</p>
           <ResultsTable rows={category.results.filter((r) => r.filters.includes(filter))} />
+        </div>
+      </section>
+
+      <section className="row1">
+        <div className="card">
+          <h3>Matches</h3>
+          <p className="sub">Every elimination match, newest first · byes are not matches</p>
+          <MatchesTable matches={category.matches} filter={filter} cat={category.key} />
         </div>
       </section>
     </>
