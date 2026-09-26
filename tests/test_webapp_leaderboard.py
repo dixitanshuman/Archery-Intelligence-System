@@ -1,0 +1,83 @@
+"""The leaderboards: who is on a board, in what order, and what each column shows."""
+
+from __future__ import annotations
+
+from datetime import date
+
+from webapp_publisher.documents.leaderboard import (active_filters, build_leaderboards,
+                                                     leaderboard_index)
+from webapp_publisher.facts import Round
+
+TODAY = date(2026, 9, 23)
+NRT = ("all", "national", "nrt")
+
+
+def block(best=None, recent=None, win=None, arrow=None, gap=None):
+    return {"best_12m": {"score": best, "day": "2026-05-15", "competition": "C"} if best else None,
+            "recent_avg": {"value": recent, "n": 4} if recent else None,
+            "elimination": {"win_pct": win} if win is not None else None,
+            "qual_arrow_avg": {"value": arrow, "rounds": 4} if arrow else None,
+            "gap": {"leader": gap, "top8": 1.0, "led": 1, "n": 3} if gap is not None else None}
+
+
+def doc(aai, name, points, comps, *, key="RM70", filters=NRT, state="Delhi", age=25, **blk):
+    return {"aai_id": aai, "name": name, "state": state, "age": age, "vbf": aai == "A",
+            "provisional_id": False, "medals": {"gold": 1, "silver": 0, "bronze": 2},
+            "categories": [{"key": key, "filters": list(filters),
+                            "rating": ({"final_points": points, "competitions": comps, "provisional": comps < 3}
+                                       if points is not None else None),
+                            "stats": {v: block(**blk) for v in filters}}]}
+
+
+DOCS = [doc("A", "Asha", 80.0, 5, best=680.0, recent=675.5, win=60.0, arrow=9.38, gap=-4.0),
+        doc("B", "Bala", 85.0, 4), doc("C", "Chitra", 80.0, 3, state="Goa", age=17),
+        doc("D", "Dev", 90.0, 2, age=None)]
+ACTIVE = {(x, "RM70", v) for x in "ABCD" for v in NRT}
+
+
+def boards(docs=DOCS, active=ACTIVE):
+    return {(k, v): d for k, v, d in build_leaderboards(docs, active)}
+
+
+def test_ranked_by_rating_ties_share_a_rank_and_provisional_sits_apart():
+    b = boards()[("RM70", "all")]
+    assert [(r["id"], r["rank"]) for r in b["ranked"]] == [("B", 1), ("A", 2), ("C", 2)]
+    assert [(r["id"], r["rank"], r["provisional"]) for r in b["provisional"]] == [("D", None, True)]
+    assert b["label"] == "Recurve Men · 70 m" and b["filter"] == "all" and b["states"] == ["Delhi", "Goa"]
+
+
+def test_a_row_carries_the_archers_numbers_for_that_filter():
+    [asha] = [r for r in boards()[("RM70", "nrt")]["ranked"] if r["id"] == "A"]
+    assert asha == {"id": "A", "name": "Asha", "state": "Delhi", "age": 25, "vbf": True, "prov_id": False,
+                    "rating": 80.0, "competitions": 5, "provisional": False, "rank": 2,
+                    "best_12m": 680.0, "recent_avg": 675.5, "medals": {"gold": 1, "silver": 0, "bronze": 2},
+                    "win_pct": 60.0, "arrow_avg": 9.38, "gap": -4.0}
+
+
+def test_a_filter_board_holds_only_archers_active_in_it():
+    active = ACTIVE - {("A", "RM70", "nrt")}
+    b = boards(active=active)
+    assert "A" not in {r["id"] for r in b[("RM70", "nrt")]["ranked"]}
+    assert "A" in {r["id"] for r in b[("RM70", "all")]["ranked"]}
+
+
+def test_unrated_archers_and_other_categories_have_no_board():
+    b = boards([doc("E", "Esha", None, 0), doc("F", "Farah", 70.0, 4, key="RM30")],
+               {("E", "RM70", "all"), ("F", "RM30", "all")})
+    assert b == {}
+
+
+def test_the_index_lists_each_category_with_its_filters_and_counts():
+    assert leaderboard_index(build_leaderboards(DOCS, ACTIVE)) == {"categories": [
+        {"key": "RM70", "label": "Recurve Men · 70 m", "filters": ["all", "national", "nrt"],
+         "ranked": 3, "provisional": 1}]}
+
+
+def test_active_means_a_counted_result_in_the_rating_window():
+    def r(day, score=680.0, **kw):
+        return Round(aai_id="A", archive="national", event_id=f"n:{day}", competition_id=f"n:{day}",
+                     competition="C", day=date.fromisoformat(day), category="RM70", filters=NRT,
+                     score=score, rounds=1, rank=None, **kw)
+    assert active_filters([r("2026-01-10")], today=TODAY) == {("A", "RM70", v) for v in NRT}
+    assert active_filters([r("2024-01-10")], today=TODAY) == set()
+    assert active_filters([r("2026-01-10", 350.0, below_floor=True)], today=TODAY) == set()
