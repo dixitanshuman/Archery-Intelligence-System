@@ -219,6 +219,7 @@ th[aria-sort="descending"] .sort::after { content: " ▼"; }
 .board-h { font-family: var(--disp); text-transform: uppercase; font-size: 16px; margin: 18px 0 6px; }
 .tag { font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 4px; margin-left: 6px; border: 1px solid var(--line); color: var(--ink2); }
 .tag.vbf { background: var(--vbf-bg); color: var(--vbf-ink); border-color: transparent; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 @media (max-width: 980px) {
   .hero, .row2 { grid-template-columns: 1fr; }
