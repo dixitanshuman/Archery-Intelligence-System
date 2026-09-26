@@ -12,6 +12,7 @@ export function AppBar({ expiresAt, testing }: { expiresAt: string | null; testi
         <NavLink to="/" end>Home</NavLink>
         <NavLink to="/leaderboards">Leaderboards</NavLink>
         <NavLink to="/compare">Compare</NavLink>
+        <NavLink to="/squad">Squad</NavLink>
       </nav>
       <div className="bar-tools">
         <SearchBox />

@@ -8,6 +8,7 @@ import { Home } from "./pages/Home";
 import { Leaderboards } from "./pages/Leaderboards";
 import { NotFound } from "./pages/NotFound";
 import { SignIn } from "./pages/SignIn";
+import { Squad } from "./pages/Squad";
 
 function Shell() {
   const session = useSession();
@@ -32,6 +33,7 @@ export function App() {
           <Route path="archer/:aai" element={<Archer />} />
           <Route path="leaderboards" element={<Leaderboards />} />
           <Route path="compare" element={<Compare />} />
+          <Route path="squad" element={<Squad />} />
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>

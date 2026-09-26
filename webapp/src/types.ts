@@ -94,6 +94,18 @@ export interface LeaderRow {
 }
 export interface Leaderboard { category: string; label: string; filter: string; ranked: LeaderRow[]; provisional: LeaderRow[]; states: string[] }
 export interface LeaderIndex { categories: { key: string; label: string; filters: string[]; ranked: number; provisional: number }[] }
+export interface SquadMember {
+  id: string; name: string; state: string | null; age: number | null; category: string; label: string;
+  rating: number | null; provisional: boolean; rank: number | null;
+  form: { score: number | null; points: number | null } | null;
+  last_competed: string | null; latest: ResultRow | null; others: string[];
+}
+export interface SquadDoc {
+  members: SquadMember[];
+  latest: { competition: string; competition_id: string; day: string;
+    rows: { id: string; name: string; label: string; category: string; score: number | null; rounds: number;
+      rank: number | null; finish: number | null; medal: string | null }[] } | null;
+}
 export interface HomeDoc {
   latest: { competition: string; day: string; type: string | null;
     events: { category: string; label: string; podium: { medal: string; id: string | null; name: string }[] }[] } | null;
