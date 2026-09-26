@@ -5,7 +5,7 @@ import { fmtDate, fmtGap, fmtScore } from "../lib/format";
 import type { HomeDoc } from "../types";
 
 export function Home() {
-  const { data } = useDoc<HomeDoc>("page", "home");
+  const { data, error } = useDoc<HomeDoc>("page", "home");
   return (
     <>
       <section className="home">
@@ -13,26 +13,38 @@ export function Home() {
         <p>Every Indian archer with a result on record, national and international: their rating, their numbers and every competition.</p>
         <SearchBox big />
       </section>
+      {error && (
+        <section className="row1"><p className="empty">Home's summaries couldn't be loaded. Try again in a minute.</p></section>
+      )}
       {data?.latest && (
         <section className="row1">
           <div className="card">
             <h3>Latest podiums</h3>
-            <p className="sub">{data.latest.competition} · {fmtDate(data.latest.day)} · the most recently added competition</p>
-            <div className="podiums">
-              {data.latest.events.map((ev) => (
-                <div className="pod" key={ev.label}>
-                  <h4>{ev.label}</h4>
-                  <ol>
-                    {ev.podium.map((p) => (
-                      <li key={`${p.medal}:${p.name}`}>
-                        <span className={`md ${p.medal.toLowerCase()}`}>{p.medal}</span>
-                        {p.id ? <Link to={`/archer/${p.id}?cat=${ev.category}`}>{p.name}</Link> : p.name}
-                      </li>
-                    ))}
-                  </ol>
-                </div>
-              ))}
-            </div>
+            <p className="sub">
+              {[data.latest.competition, data.latest.type, fmtDate(data.latest.day), "the most recently added competition"]
+                .filter(Boolean).join(" · ")}
+            </p>
+            {data.latest.events.length === 0 ? (
+              <p className="empty">
+                No podiums: {data.latest.competition}{data.latest.type ? `, a ${data.latest.type},` : ""} has no medals on record. Selection trials award places in the team, not medals.
+              </p>
+            ) : (
+              <div className="podiums">
+                {data.latest.events.map((ev) => (
+                  <div className="pod" key={ev.label}>
+                    <h4>{ev.label}</h4>
+                    <ol>
+                      {ev.podium.map((p) => (
+                        <li key={`${p.medal}:${p.name}`}>
+                          <span className={`md ${p.medal.toLowerCase()}`}>{p.medal}</span>
+                          {p.id ? <Link to={`/archer/${p.id}?cat=${ev.category}`}>{p.name}</Link> : p.name}
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </section>
       )}
@@ -67,7 +79,7 @@ export function Home() {
             <p className="sub">Ranked archers whose Form points most exceed their Average points</p>
             <div className="table-wrap">
               <table aria-label="Biggest risers">
-                <thead><tr><th>Archer</th><th>Category</th><th className="n">Form</th><th className="n">Average</th><th className="n">Rise</th><th className="n">Rating</th></tr></thead>
+                <thead><tr><th>Archer</th><th>Category</th><th className="n">Form pts</th><th className="n">Average pts</th><th className="n">Rise (pts)</th><th className="n">Rating</th></tr></thead>
                 <tbody>
                   {data.risers.map((r) => (
                     <tr key={`${r.id}:${r.category}`}>

@@ -1,8 +1,9 @@
 """Home: the latest competition's podiums, the top rated per category, the biggest risers.
 
-"Latest" is the most recently *ingested* national competition, by
-max(source_documents.extracted_at), never loaded_at, which a refresh rewrites
-for every document. Top rated and risers read the leaderboards and the
+"Latest" is the most recently *ingested* national competition: by the source
+document's extraction date (Asia/Kolkata), never loaded_at, which a refresh
+rewrites for every document. Within one ingest day, the competition with the
+later comp_date wins. Top rated and risers read the leaderboards and the
 pipeline's own ratings; nothing here recomputes a rating.
 """
 
@@ -23,7 +24,7 @@ LATEST_SQL = """
     from competitions c
     join source_documents sd on sd.source_document_id = c.source_document_id
     where c.scope = 'national'
-    order by sd.extracted_at desc nulls last, c.comp_date desc
+    order by (sd.extracted_at at time zone 'Asia/Kolkata')::date desc nulls last, c.comp_date desc
     limit 1
 """
 
@@ -67,7 +68,7 @@ def top_rated(boards: list[tuple[str, str, dict]]) -> list[dict]:
     alls = {key: board for key, value, board in boards if value == "all"}
     return [{"key": key, "label": category_label(key),
              "rows": [{"rank": r["rank"], "id": r["id"], "name": r["name"], "state": r["state"],
-                       "rating": r["rating"]} for r in alls[key]["ranked"][:TOP_N]]}
+                       "rating": r["rating"]} for r in alls[key]["ranked"] if r["rank"] <= TOP_N]}
             for key in LEADERBOARD_CATEGORIES if key in alls]
 
 

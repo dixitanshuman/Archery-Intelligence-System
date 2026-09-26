@@ -74,3 +74,23 @@ def test_risers_are_ranked_archers_with_form_over_average_largest_first():
 
 def test_no_latest_competition_means_no_podiums():
     assert build_home(None, [], BOARDS, RATINGS)["latest"] is None
+
+
+def test_latest_with_no_medals_still_reports_the_competition_with_empty_events():
+    home = build_home(LATEST, [], BOARDS, RATINGS)
+    assert home["latest"] is not None
+    assert home["latest"]["events"] == []
+
+
+def test_top_rated_keeps_every_row_tied_at_the_cutoff_rank():
+    tied_board = [("RM70", "all", {"ranked": [
+        board_row(1, "T1", "Archer 1", 99.0),
+        board_row(2, "T2", "Archer 2", 98.0),
+        board_row(3, "T3", "Archer 3", 97.0),
+        board_row(4, "T4", "Archer 4", 96.0),
+        board_row(5, "T5", "Archer 5", 95.0),
+        board_row(5, "T6", "Archer 6", 95.0),
+        board_row(7, "T7", "Archer 7", 90.0),
+    ], "provisional": []})]
+    top = build_home(LATEST, [], tied_board, RATINGS)["top"]
+    assert [r["id"] for r in top[0]["rows"]] == ["T1", "T2", "T3", "T4", "T5", "T6"]
