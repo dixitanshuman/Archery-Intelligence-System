@@ -100,8 +100,15 @@ export interface SquadMember {
   form: { score: number | null; points: number | null } | null;
   last_competed: string | null; latest: ResultRow | null; others: string[];
 }
+/** One of the six events on the squad board: its members best rated first, with the world level each reaches. */
+export interface SquadEvent {
+  key: string; label: string;
+  rows: { id: string; name: string; rating: number | null; band: "world3" | "world8" | "world32" | "below" | "unrated";
+    provisional: boolean; rank: number | null; form: number | null; average: number | null; rise: number | null }[];
+}
 export interface SquadDoc {
   members: SquadMember[];
+  events?: SquadEvent[];
   no_results?: { id: string; name: string }[];
   roster?: number;
   latest: { competition: string; competition_id: string; day: string;

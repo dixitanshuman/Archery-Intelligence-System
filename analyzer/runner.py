@@ -2,7 +2,8 @@
 
 National Hero and International Superstar put data in. Everything downstream of
 them is derived: the benchmark tables, the three performance analysis
-workbooks, the squad dossiers, the squad report, and the cloud mirror. Left to
+workbooks, the squad dossiers, the squad report, the staff webapp's documents,
+and the cloud mirror. Left to
 a person, that chain gets run in the wrong order or half run, and a coach ends
 up reading a dossier scored against last month's benchmarks.
 
@@ -18,6 +19,7 @@ dependency graph, and getting it wrong is silent rather than loud:
     international ->  benchmarks  ->  database refresh  ->  dossiers
     national      ->  database refresh                  ->  squad report
                       database refresh                  ->  performance
+                      database refresh                  ->  webapp publish
                       any of the above                  ->  cloud mirror
 
 `build_benchmarks.py` reads the international archive from Postgres and writes
@@ -134,6 +136,11 @@ STAGES: tuple[Stage, ...] = (
     Stage("squad", "VBF performance report (workbook)",
           [sys.executable, "build_vbf_performance.py"],
           frozenset({"national", "international"}), "seconds"),
+    # After the database refresh, so the site's ratings, leaderboards, squad and every archer
+    # page are built from the new results; before the mirror, so the cloud carries them.
+    Stage("webapp", "Publish the staff webapp (BullsAi) documents",
+          [sys.executable, "-m", "webapp_publisher"],
+          frozenset({"national", "international"}), "under a minute"),
     Stage("cloud", "Mirror to the cloud database",
           [sys.executable, "-m", "data_singh"],
           frozenset({"national", "international"}), "1-2 minutes"),

@@ -5,15 +5,60 @@ Rita Reporter (load_vbf_ids), matched on AAI id. A member's main category is the
 one they shot most recently, so an archer moving up a distance (a junior from 60 m
 to 70 m) is shown at the new one even while the old rating is still higher; a tie
 on the newest day keeps the document's rating order. Ranks are the "all"
-leaderboards'. Nothing here recomputes a number.
+leaderboards'. The event boards list each member in every one of the six events they
+have a result in, with the world level their rating reaches. Nothing here recomputes
+a number: the page is rebuilt from the new results on every publish.
 """
 
 from __future__ import annotations
+
+from webapp_publisher.categories import category_label
 
 
 def _ranks(boards: list[tuple[str, str, dict]]) -> dict[tuple[str, str], int]:
     return {(row["id"], key): row["rank"]
             for key, value, board in boards if value == "all" for row in board["ranked"]}
+
+
+#: The six events the squad board shows, in the order staff read them.
+SQUAD_EVENTS = ("RM70", "RM60", "RW70", "RW60", "CM50", "CW50")
+#: The world level a rating reaches: the benchmark anchors 90 (world #3), 75 (#8) and 50 (#32).
+BANDS = ((90.0, "world3"), (75.0, "world8"), (50.0, "world32"))
+
+
+def band(points: float | None) -> str:
+    if points is None:
+        return "unrated"
+    return next((name for floor, name in BANDS if points >= floor), "below")
+
+
+def _points(rating: dict | None, measure: str) -> float | None:
+    return rating[measure]["points"] if rating else None
+
+
+def _event_row(doc: dict, category: dict, ranks: dict[tuple[str, str], int]) -> dict:
+    rating = category["rating"]
+    form, average = _points(rating, "form"), _points(rating, "average")
+    return {
+        "id": doc["aai_id"], "name": doc["name"],
+        "rating": rating["final_points"] if rating else None,
+        "band": band(rating["final_points"] if rating else None),
+        "provisional": bool(rating and rating["provisional"]),
+        "rank": ranks.get((doc["aai_id"], category["key"])),
+        "form": form, "average": average,
+        # Form points over Average points: shooting above or below their own two-year level now.
+        "rise": round(form - average, 1) if form is not None and average is not None else None,
+    }
+
+
+def _events(squad: list[dict], ranks: dict[tuple[str, str], int]) -> list[dict]:
+    """Every member in every one of the six events they have a result in, best rated first."""
+    out = []
+    for key in SQUAD_EVENTS:
+        rows = [_event_row(d, c, ranks) for d in squad for c in d["categories"] if c["key"] == key]
+        rows.sort(key=lambda r: (r["rating"] is None, -(r["rating"] or 0), r["name"]))
+        out.append({"key": key, "label": category_label(key), "rows": rows})
+    return out
 
 
 def _main(categories: list[dict]) -> dict:
@@ -67,5 +112,5 @@ def build_squad(archer_docs: list[dict], boards: list[tuple[str, str, dict]],
     # A member with a document but no category (nothing counted) is unrecorded too.
     empty = [{"id": d["aai_id"], "name": d["name"]} for d in archer_docs if d["vbf"] and not d["categories"]]
     unrecorded = sorted([*(no_results or []), *empty], key=lambda p: p["name"])
-    return {"members": members, "latest": _latest(squad), "no_results": unrecorded,
+    return {"members": members, "events": _events(squad, ranks), "latest": _latest(squad), "no_results": unrecorded,
             "roster": len(members) + len(unrecorded)}

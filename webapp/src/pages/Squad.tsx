@@ -1,4 +1,5 @@
 import { Info } from "../components/Info";
+import { EventBoards } from "../components/EventBoards";
 import { VbfMark } from "../components/VbfMark";
 import { Link } from "react-router";
 import { useDoc } from "../lib/api";
@@ -23,6 +24,15 @@ export function Squad() {
           <p>No results on record yet: {data.no_results!.map((p) => `${p.name} (${p.id})`).join(", ")}.</p>
         )}
       </section>
+      {data.events && data.events.length > 0 && (
+        <section className="row1">
+          <div className="card">
+            <h3>The squad by event<Info id="squad" /></h3>
+            <p className="sub">Each event's squad archers by VBF rating, best first, against the world levels · rebuilt with every new competition</p>
+            <EventBoards events={data.events} />
+          </div>
+        </section>
+      )}
       {data.latest && (
         <section className="row1">
           <div className="card">

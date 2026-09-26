@@ -358,6 +358,13 @@ export function Method() {
               is the one they shot most recently, so an archer moving up a distance shows at the new one straight away. Rank is that
               category's leaderboard rank. Members with nothing on record yet are named separately.
             </p>
+            <p>
+              <b>The squad by event</b> gives each of the six events (recurve men and women at 70 m and 60 m, compound men and
+              women) its own board. Every member appears in every event they have a result in, best rated first. The bar is their
+              rating, its colour the world level it reaches: green from 90 (world #3), light green from 75 (#8), amber from 50 (#32)
+              and red below. The arrow is their rating's Form points against their Average points: ▲ means they are shooting above
+              their own two-year level right now. The boards are rebuilt whenever new results are published.
+            </p>
           </Section>
           <Section id="identity" target={target} where="the archer page and Leaderboards">
             <p>

@@ -12,9 +12,11 @@ def result(day, comp, cid, score=680.0, rank=3, finish=2, medal="Silver"):
             "single_distance": False, "first_distance": None, "below_floor": False}
 
 
-def cat(key, label, points, results, provisional=False):
+def cat(key, label, points, results, provisional=False, form=93.8, average=84.0):
     rating = None if points is None else {"final_points": points, "provisional": provisional,
-                                          "form": {"score": 683.2, "points": 93.8}}
+                                          "potential": {"score": 690.1, "points": 91.0},
+                                          "average": {"score": 671.4, "points": average},
+                                          "form": {"score": 683.2, "points": form}}
     return {"key": key, "label": label, "rating": rating, "results": results}
 
 
@@ -59,7 +61,9 @@ def test_the_latest_squad_competition_lists_every_member_who_shot_it():
 
 
 def test_an_empty_squad_is_empty():
-    assert build_squad([DOCS[3]], BOARDS) == {"members": [], "latest": None, "no_results": [], "roster": 0}
+    squad = build_squad([DOCS[3]], BOARDS)
+    assert [e["rows"] for e in squad.pop("events")] == [[]] * 6
+    assert squad == {"members": [], "latest": None, "no_results": [], "roster": 0}
 
 
 def test_roster_members_without_results_are_listed_by_name():
@@ -93,3 +97,23 @@ def test_two_categories_shot_on_the_same_newest_day_keep_the_rating_order():
     both = doc("T", "Tie", [cat("RM60", "Recurve Men · 60 m", 90.0, [result("2026-09-12", "3rd NTPC", "n:43")]),
                             cat("RM70", "Recurve Men · 70 m", 80.0, [result("2026-09-12", "3rd NTPC", "n:43")])])
     assert build_squad([both], BOARDS)["members"][0]["category"] == "RM60"
+
+
+def test_the_event_boards_list_every_member_in_every_event_they_shoot_best_first():
+    ujwal = doc("U", "Ujwal", [cat("RM70", "Recurve Men · 70 m", 78.7, [result("2026-09-12", "3rd NTPC", "n:43")], form=80.0, average=76.0),
+                               cat("RM60", "Recurve Men · 60 m", 89.3, [result("2025-05-04", "Old", "n:1")])])
+    events = build_squad([*DOCS, ujwal], BOARDS)["events"]
+    assert [e["key"] for e in events] == ["RM70", "RM60", "RW70", "RW60", "CM50", "CW50"]
+    rm70 = events[0]
+    assert rm70["label"] == "Recurve Men · 70 m"
+    assert [(r["id"], r["rating"], r["band"], r["rank"]) for r in rm70["rows"]] == [("B", 86.2, "world8", 5), ("U", 78.7, "world8", None)]
+    assert rm70["rows"][1]["rise"] == 4.0
+    assert [r["id"] for r in events[1]["rows"]] == ["U"]
+    assert events[3]["rows"][0]["id"] == "A" and events[4]["rows"] == []
+    assert [(r["id"], r["band"], r["rise"]) for r in events[5]["rows"]] == [("C", "unrated", None)]
+
+
+def test_the_band_is_the_world_level_the_rating_reaches():
+    from webapp_publisher.documents.squad import band
+    assert [band(p) for p in (95.0, 90.0, 89.9, 75.0, 50.0, 49.9, None)] == [
+        "world3", "world3", "world8", "world8", "world32", "below", "unrated"]
