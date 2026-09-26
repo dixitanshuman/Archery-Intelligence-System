@@ -17,6 +17,7 @@ from database.connection import connect, fetch_one
 from webapp_publisher.context import (load_as_of, load_people, load_vbf_ids, load_world_lines,
                                       load_world_ranks)
 from webapp_publisher.documents.archer import build_archer_document
+from webapp_publisher.documents.home import build_home, load_latest
 from webapp_publisher.documents.leaderboard import (active_filters, build_leaderboards,
                                                      leaderboard_index)
 from webapp_publisher.documents.search import build_search_index
@@ -113,6 +114,8 @@ def build_documents(today: date) -> tuple[list[Document], dict, set[tuple[str, s
     boards = build_leaderboards(archer_docs, active_filters(facts.rounds, today=today))
     documents.extend(Document("leaderboard", key, value, board) for key, value, board in boards)
     documents.append(Document("leaderboard", "index", "all", leaderboard_index(boards)))
+    latest, podium_rows = load_latest()
+    documents.append(Document("page", "home", "all", build_home(latest, podium_rows, boards, ratings)))
     notes = {
         "archers": len(archer_docs),
         "facts_without_person": len(facts.archers() - set(people)),
