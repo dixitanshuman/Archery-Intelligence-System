@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from webapp_publisher.runner import Document, guard
+from webapp_publisher.runner import Document, add_photos, guard
 
 GOOD = {"aai_id": "A", "name": "A", "categories": [{"key": "RM70", "rating": {"final_points": 1}}]}
 
@@ -56,3 +56,11 @@ def test_a_null_final_points_counts_as_unrated():
     rated = {(f"A{i}", "RM70") for i in range(10)}
     reasons = guard(docs, previous_archers=None, rated=rated, limit_bytes=10**9)
     assert any("rating" in r for r in reasons)
+
+
+def test_an_archer_has_a_photo_only_when_its_file_exists(tmp_path):
+    (tmp_path / "AAI-2416.jpg").write_bytes(b"jpg")
+    docs = [{"aai_id": "AAI-2416"}, {"aai_id": "AAI-7464"}]
+    assert add_photos(docs, tmp_path) == 1
+    assert [d["photo"] for d in docs] == ["/photos/AAI-2416.jpg", None]
+    assert add_photos([{"aai_id": "X"}], tmp_path / "missing") == 0

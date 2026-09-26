@@ -78,7 +78,7 @@ export interface ArcherCategory {
 export interface ArcherDoc {
   aai_id: string; name: string; state: string | null; gender: string | null;
   date_of_birth: string | null; age: number | null; age_category: string | null;
-  provisional_id: boolean; vbf: boolean;
+  provisional_id: boolean; vbf: boolean; photo?: string | null;
   world_rank: { category: string; rank: number; points: number; issued_on: string } | null;
   medals: { gold: number; silver: number; bronze: number };
   last_competed: string | null;

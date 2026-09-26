@@ -35,6 +35,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, [tabindex]:focus-vis
 :root[data-theme="night"] .hero { background: radial-gradient(circle at 86% 46%, rgba(255,196,0,.22), transparent 30%), repeating-radial-gradient(circle at 86% 46%, rgba(255,255,255,.07) 0 1.5px, transparent 1.5px 36px), linear-gradient(180deg, #0C1426, #070B14); }
 :root[data-theme="light"] .hero { background: repeating-linear-gradient(115deg, rgba(255,255,255,.035) 0 2px, transparent 2px 26px); }
 .kicker { font-size: 12px; letter-spacing: .16em; text-transform: uppercase; color: var(--kicker); font-weight: 700; }
+.who.with-photo { display: grid; grid-template-columns: 150px 1fr; gap: 22px; align-items: center; }
+.portrait { width: 150px; height: 190px; object-fit: cover; object-position: top; border-radius: var(--radius); border: 2px solid var(--accent); background: var(--card); display: block; }
 .hero h1 { margin: 10px 0 14px; font-family: var(--disp); text-transform: uppercase; line-height: .9; }
 .hero h1 .first { display: block; font-size: .42em; letter-spacing: .08em; color: var(--on-bg2); margin-bottom: 6px; }
 .hero h1 .last { display: block; }
@@ -243,6 +245,8 @@ th[aria-sort="descending"] .sort::after { content: " ▼"; }
 
 @media (max-width: 980px) {
   .hero, .row2 { grid-template-columns: 1fr; }
+  .who.with-photo { grid-template-columns: 96px 1fr; gap: 14px; }
+  .portrait { width: 96px; height: 122px; }
   .row2.even { grid-template-columns: 1fr; }
   .kpis { grid-template-columns: repeat(2, 1fr); }
   .tgt { flex-direction: column; align-items: flex-start; }

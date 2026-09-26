@@ -63,3 +63,7 @@ credentials/
 
 # Brainstorm mockups from the visual companion
 .superpowers/
+
+# Archer portraits are personal images: served by the site, kept out of git.
+webapp/public/photos/*
+!webapp/public/photos/.gitkeep

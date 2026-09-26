@@ -10,6 +10,7 @@ import time
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date
+from pathlib import Path
 
 from psycopg.types.json import Jsonb
 
@@ -31,6 +32,16 @@ SIZE_CEILING = 0.8
 MAX_ARCHER_DROP = 0.02
 MAX_UNRATED_SHARE = 0.01
 REQUIRED_ARCHER_KEYS = frozenset({"aai_id", "name", "categories"})
+#: Portraits the site serves itself (the CSP allows only its own images): <AAI id>.jpg.
+PHOTOS_DIR = Path(__file__).resolve().parents[1] / "webapp" / "public" / "photos"
+
+
+def add_photos(archer_docs: list[dict], photos_dir: Path = PHOTOS_DIR) -> int:
+    """Point each archer document at its portrait when the file exists; None otherwise."""
+    present = {p.stem for p in photos_dir.glob("*.jpg")} if photos_dir.is_dir() else set()
+    for doc in archer_docs:
+        doc["photo"] = f"/photos/{doc['aai_id']}.jpg" if doc["aai_id"] in present else None
+    return len(present & {d["aai_id"] for d in archer_docs})
 
 
 @dataclass(frozen=True, slots=True)
@@ -110,6 +121,7 @@ def build_documents(today: date) -> tuple[list[Document], dict, set[tuple[str, s
                               standings=standings)
         for aai, person in sorted(people.items())
     ]
+    photos = add_photos(archer_docs)
     documents = [Document("archer", d["aai_id"], "all", d) for d in archer_docs]
     documents.append(Document("page", "search", "all", build_search_index(archer_docs)))
     boards = build_leaderboards(archer_docs, active_filters(facts.rounds, today=today))
@@ -125,6 +137,7 @@ def build_documents(today: date) -> tuple[list[Document], dict, set[tuple[str, s
         "facts_without_person": len(facts.archers() - set(people)),
         "rated": len(ratings),
         "vbf": len(vbf),
+        "photos": photos,
         "leaderboards": len(boards),
         "seconds": round(time.monotonic() - started, 1),
     }

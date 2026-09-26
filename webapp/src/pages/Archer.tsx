@@ -66,7 +66,9 @@ export function Archer() {
   return (
     <>
       <section className="hero">
-        <div className="who">
+        <div className={data.photo ? "who with-photo" : "who"}>
+          {data.photo && <img className="portrait" src={data.photo} alt={`Photo of ${data.name}`} width={150} height={190} />}
+          <div className="who-text">
           <div className="kicker">{category.label}{data.age_category ? ` · ${data.age_category}` : ""}</div>
           <h1>{lead && <span className="first">{lead} </span>}<span className="last">{last}</span></h1>
           <div className="chips">
@@ -81,6 +83,7 @@ export function Archer() {
           <div className="medals">
             <i className="g" />{data.medals.gold}<i className="s" />{data.medals.silver}<i className="b" />{data.medals.bronze}
             <em>national medals{data.last_competed ? ` · last competed ${fmtDate(data.last_competed)}` : ""}</em>
+          </div>
           </div>
         </div>
         <RatingBlock rating={category.rating} />
