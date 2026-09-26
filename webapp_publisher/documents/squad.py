@@ -8,8 +8,6 @@ leaderboards'. Nothing here recomputes a number.
 
 from __future__ import annotations
 
-from typing import Iterable
-
 
 def _ranks(boards: list[tuple[str, str, dict]]) -> dict[tuple[str, str], int]:
     return {(row["id"], key): row["rank"]
@@ -52,13 +50,15 @@ def _latest(members: list[dict]) -> dict | None:
                       "finish": r["finish"], "medal": r["medal"]} for d, c, r in ordered]}
 
 
-def build_squad(archer_docs: Iterable[dict], boards: list[tuple[str, str, dict]],
+def build_squad(archer_docs: list[dict], boards: list[tuple[str, str, dict]],
                 no_results: list[dict] | None = None) -> dict:
     """`no_results` names roster members with nothing on record, so the page accounts for all of them."""
     squad = [d for d in archer_docs if d["vbf"] and d["categories"]]
     ranks = _ranks(boards)
     members = sorted((_member(d, ranks) for d in squad),
                      key=lambda m: (m["rating"] is None, -(m["rating"] or 0), m["name"]))
-    unrecorded = sorted(no_results or [], key=lambda p: p["name"])
+    # A member with a document but no category (nothing counted) is unrecorded too.
+    empty = [{"id": d["aai_id"], "name": d["name"]} for d in archer_docs if d["vbf"] and not d["categories"]]
+    unrecorded = sorted([*(no_results or []), *empty], key=lambda p: p["name"])
     return {"members": members, "latest": _latest(squad), "no_results": unrecorded,
             "roster": len(members) + len(unrecorded)}

@@ -37,7 +37,7 @@ export function Home() {
                       {ev.podium.map((p) => (
                         <li key={`${p.medal}:${p.name}`}>
                           <span className={`md ${p.medal.toLowerCase()}`}>{p.medal}</span>
-                          {p.id ? <Link to={`/archer/${p.id}?cat=${ev.category}`}>{p.name}</Link> : p.name}
+                          {p.id ? <Link to={`/archer/${p.id}?cat=${ev.category}`}>{p.name}</Link> : p.name}{p.vbf && <span className="tag vbf">VBF</span>}
                         </li>
                       ))}
                     </ol>
@@ -61,7 +61,7 @@ export function Home() {
                     {c.rows.map((r) => (
                       <li key={r.id}>
                         <span className="rk">{r.rank}</span>
-                        <Link to={`/archer/${r.id}?cat=${c.key}`}>{r.name}</Link>
+                        <span><Link to={`/archer/${r.id}?cat=${c.key}`}>{r.name}</Link>{r.vbf && <span className="tag vbf">VBF</span>}</span>
                         <b>{fmtScore(r.rating)}</b>
                       </li>
                     ))}
@@ -83,7 +83,7 @@ export function Home() {
                 <tbody>
                   {data.risers.map((r) => (
                     <tr key={`${r.id}:${r.category}`}>
-                      <td><Link to={`/archer/${r.id}?cat=${r.category}`}>{r.name}</Link></td>
+                      <td><Link to={`/archer/${r.id}?cat=${r.category}`}>{r.name}</Link>{r.vbf && <span className="tag vbf">VBF</span>}</td>
                       <td className="muted">{r.label}</td>
                       <td className="n">{fmtScore(r.form)}</td>
                       <td className="n">{fmtScore(r.average)}</td>

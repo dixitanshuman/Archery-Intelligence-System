@@ -52,8 +52,8 @@ def test_latest_podiums_by_category_then_age_with_medals_in_order():
         "3rd NTPC National Ranking Archery Tournament", "2026-09-12", "NRT")
     assert [e["label"] for e in latest["events"]] == [
         "Recurve Men · 70 m · Senior", "Recurve Men · 70 m · Junior", "Compound Women · 50 m · Senior"]
-    assert latest["events"][0]["podium"] == [{"medal": "Gold", "id": "AAI-1", "name": "Parth Sushant Saunkhe"},
-                                             {"medal": "Bronze", "id": "AAI-5", "name": "Pawan"}]
+    assert latest["events"][0]["podium"] == [{"medal": "Gold", "id": "AAI-1", "name": "Parth Sushant Saunkhe", "vbf": False},
+                                             {"medal": "Bronze", "id": "AAI-5", "name": "Pawan", "vbf": False}]
     assert latest["events"][2]["category"] == "CW50"
     assert [p["medal"] for p in latest["events"][2]["podium"]] == ["Gold", "Silver"]
 
@@ -62,14 +62,14 @@ def test_top_rated_is_the_first_five_ranked_of_each_all_board_in_category_order(
     top = build_home(LATEST, [], BOARDS, RATINGS)["top"]
     assert [(t["key"], t["label"]) for t in top] == [("RM70", "Recurve Men · 70 m"), ("CW50", "Compound Women · 50 m")]
     assert [r["id"] for r in top[0]["rows"]] == ["R1", "R2", "R3", "R4", "R5"]
-    assert top[0]["rows"][0] == {"rank": 1, "id": "R1", "name": "Archer 1", "state": "Delhi", "rating": 89.0}
+    assert top[0]["rows"][0] == {"rank": 1, "id": "R1", "name": "Archer 1", "state": "Delhi", "rating": 89.0, "vbf": False}
 
 
 def test_risers_are_ranked_archers_with_form_over_average_largest_first():
     risers = build_home(LATEST, [], BOARDS, RATINGS)["risers"]
     assert [(r["id"], r["rise"]) for r in risers] == [("R1", 10.0), ("C1", 10.0), ("R2", 0.5)]
     assert risers[1] == {"id": "C1", "name": "Cee One", "category": "CW50", "label": "Compound Women · 50 m",
-                         "rating": 95.0, "form": 99.0, "average": 89.0, "rise": 10.0}
+                         "rating": 95.0, "form": 99.0, "average": 89.0, "rise": 10.0, "vbf": False}
 
 
 def test_no_latest_competition_means_no_podiums():
@@ -94,3 +94,10 @@ def test_top_rated_keeps_every_row_tied_at_the_cutoff_rank():
     ], "provisional": []})]
     top = build_home(LATEST, [], tied_board, RATINGS)["top"]
     assert [r["id"] for r in top[0]["rows"]] == ["T1", "T2", "T3", "T4", "T5", "T6"]
+
+
+def test_squad_members_carry_the_vbf_flag_on_home():
+    boards = [("RM70", "all", {"ranked": [{**board_row(1, "R1", "Archer 1", 89.0), "vbf": True}], "provisional": []})]
+    home = build_home(LATEST, PODIUM_ROWS, boards, RATINGS, vbf=frozenset({"AAI-1"}))
+    assert home["top"][0]["rows"][0]["vbf"] is True and home["risers"][0]["vbf"] is True
+    assert [p["vbf"] for p in home["latest"]["events"][0]["podium"]] == [True, False]

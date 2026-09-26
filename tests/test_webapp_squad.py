@@ -74,3 +74,9 @@ def test_a_tie_on_the_newest_day_goes_to_the_competition_more_members_shot():
     assert build_squad(docs, BOARDS)["latest"]["competition_id"] == "n:43"
     tied = build_squad(docs[:2], BOARDS)["latest"]
     assert tied["competition_id"] == "n:43"          # one member each: national before international
+
+
+def test_a_member_with_a_document_but_nothing_counted_is_unrecorded():
+    empty = {"aai_id": "E", "name": "Esha", "state": None, "age": None, "vbf": True, "last_competed": None, "categories": []}
+    squad = build_squad([*DOCS, empty], BOARDS)
+    assert squad["no_results"] == [{"id": "E", "name": "Esha"}] and squad["roster"] == 4

@@ -116,7 +116,7 @@ def build_documents(today: date) -> tuple[list[Document], dict, set[tuple[str, s
     documents.extend(Document("leaderboard", key, value, board) for key, value, board in boards)
     documents.append(Document("leaderboard", "index", "all", leaderboard_index(boards)))
     latest, podium_rows = load_latest()
-    documents.append(Document("page", "home", "all", build_home(latest, podium_rows, boards, ratings)))
+    documents.append(Document("page", "home", "all", build_home(latest, podium_rows, boards, ratings, vbf)))
     unrecorded = load_people(vbf - set(people))
     documents.append(Document("page", "squad", "all", build_squad(
         archer_docs, boards, [{"id": p.aai_id, "name": p.name} for p in unrecorded.values()])))

@@ -48,7 +48,7 @@ def _category_order(key: str) -> int:
     return LEADERBOARD_CATEGORIES.index(key) if key in LEADERBOARD_CATEGORIES else len(LEADERBOARD_CATEGORIES)
 
 
-def podiums(rows: list[dict]) -> list[dict]:
+def podiums(rows: list[dict], vbf: frozenset[str] = frozenset()) -> list[dict]:
     events: dict[tuple[str, str], dict] = {}
     for row in rows:
         key = category_key(row["bow"], row["gender"], row["distance_m"])
@@ -57,7 +57,8 @@ def podiums(rows: list[dict]) -> list[dict]:
         event = events.setdefault((key, row["age_level"]), {
             "category": key, "label": f"{category_label(key)} · {row['age_level']}", "podium": []})
         event["podium"].append({"medal": row["medal"], "id": row["aai_id"],
-                                "name": tidy_name(row["display_name"] or row["athlete_name"])})
+                                "name": tidy_name(row["display_name"] or row["athlete_name"]),
+                                "vbf": row["aai_id"] in vbf})
     for event in events.values():
         event["podium"].sort(key=lambda p: _MEDAL_ORDER.get(p["medal"], 9))
     order = sorted(events, key=lambda k: (_category_order(k[0]), k[0], _AGE_ORDER.get(k[1], 9), k[1]))
@@ -68,7 +69,8 @@ def top_rated(boards: list[tuple[str, str, dict]]) -> list[dict]:
     alls = {key: board for key, value, board in boards if value == "all"}
     return [{"key": key, "label": category_label(key),
              "rows": [{"rank": r["rank"], "id": r["id"], "name": r["name"], "state": r["state"],
-                       "rating": r["rating"]} for r in alls[key]["ranked"] if r["rank"] <= TOP_N]}
+                       "rating": r["rating"], "vbf": bool(r.get("vbf"))}
+                      for r in alls[key]["ranked"] if r["rank"] <= TOP_N]}
             for key in LEADERBOARD_CATEGORIES if key in alls]
 
 
@@ -86,16 +88,16 @@ def risers(boards: list[tuple[str, str, dict]], ratings: dict) -> list[dict]:
                 continue
             out.append({"id": row["id"], "name": row["name"], "category": key, "label": category_label(key),
                         "rating": rating["final_points"], "form": form, "average": average,
-                        "rise": round(form - average, 1)})
+                        "rise": round(form - average, 1), "vbf": bool(row.get("vbf"))})
     out.sort(key=lambda r: (-r["rise"], r["name"]))
     return out[:RISERS]
 
 
 def build_home(latest: dict | None, podium_rows: list[dict], boards: list[tuple[str, str, dict]],
-               ratings: dict) -> dict:
+               ratings: dict, vbf: frozenset[str] = frozenset()) -> dict:
     return {
         "latest": ({"competition": latest["name"], "day": latest["comp_date"].isoformat(),
-                    "type": latest["competition_type"], "events": podiums(podium_rows)}
+                    "type": latest["competition_type"], "events": podiums(podium_rows, vbf)}
                    if latest else None),
         "top": top_rated(boards),
         "risers": risers(boards, ratings),
