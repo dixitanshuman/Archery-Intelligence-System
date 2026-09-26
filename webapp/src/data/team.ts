@@ -1,13 +1,10 @@
-/** The people behind the site and the VBF archery team, top of the hierarchy first.
+/** The VBF archery team, top of the hierarchy first.
  *  A portrait is webapp/public/team/<slug>.jpg (kept out of git); until it is there the card
- *  shows initials. A favourite archer with an AAI id links to their page. */
+ *  shows an archery avatar drawn from their role. A favourite archer with an AAI id links to their page. */
 export interface FavouriteArcher { name: string; id?: string }
-export interface Person { name: string; role: string; favourites?: FavouriteArcher[] }
+/** `builder` marks the person who built this site, whose card carries a highlight. */
+export interface Person { name: string; role: string; favourites?: FavouriteArcher[]; builder?: boolean }
 export interface Tier { label: string; people: Person[] }
-
-export const CREATORS: Person[] = [
-  { name: "Anshuman Dixit", role: "Sports Data Scientist · built this site" },
-];
 
 export const TEAM: Tier[] = [
   { label: "Leadership", people: [
@@ -22,9 +19,9 @@ export const TEAM: Tier[] = [
     { name: "Jong Woo Park", role: "Coach" },
     { name: "Sandeep Kokkula", role: "Coach" },
   ] },
-  { label: "Performance support", people: [
-    { name: "Mayank Chaurasiya", role: "Sports Manager" },
-    { name: "Anshuman Dixit", role: "Sports Data Scientist" },
+  { label: "Performance staff", people: [
+    { name: "Mayank Chaurasiya", role: "Sports Manager", favourites: [{ name: "Dhiraj Bommadevara", id: "AAI-2416" }] },
+    { name: "Anshuman Dixit", role: "Sports Data Scientist", favourites: [{ name: "Mete Gazoz" }], builder: true },
     { name: "Tamal Chatterjee", role: "Talent Identification Co-ordinator" },
     { name: "Krishna Vala", role: "Sports Nutritionist" },
     { name: "Kalna Shukla", role: "Sports Psychologist" },
@@ -41,11 +38,3 @@ export function slug(name: string): string {
   return name.trim().toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 }
 
-/** "Jong Woo Park" -> "JP": first and last initials. */
-export function initials(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return "";
-  const first = words[0][0];
-  const last = words.length > 1 ? words[words.length - 1][0] : "";
-  return (first + last).toUpperCase();
-}
