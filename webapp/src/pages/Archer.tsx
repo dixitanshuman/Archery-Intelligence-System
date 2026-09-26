@@ -209,7 +209,7 @@ export function Archer() {
           <p className="sub">{conv
             ? `Finished above their seed in ${conv.better} of ${conv.n}, level in ${conv.same} · median ${fmtGap(conv.median_move)} places`
             : "Where they qualified against where they finished"}</p>
-          <SeedFinish results={category.results} filter={filter} />
+          <SeedFinish key={`${category.key}:${filter}`} results={category.results} filter={filter} />
         </div>
       </section>
 
@@ -238,7 +238,7 @@ export function Archer() {
         <div className="card">
           <h3>Matches</h3>
           <p className="sub">Every elimination match, newest first · byes are not matches</p>
-          <MatchesTable matches={category.matches} filter={filter} cat={category.key} />
+          <MatchesTable key={`${category.key}:${filter}`} matches={category.matches ?? []} filter={filter} cat={category.key} />
         </div>
       </section>
     </>

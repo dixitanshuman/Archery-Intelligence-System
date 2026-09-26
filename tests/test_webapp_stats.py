@@ -207,7 +207,29 @@ def test_abroad_summarises_world_events_and_nations():
     assert abroad([placed("2025-09-10", 1, 1)], [bout(True, "Final")]) is None
 
 
+def test_abroad_lists_every_nation_met_not_just_the_top_ten():
+    matches = [bout(True, archive="international", filters=WC, opp=f"P{n}", opp_id=f"O{n}", noc=f"A{n:02d}")
+               for n in range(1, 12)]
+    result = abroad([], matches)
+    assert len(result["nations"]) == 11
+    assert [n["noc"] for n in result["nations"]] == [f"A{n:02d}" for n in range(1, 12)]
+
+
+def test_abroad_excludes_india_from_nations_but_counts_the_match():
+    matches = [bout(True, archive="international", filters=WC, opp="Rahul", noc="IND"),
+               bout(True, archive="international", filters=WC, opp="Kim", noc="KOR")]
+    result = abroad([], matches)
+    assert result["matches"] == 2 and result["wins"] == 2
+    assert result["nations"] == [{"noc": "KOR", "wins": 1, "losses": 0}]
+
+
 def test_the_headline_block_carries_the_new_numbers():
     block = headline([rnd(d, s) for d, s in SIX], [], [], today=TODAY)
     assert {"trend", "consistency", "conversion", "match_play", "abroad"} <= set(block)
     assert block["trend"]["per_year"] == 9.1 and block["match_play"] is None and block["abroad"] is None
+
+
+def test_headline_trend_is_windowed_to_the_ratings_two_years():
+    six = [rnd(d, s) for d, s in SIX]
+    old = rnd("2020-01-10", 600.0)
+    assert headline([old] + six, [], [], today=TODAY)["trend"] == trend(six)

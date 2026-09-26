@@ -130,7 +130,7 @@ minimum:
 | Potential / Average / Form | The three parts of the rating, in points |
 | Best score | The last 12 months, and all-time |
 | Recent average | The latest 4 rounds |
-| Trend | Points per year, Theil–Sen. Shown only with 6+ rounds spanning 12+ months; otherwise the change actually observed |
+| Trend | Points per year, Theil–Sen, over the last 2 years (the rating's window). Shown only with 6+ rounds spanning 12+ months; otherwise the change actually observed |
 | Consistency | The spread (standard deviation) of the latest 12 scores, and that as a share of their mean. 4+ rounds |
 | Gap to leader | The median of their competition gaps to the leader over the 2-year window, with "led N of M". Minimum 3 competitions. See *Gap to the leader* |
 | vs top 8 | The median of their competition gaps to the top-8 average over the same window. Minimum 3 competitions |
@@ -143,7 +143,7 @@ minimum:
 | Round-robin win % | Selection trials |
 | Arrow average: qualification, elimination, round robin | Shown side by side. Shoot-off arrows, byes and walkovers are excluded |
 | Shoot-off record | Won and lost |
-| Win % by round | R64 through the Final |
+| Win % by round | Every bracket round they shot, from the Round of 128 to the Final, with the bronze match, place matches and a trial's lower bracket as their own rows |
 
 Arrow averages come from:
 
@@ -168,11 +168,11 @@ Arrow averages come from:
    - in the two gap views the zero line is the reference (the leader, or the
      top-8 average), a point above it means ahead, and a dashed line marks the
      2-year median when there are 3 or more competitions.
-2. **Where they stand.** Their position in this season's national field for
-   the category: their season's best against every archer's season best (the
-   season runs 1 April to 31 March), drawn as the field's histogram with their
-   band marked, and a line per season of rank and field size. National filters
-   only.
+2. **Where they stand.** Their position in the national field in their latest
+   season for the category: their season's best against every archer's season
+   best (the season runs 1 April to 31 March), drawn as the field's histogram
+   with their band marked, and a line per season of rank and field size.
+   National filters only.
 3. **Qualification → finish.** For each competition, the rank they qualified at
    joined to where they finished.
 4. **Match play.** Wins and losses by round, close matches (within two set

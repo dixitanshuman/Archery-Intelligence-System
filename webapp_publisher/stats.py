@@ -28,7 +28,6 @@ MIN_ROUNDS_FOR_CHANGE = 4
 MIN_ROUNDS_FOR_CONSISTENCY = 4
 CONSISTENCY_WINDOW = 12
 TOP_OPPONENTS = 5
-TOP_NATIONS = 10
 #: Bracket rounds in the order a draw runs them. Place matches (5th-6th and below) are
 #: grouped, and a trial's lower bracket is its own row.
 ROUND_ORDER = ("R128", "R64", "R32", "R16", "Quarter", "Semi", "Final", "3rd-4th")
@@ -199,7 +198,7 @@ def abroad(rounds: Sequence[Round], matches: Sequence[Match]) -> dict | None:
     finishes = [r.finish for r in world if r.finish is not None]
     by_nation: dict[str, list[Match]] = defaultdict(list)
     for m in played:
-        if m.opponent_noc:
+        if m.opponent_noc and m.opponent_noc != "IND":
             by_nation[m.opponent_noc].append(m)
     nations = sorted(by_nation.items(), key=lambda kv: (-len(kv[1]), -sum(m.won for m in kv[1]), kv[0]))
     wins, losses = _record(played)
@@ -210,7 +209,7 @@ def abroad(rounds: Sequence[Round], matches: Sequence[Match]) -> dict | None:
         "best_finish": min(finishes) if finishes else None,
         "matches": len(played), "wins": wins, "losses": losses, "win_pct": _pct(wins, len(played)),
         "nations": [{"noc": noc, "wins": _record(ms)[0], "losses": _record(ms)[1]}
-                    for noc, ms in nations[:TOP_NATIONS]],
+                    for noc, ms in nations],
     }
 
 
@@ -221,6 +220,7 @@ def headline(rounds: Iterable[Round], matches: Iterable[Match],
     counted = _counted(rounds)
     last_year = [r for r in counted if r.day > today - timedelta(days=365)]
     recent = counted[-RECENT_N:]
+    trend_window = [r for r in counted if r.day >= window_start(today)]
     return {
         "competitions": len(counted),
         "best_12m": _best(last_year),
@@ -233,7 +233,7 @@ def headline(rounds: Iterable[Round], matches: Iterable[Match],
         "round_robin": round_robin(rr),
         "gap": gap(counted, today=today),
         "form_line": form_line(counted),
-        "trend": trend(counted), "consistency": consistency(counted), "conversion": conversion(counted),
+        "trend": trend(trend_window), "consistency": consistency(counted), "conversion": conversion(counted),
         "match_play": match_play(matches), "abroad": abroad(rounds, matches),
     }
 
