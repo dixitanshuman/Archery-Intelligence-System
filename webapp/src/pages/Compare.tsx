@@ -111,7 +111,7 @@ export function Compare() {
             </div>
             <div className="card">
               <h3>Head to head</h3>
-              <p className="sub">{A.name}'s record against {B.name} · walkovers not counted</p>
+              <p className="sub">{A.name}'s record against {B.name} in {catA.label}, every competition type · walkovers not counted</p>
               {record ? (
                 <div className="facts3">
                   <div><strong>{record.national[0]}–{record.national[1]}</strong><span>national</span></div>
