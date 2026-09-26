@@ -1,3 +1,4 @@
+import { VbfMark } from "../components/VbfMark";
 import { Link, useSearchParams } from "react-router";
 import { FilterBar } from "../components/FilterBar";
 import { useDoc } from "../lib/api";
@@ -18,11 +19,12 @@ const COLUMNS: { key: SortKey; label: string; title?: string }[] = [
   { key: "gap", label: "Gap to leader", title: "Median gap to the field's leader, last 2 years" },
 ];
 const ASCENDING = new Set<SortKey>(["rank", "name", "age"]);
-const AGES = [["all", "All ages"], ["u21", "Under 21"], ["u18", "Under 18"]] as const;
+const AGES = [["all", "All ages"], ["u21", "Under 21"], ["u18", "Under 18"], ["21plus", "21 and over"]] as const;
 
 export function inAge(row: LeaderRow, age: string): boolean {
   if (age === "all") return true;
   if (row.age === null) return false;
+  if (age === "21plus") return row.age >= 21;
   return age === "u18" ? row.age < 18 : row.age < 21;
 }
 
@@ -48,7 +50,7 @@ function Row({ r, cat, filter }: { r: LeaderRow; cat: string; filter: string }) 
       <td className="n">{r.rank ?? DASH}</td>
       <td>
         <Link to={href}>{r.name}</Link>
-        {r.vbf && <span className="tag vbf">VBF</span>}
+        {r.vbf && <VbfMark />}
         {r.prov_id && <span className="tag">not on roster</span>}
         <div className="dt">{r.state ?? DASH}</div>
       </td>

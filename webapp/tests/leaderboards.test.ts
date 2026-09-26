@@ -48,4 +48,11 @@ describe("inAge", () => {
     expect(inAge(row({ age: 18 }), "u18")).toBe(false);
     expect(inAge(row({ age: null }), "all")).toBe(true);
   });
+
+  it("21 and over is the exact complement of under 21, and drops a null age", () => {
+    expect(inAge(row({ age: 20 }), "21plus")).toBe(false);
+    expect(inAge(row({ age: 21 }), "21plus")).toBe(true);
+    expect(inAge(row({ age: 21 }), "u21")).toBe(false);
+    expect(inAge(row({ age: null }), "21plus")).toBe(false);
+  });
 });

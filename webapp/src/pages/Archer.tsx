@@ -1,3 +1,4 @@
+import { VbfMark } from "../components/VbfMark";
 import { Link, useParams, useSearchParams } from "react-router";
 import { ArrowTarget } from "../charts/ArrowTarget";
 import { GapHistory } from "../charts/GapHistory";
@@ -76,7 +77,7 @@ export function Archer() {
             {data.state && <span>{data.state}</span>}
             {data.age !== null && <span>Age {data.age}{data.date_of_birth ? ` · born ${fmtDate(data.date_of_birth)}` : ""}</span>}
             {data.world_rank && <span className="accent">World #{data.world_rank.rank}</span>}
-            {data.vbf && <span className="accent">VBF squad</span>}
+            {data.vbf && <span className="accent vbf-chip"><VbfMark size={18} decorative />VBF squad</span>}
             {data.provisional_id && <span>Not on the AAI roster</span>}
             <Link className="chip-link" to={`/compare?a=${data.aai_id}&cat=${category.key}`}>Compare…</Link>
           </div>

@@ -1,3 +1,4 @@
+import { VbfMark } from "./VbfMark";
 import { useId, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { useDoc } from "../lib/api";
@@ -36,7 +37,7 @@ export function SearchBox({ big = false, onPick, placeholder, label }: {
             <li key={a.id} role="presentation">
               <button type="button" id={`${uid}-option-${i}`} role="option" aria-selected={i === active}
                 onMouseDown={(e) => e.preventDefault()} onClick={() => go(a.id)}>
-                <span>{a.name}{a.vbf && <span className="badge">VBF</span>}</span>
+                <span>{a.name}{a.vbf && <VbfMark size={16} />}</span>
                 <small>{a.state ? `${a.state} · ` : ""}{a.id}</small>
               </button>
             </li>

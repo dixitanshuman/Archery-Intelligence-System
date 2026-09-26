@@ -1,3 +1,4 @@
+import { VbfMark } from "../components/VbfMark";
 import { Link } from "react-router";
 import { SearchBox } from "../components/SearchBox";
 import { useDoc } from "../lib/api";
@@ -37,7 +38,7 @@ export function Home() {
                       {ev.podium.map((p) => (
                         <li key={`${p.medal}:${p.name}`}>
                           <span className={`md ${p.medal.toLowerCase()}`}>{p.medal}</span>
-                          {p.id ? <Link to={`/archer/${p.id}?cat=${ev.category}`}>{p.name}</Link> : p.name}{p.vbf && <span className="tag vbf">VBF</span>}
+                          {p.id ? <Link to={`/archer/${p.id}?cat=${ev.category}`}>{p.name}</Link> : p.name}{p.vbf && <VbfMark />}
                         </li>
                       ))}
                     </ol>
@@ -61,7 +62,7 @@ export function Home() {
                     {c.rows.map((r) => (
                       <li key={r.id}>
                         <span className="rk">{r.rank}</span>
-                        <span><Link to={`/archer/${r.id}?cat=${c.key}`}>{r.name}</Link>{r.vbf && <span className="tag vbf">VBF</span>}</span>
+                        <span><Link to={`/archer/${r.id}?cat=${c.key}`}>{r.name}</Link>{r.vbf && <VbfMark />}</span>
                         <b>{fmtScore(r.rating)}</b>
                       </li>
                     ))}
@@ -83,7 +84,7 @@ export function Home() {
                 <tbody>
                   {data.risers.map((r) => (
                     <tr key={`${r.id}:${r.category}`}>
-                      <td><Link to={`/archer/${r.id}?cat=${r.category}`}>{r.name}</Link>{r.vbf && <span className="tag vbf">VBF</span>}</td>
+                      <td><Link to={`/archer/${r.id}?cat=${r.category}`}>{r.name}</Link>{r.vbf && <VbfMark />}</td>
                       <td className="muted">{r.label}</td>
                       <td className="n">{fmtScore(r.form)}</td>
                       <td className="n">{fmtScore(r.average)}</td>

@@ -1,3 +1,4 @@
+import { VbfMark } from "../components/VbfMark";
 import { useMemo } from "react";
 import { Link, useSearchParams } from "react-router";
 import { CompareHistory } from "../charts/CompareHistory";
@@ -40,7 +41,7 @@ function Picker({ label, doc, loading, onPick, onClear }: {
       <div className="k">{label}</div>
       {loading ? <p className="muted">Loading…</p> : doc ? (
         <div className="picked">
-          <Link to={`/archer/${doc.aai_id}`}>{doc.name}</Link>{doc.vbf && <span className="tag vbf">VBF</span>}
+          <Link to={`/archer/${doc.aai_id}`}>{doc.name}</Link>{doc.vbf && <VbfMark />}
           <span className="muted">{doc.aai_id}{doc.state ? ` · ${doc.state}` : ""}</span>
           <button type="button" className="link" onClick={onClear}>Change</button>
         </div>
