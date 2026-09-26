@@ -36,7 +36,14 @@ def _latest(members: list[dict]) -> dict | None:
     rows = [(d, c, r) for d in members for c in d["categories"] for r in c["results"]]
     if not rows:
         return None
-    day, cid = max((r["day"], r["competition_id"]) for _, _, r in rows)
+    day = max(r["day"] for _, _, r in rows)
+    # Two competitions on the newest day: the one more members shot, then national before
+    # international, then the id, so the choice never depends on string order alone.
+    shooters: dict[str, set[str]] = {}
+    for d, _, r in rows:
+        if r["day"] == day:
+            shooters.setdefault(r["competition_id"], set()).add(d["aai_id"])
+    cid = min(shooters, key=lambda k: (-len(shooters[k]), not k.startswith("n:"), k))
     here = [(d, c, r) for d, c, r in rows if r["competition_id"] == cid]
     ordered = sorted(here, key=lambda t: (t[2]["finish"] is None, t[2]["finish"] or 0, t[0]["name"]))
     return {"competition": here[0][2]["competition"], "competition_id": cid, "day": day,
@@ -45,9 +52,13 @@ def _latest(members: list[dict]) -> dict | None:
                       "finish": r["finish"], "medal": r["medal"]} for d, c, r in ordered]}
 
 
-def build_squad(archer_docs: Iterable[dict], boards: list[tuple[str, str, dict]]) -> dict:
+def build_squad(archer_docs: Iterable[dict], boards: list[tuple[str, str, dict]],
+                no_results: list[dict] | None = None) -> dict:
+    """`no_results` names roster members with nothing on record, so the page accounts for all of them."""
     squad = [d for d in archer_docs if d["vbf"] and d["categories"]]
     ranks = _ranks(boards)
     members = sorted((_member(d, ranks) for d in squad),
                      key=lambda m: (m["rating"] is None, -(m["rating"] or 0), m["name"]))
-    return {"members": members, "latest": _latest(squad)}
+    unrecorded = sorted(no_results or [], key=lambda p: p["name"])
+    return {"members": members, "latest": _latest(squad), "no_results": unrecorded,
+            "roster": len(members) + len(unrecorded)}

@@ -16,7 +16,10 @@ export function Squad() {
     <>
       <section className="board-head">
         <h1>VBF squad</h1>
-        <p>{data.members.length} members, from the VBF profile workbook that Rita Reporter uses, matched on AAI id. Ratings are the VBF rating (Final Points).</p>
+        <p>{data.roster ?? data.members.length} members, from the VBF profile workbook that Rita Reporter uses, matched on AAI id. Ratings are the VBF rating (Final Points).</p>
+        {(data.no_results?.length ?? 0) > 0 && (
+          <p>No results on record yet: {data.no_results!.map((p) => `${p.name} (${p.id})`).join(", ")}.</p>
+        )}
       </section>
       {data.latest && (
         <section className="row1">

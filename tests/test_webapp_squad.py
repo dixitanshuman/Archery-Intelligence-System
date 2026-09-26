@@ -59,4 +59,18 @@ def test_the_latest_squad_competition_lists_every_member_who_shot_it():
 
 
 def test_an_empty_squad_is_empty():
-    assert build_squad([DOCS[3]], BOARDS) == {"members": [], "latest": None}
+    assert build_squad([DOCS[3]], BOARDS) == {"members": [], "latest": None, "no_results": [], "roster": 0}
+
+
+def test_roster_members_without_results_are_listed_by_name():
+    squad = build_squad(DOCS, BOARDS, no_results=[{"id": "AAI-1387", "name": "Sahil"}])
+    assert squad["no_results"] == [{"id": "AAI-1387", "name": "Sahil"}] and squad["roster"] == 4
+
+
+def test_a_tie_on_the_newest_day_goes_to_the_competition_more_members_shot():
+    docs = [doc("A", "Asha", [cat("RW70", "Recurve Women · 70 m", 80.0, [result("2026-09-12", "World Cup", "w:1")])]),
+            doc("B", "Bala", [cat("RM70", "Recurve Men · 70 m", 86.2, [result("2026-09-12", "NRT", "n:43")])]),
+            doc("C", "Chitra", [cat("CW50", "Compound Women · 50 m", 70.0, [result("2026-09-12", "NRT", "n:43")])])]
+    assert build_squad(docs, BOARDS)["latest"]["competition_id"] == "n:43"
+    tied = build_squad(docs[:2], BOARDS)["latest"]
+    assert tied["competition_id"] == "n:43"          # one member each: national before international

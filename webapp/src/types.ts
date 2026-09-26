@@ -102,6 +102,8 @@ export interface SquadMember {
 }
 export interface SquadDoc {
   members: SquadMember[];
+  no_results?: { id: string; name: string }[];
+  roster?: number;
   latest: { competition: string; competition_id: string; day: string;
     rows: { id: string; name: string; label: string; category: string; score: number | null; rounds: number;
       rank: number | null; finish: number | null; medal: string | null }[] } | null;
