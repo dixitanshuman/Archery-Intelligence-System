@@ -7,6 +7,7 @@ from typing import Sequence
 
 from analysis.categories import SENIOR_CATEGORY, U18, U21, age_category, compute_age
 from webapp_publisher.categories import category_label
+from webapp_publisher.conditions import Conditions
 from webapp_publisher.context import Person, WorldLines
 from webapp_publisher.facts import Match, Round, RoundRobinMatch
 from webapp_publisher.filters import present
@@ -16,7 +17,8 @@ from webapp_publisher.stats import by_filter
 AGE_LABELS = {U18: "Sub Junior", U21: "Junior", SENIOR_CATEGORY: "Senior"}
 
 
-def result_row(r: Round) -> dict:
+def result_row(r: Round, conditions: Conditions | None = None) -> dict:
+    day = conditions.events.get(r.event_id) if conditions else None
     return {
         "day": r.day.isoformat(), "competition": r.competition, "competition_id": r.competition_id,
         "archive": r.archive, "filters": list(r.filters), "score": r.score, "rounds": r.rounds,
@@ -25,6 +27,9 @@ def result_row(r: Round) -> dict:
         "first_distance": r.first_distance, "below_floor": r.below_floor,
         "gap_leader": r.gap_leader, "gap_top8": r.gap_top8,
         "best_other": r.best_other, "top8_mean": r.top8_mean,
+        # National only: how hard the day was for the field, and this score against the archer's usual.
+        "day_index": day["index"] if day else None, "day_band": day["band"] if day else None,
+        "vs_usual": conditions.usual.get((r.aai_id, r.event_id)) if conditions else None,
     }
 
 
@@ -66,7 +71,7 @@ def _category_order(category: dict) -> tuple:
 def build_archer_document(person: Person, rounds: Sequence[Round], matches: Sequence[Match],
                           rr: Sequence[RoundRobinMatch], *, ratings: dict, world_rank: dict | None,
                           lines: WorldLines, medals: dict, vbf: bool, today: date,
-                          standings: Standings | None = None) -> dict:
+                          standings: Standings | None = None, conditions: Conditions | None = None) -> dict:
     categories = []
     for key in sorted({x.category for x in (*rounds, *matches, *rr)}):
         own_rounds = [r for r in rounds if r.category == key]
@@ -86,7 +91,7 @@ def build_archer_document(person: Person, rounds: Sequence[Round], matches: Sequ
             "filters": filters,
             "stats": stats,
             "world_lines": lines.for_category(key, rating["benchmark"] if rating else None),
-            "results": [result_row(r) for r in
+            "results": [result_row(r, conditions) for r in
                         sorted(own_rounds, key=lambda r: (r.day, r.event_id), reverse=True)],
             "matches": [match_row(m) for m in sorted(own_matches, key=_match_order, reverse=True)],
             "h2h": head_to_head(own_matches),

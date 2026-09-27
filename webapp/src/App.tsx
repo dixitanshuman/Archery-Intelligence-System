@@ -4,6 +4,8 @@ import { signInPath } from "./lib/api";
 import { useSession } from "./lib/session";
 import { Archer } from "./pages/Archer";
 import { Compare } from "./pages/Compare";
+import { Competition } from "./pages/Competition";
+import { Competitions } from "./pages/Competitions";
 import { Home } from "./pages/Home";
 import { Leaderboards } from "./pages/Leaderboards";
 import { MedalRace } from "./pages/MedalRace";
@@ -37,6 +39,8 @@ export function App() {
           <Route path="leaderboards" element={<Leaderboards />} />
           <Route path="compare" element={<Compare />} />
           <Route path="squad" element={<Squad />} />
+          <Route path="competitions" element={<Competitions />} />
+          <Route path="competitions/:id" element={<Competition />} />
           <Route path="medals" element={<MedalRace />} />
           <Route path="method" element={<Method />} />
           <Route path="team" element={<Team />} />

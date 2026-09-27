@@ -227,6 +227,36 @@ export function Method() {
               <See id="gap-to-leader">Gap to the leader</See>.
             </p>
           </Section>
+          <Section id="tough-day" target={target} where="Competitions, each competition page, and the day chip beside a national result">
+            <p>
+              A high score on a calm day and a lower one in wind can be the same performance. The leader's score or a field
+              average can't show this, because they depend on who entered: a Final NRT full of internationals scores high in any
+              weather. So each archer in a field is compared with <b>their own usual level</b>: the median of their other counted
+              scores in the same category within {c.usual_window_days} days either side (at least {c.usual_min_others} of them).
+              The median, because one bad round would drag a mean down and make every ordinary day look slightly kind.
+            </p>
+            <ul>
+              <li>
+                <b>The day's index</b> is the median of those differences across the field. −9 means that, archer for archer, the
+                field shot nine points below its usual. An event is measured when {c.day_min_measured} or more of its archers
+                have a usual level; a competition's index is the median of its measured events. National competitions only.
+              </li>
+              <li>
+                <b>The words</b> come from where an index falls among all national competitions (or events): <b>Very tough</b> is
+                the toughest {c.band_very_tough}%, <b>Tough</b> the rest of the toughest {c.band_tough}%, <b>Typical</b> the middle
+                half, <b>Kind</b> up to the kindest {100 - c.band_kind}% and <b>Very kind</b> the kindest {100 - c.band_very_kind}%.
+                The scale moves as the archive grows.
+              </li>
+              <li>
+                <b>vs own level</b>, beside a result, is that one score against the archer's usual. Read it against the day: −3 on
+                a day the field shot −16 is a strong performance.
+              </li>
+              <li>
+                <b>Weather</b> is the mean over shooting hours (08:00–17:00) at the venue, from Open-Meteo, as in Rita Reporter's
+                reports. It is shown as context, never as the proven cause of a score.
+              </li>
+            </ul>
+          </Section>
           <Section id="standing" target={target} where="the archer page's Where they stand card">
             <p>
               Where their best score of the season sits in the national field. The archery season runs from 1 April to 31 March.

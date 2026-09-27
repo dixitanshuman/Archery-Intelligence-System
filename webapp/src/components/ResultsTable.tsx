@@ -1,4 +1,6 @@
+import { Link } from "react-router";
 import { DASH, fmtDate, fmtGap, fmtScore, ordinal } from "../lib/format";
+import { DayChip } from "./DayChip";
 import type { ResultRow } from "../types";
 
 function Score({ r }: { r: ResultRow }) {
@@ -29,8 +31,11 @@ export function ResultsTable({ rows }: { rows: ResultRow[] }) {
           {rows.map((r, i) => (
             <tr key={`${r.competition_id}:${i}`}>
               <td>
-                <div className="cn">{r.competition}</div>
+                <div className="cn">{r.archive === "national"
+                  ? <Link to={`/competitions/${r.competition_id.replace("n:", "")}`}>{r.competition}</Link> : r.competition}</div>
                 <div className="dt">{fmtDate(r.day)} · {r.archive === "national" ? "National" : "International"}</div>
+                <DayChip band={r.day_band} index={r.day_index} />
+                {r.vs_usual != null && <span className="vsu" title="This score against the archer's own usual level">own level {fmtGap(r.vs_usual)}</span>}
               </td>
               <td className="n"><Score r={r} /></td>
               <td className="n"><Gap r={r} /></td>

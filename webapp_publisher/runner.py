@@ -17,7 +17,9 @@ from psycopg.types.json import Jsonb
 from database.connection import connect, fetch_one
 from webapp_publisher.context import (load_as_of, load_people, load_vbf_ids, load_world_lines,
                                       load_world_ranks)
+from webapp_publisher.conditions import measure
 from webapp_publisher.documents.archer import build_archer_document
+from webapp_publisher.documents.competition import build_competitions, load_competitions, load_weather
 from webapp_publisher.documents.home import build_home, load_latest
 from webapp_publisher.documents.leaderboard import (active_filters, build_leaderboards,
                                                      leaderboard_index)
@@ -114,13 +116,14 @@ def build_documents(today: date) -> tuple[list[Document], dict, set[tuple[str, s
     for x in facts.round_robin:
         rr[x.aai_id].append(x)
     standings = build_standings(facts.rounds)
+    conditions = measure(facts.rounds)
 
     no_medals = {"gold": 0, "silver": 0, "bronze": 0}
     archer_docs = [
         build_archer_document(person, rounds[aai], matches[aai], rr[aai], ratings=ratings,
                               world_rank=ranks.get(aai), lines=lines,
                               medals=facts.medals.get(aai, no_medals), vbf=aai in vbf, today=today,
-                              standings=standings)
+                              standings=standings, conditions=conditions)
         for aai, person in sorted(people.items())
     ]
     photos = add_photos(archer_docs)
@@ -135,6 +138,12 @@ def build_documents(today: date) -> tuple[list[Document], dict, set[tuple[str, s
     documents.append(Document("page", "squad", "all", build_squad(
         archer_docs, boards, [{"id": p.aai_id, "name": p.name} for p in unrecorded.values()])))
     documents.append(Document("page", "method", "all", build_method(lines)))
+    competitions, events = load_competitions()
+    competition_docs, competition_index = build_competitions(
+        competitions, events, facts.rounds, conditions,
+        {a: {"name": p.name, "state": p.state, "vbf": a in vbf} for a, p in people.items()}, load_weather(competitions))
+    documents.extend(Document("competition", key, "all", doc) for key, doc in competition_docs)
+    documents.append(Document("page", "competitions", "all", competition_index))
     medals = load_medals()
     racers = {**people, **load_people({m.aai_id for m in medals} - set(people))}
     documents.extend(Document("page", key, "all", race) for key, race in build_races(
@@ -147,6 +156,8 @@ def build_documents(today: date) -> tuple[list[Document], dict, set[tuple[str, s
         "photos": photos,
         "leaderboards": len(boards),
         "medals_raced": len(medals),
+        "competitions": len(competition_docs),
+        "weather": sum(1 for _, d in competition_docs if d["weather"]),
         "seconds": round(time.monotonic() - started, 1),
     }
     return documents, notes, set(ratings)

@@ -67,6 +67,35 @@ export interface ResultRow {
   single_distance: boolean; first_distance: number | null; below_floor: boolean;
   gap_leader: number | null; gap_top8: number | null;
   best_other: number | null; top8_mean: number | null;
+  /** National only: the field's day against its usual level, its word, and this score against the archer's usual. */
+  day_index?: number | null; day_band?: DayBand | null; vs_usual?: number | null;
+}
+export type DayBand = "Very tough" | "Tough" | "Typical" | "Kind" | "Very kind";
+export interface Weather {
+  place: string; temperature: number | null; humidity: number | null; wind: number | null; gust: number | null;
+  rain: number | null; wind_band: string;
+  days: { day: string; wind: number | null; gust: number | null; direction: string; temperature: number | null; rain: number | null }[];
+}
+export interface CompetitionRow {
+  id: string; name: string; state: string | null; vbf: boolean; score: number | null; rounds: number;
+  rank: number | null; finish: number | null; medal: string | null; vs_usual: number | null;
+}
+export interface CompetitionEvent {
+  event_id: string; category: string; age: string | null; label: string; field: number; leader: number | null;
+  top8: number | null; index: number | null; band: DayBand | null; measured: number;
+  podium: { medal: string; id: string; name: string; vbf: boolean }[]; rows: CompetitionRow[];
+}
+export interface CompetitionDoc {
+  id: number; name: string; day: string; date_to: string | null; type: string | null; venue: string | null;
+  weather: Weather | null; index: number | null; band: DayBand | null; events: CompetitionEvent[];
+  squad: (CompetitionRow & { event: string; category: string; event_index: number | null })[];
+  squad_medals: { gold: number; silver: number; bronze: number };
+}
+export interface CompetitionIndex {
+  competitions: { id: number; name: string; day: string; type: string | null; venue: string | null; index: number | null;
+    band: DayBand | null; events: number; archers: number; squad: number; squad_medals: { gold: number; silver: number; bronze: number };
+    wind: number | null; wind_band: string | null }[];
+  cuts: number[]; event_cuts: number[];
 }
 export interface WorldLine { label: string; score: number }
 export interface ArcherCategory {

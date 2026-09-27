@@ -19,6 +19,7 @@ export const METHOD_GROUPS = [
     { id: "gap-to-leader", title: "Gap to the leader" },
     { id: "vs-top-8", title: "Against the top 8" },
     { id: "leader-lines", title: "Score and the leader chart" },
+    { id: "tough-day", title: "How tough the day was" },
     { id: "standing", title: "Where they stand" },
     { id: "qualification-finish", title: "Qualification → finish" },
   ] },

@@ -129,6 +129,47 @@ button:focus-visible, a:focus-visible, input:focus-visible, [tabindex]:focus-vis
   .lane-name { width: 118px; font-size: 12px; }
   .race-year { font-size: 40px; }
 }
+/* Competitions: how tough a day was, and what happened on it */
+.daychip { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+  white-space: nowrap; margin-top: 3px; border: 1px solid transparent; }
+.daychip b { font-variant-numeric: tabular-nums; }
+.daychip.vtough, .sw.vtough, .tc-bar.vtough { background: #E5533D; color: #fff; fill: #E5533D; }
+.daychip.tough, .sw.tough, .tc-bar.tough { background: #F5A70F; color: #2B1E00; fill: #F5A70F; }
+.daychip.typical, .sw.typical, .tc-bar.typical { background: color-mix(in srgb, var(--ink2) 25%, transparent); color: var(--ink); fill: #8B93A7; }
+.daychip.kind, .sw.kind, .tc-bar.kind { background: #8BC34A; color: #14290A; fill: #8BC34A; }
+.daychip.vkind, .sw.vkind, .tc-bar.vkind { background: #2E9E5B; color: #fff; fill: #2E9E5B; }
+.daychip-link { text-decoration: none; }
+.vsu { display: inline-block; margin-left: 6px; font-size: 11px; color: var(--ink2); white-space: nowrap; }
+.band-key { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+.band-key span { display: inline-flex; align-items: center; gap: 5px; }
+.band-key .sw { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.chart-wrap { overflow-x: auto; }
+.tough-chart { width: 100%; min-width: 520px; height: auto; display: block; }
+.tc-grid { stroke: var(--line); }
+.tc-zero { stroke: var(--ink2); stroke-width: 1.2; }
+.tc-year { stroke: var(--line); stroke-dasharray: 3 3; }
+.tc-label { fill: var(--ink2); font-size: 11px; }
+.tc-bar { cursor: pointer; }
+.tc-bar:hover { opacity: .75; }
+.crumb { margin: 0 0 4px !important; font-size: 12px; }
+.day-big .daychip { font-size: 18px; padding: 6px 16px; margin: 4px 0 8px; }
+.day-events { display: grid; gap: 4px; margin-top: 6px; }
+.day-events div { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 13px; border-top: 1px solid var(--line); padding-top: 4px; }
+.wx { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 6px 0 10px; }
+.wx div { display: flex; flex-direction: column; }
+.wx strong { font-family: var(--num); font-size: 28px; line-height: 1.1; }
+.wx strong small { font-size: 12px; font-weight: 600; color: var(--ink2); }
+.wx span { font-size: 11.5px; color: var(--ink2); }
+.cevent { border-top: 1px solid var(--line); padding: 6px 0; }
+.cevent summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 4px 0; list-style-position: inside; }
+.ce-label { font-weight: 700; }
+.ce-meta { font-size: 12px; color: var(--ink2); }
+.ce-podium { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-left: auto; }
+.cevent[open] summary { margin-bottom: 6px; }
+tr.squad-row td { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.up { color: #2E9E5B; } .down { color: #E5533D; }
+:root[data-theme="light"] .up { color: #1E7A45; }
+@media (max-width: 720px) { .wx { grid-template-columns: repeat(2, 1fr); } .ce-podium { margin-left: 0; } }
 /* The theme switch: Light | an arrow whose target slides to the chosen side | Night */
 .tswitch { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--chip-line); border-radius: 999px; padding: 3px 8px; }
 .ts-side { background: none; border: 0; padding: 3px 4px; font: inherit; font-size: 12px; color: var(--ink2); cursor: pointer; white-space: nowrap; }

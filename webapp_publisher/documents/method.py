@@ -8,7 +8,7 @@ are the Average anchors the score chart draws, one row per benchmark category.
 from __future__ import annotations
 
 from analysis.scoring import BEST_N, LATEST_N, RECENT_YEARS
-from webapp_publisher import facts, stats
+from webapp_publisher import conditions, facts, stats
 from webapp_publisher.context import WorldLines
 from webapp_publisher.documents import home
 from webapp_publisher.rating import MIN_COMPETITIONS_RANKED
@@ -32,6 +32,11 @@ def constants() -> dict[str, int | float]:
         "min_field": facts.MIN_FIELD, "top_n": facts.TOP_N,
         "min_competitions_gap": stats.MIN_COMPETITIONS_FOR_GAP, "gap_years": stats.GAP_YEARS,
         "standing_bin": BIN,
+        # how tough the day was
+        "usual_window_days": conditions.WINDOW_DAYS, "usual_min_others": conditions.MIN_OTHERS,
+        "day_min_measured": conditions.MIN_MEASURED,
+        "band_very_tough": conditions.BAND_CUTS[0], "band_tough": conditions.BAND_CUTS[1],
+        "band_kind": conditions.BAND_CUTS[2], "band_very_kind": conditions.BAND_CUTS[3],
         # matches
         "min_matches_win_pct": stats.MIN_MATCHES_FOR_WIN_PCT,
         "close_sets": facts.CLOSE_SETS, "close_points": facts.CLOSE_POINTS,

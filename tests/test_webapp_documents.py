@@ -72,7 +72,8 @@ def test_filters_stats_and_results_newest_first():
     assert set(first) == {"day", "competition", "competition_id", "archive", "filters", "score",
                           "rounds", "rank", "rank_calculated", "finish", "medal", "source", "page",
                           "single_distance", "first_distance", "below_floor", "gap_leader", "gap_top8",
-                          "best_other", "top8_mean"}
+                          "best_other", "top8_mean", "day_index", "day_band", "vs_usual"}
+    assert (first["day_index"], first["day_band"], first["vs_usual"]) == (None, None, None)   # no conditions passed
 
 
 def test_a_matches_only_category_still_gets_a_tab():
