@@ -35,14 +35,11 @@ export function Team() {
   return (
     <>
       <section className="board-head">
-        <h1>The team</h1>
-        <p>The Vijayi Bharat archery team, from the High Performance Director down.</p>
+        <h1 className="with-mark"><VbfMark size={56} decorative />VBF's Archery Team</h1>
       </section>
       <section className="row1">
         <div className="card">
-          <h3 className="with-mark"><VbfMark size={26} decorative />VBF archery team</h3>
-          <p className="sub">Photos to come; until then each circle shows an archery scene for the role</p>
-          <ol className="tree" aria-label="VBF archery team, top of the hierarchy first">
+          <ol className="tree" aria-label="VBF's Archery Team, top of the hierarchy first">
             {TEAM.map((tier) => (
               <li className="tier" key={tier.label}>
                 <h4>{tier.label}</h4>
