@@ -42,12 +42,12 @@ export function ArrowTarget({ qual, roundRobin, matches, setOnly }: {
         ))}
         <Marker value={qual} degrees={-55} letter="Q" />
         <Marker value={roundRobin} degrees={35} letter="R" />
-        <Marker value={matches} degrees={125} letter="M" />
+        <Marker value={matches} degrees={125} letter="E" />
       </svg>
       <div className="tlist">
         <Entry letter="Q" value={qual} label="Qualification · last 12 months" />
         <Entry letter="R" value={roundRobin} label="Round robin" />
-        <Entry letter="M" value={matches} label="Elimination matches" />
+        <Entry letter="E" value={matches} label="Elimination matches" />
         {setOnly > 0 && (
           <div>
             <b className="m" style={{ opacity: 0.35 }}>N</b>
