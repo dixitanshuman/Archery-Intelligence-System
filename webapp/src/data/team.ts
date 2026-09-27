@@ -15,14 +15,14 @@ export const TEAM: Tier[] = [
     { name: "Sulabh Jain", role: "Procurement Manager" },
   ] },
   { label: "Coaches", people: [
-    { name: "Deepak Malik", role: "Coach" },
+    { name: "Deepak Malik", role: "Coach", favourites: [{ name: "Kim Woojin" }] },
     { name: "Jong Woo Park", role: "Coach" },
-    { name: "Sandeep Kokkula", role: "Coach" },
+    { name: "Sandeep Kokkula", role: "Coach", favourites: [{ name: "Dhiraj Bommadevara", id: "AAI-2416" }] },
   ] },
   { label: "Performance staff", people: [
     { name: "Mayank Chaurasiya", role: "Sports Manager", favourites: [{ name: "Dhiraj Bommadevara", id: "AAI-2416" }] },
     { name: "Anshuman Dixit", role: "Sports Data Scientist", favourites: [{ name: "Mete Gazoz" }], builder: true },
-    { name: "Tamal Chatterjee", role: "Talent Identification Co-ordinator" },
+    { name: "Tamal Chatterjee", role: "Talent Identification Co-ordinator", favourites: [{ name: "Dhiraj Bommadevara", id: "AAI-2416" }] },
     { name: "Krishna Vala", role: "Sports Nutritionist" },
     { name: "Kalna Shukla", role: "Sports Psychologist" },
     { name: "Nandish Hiremath", role: "Sports Integrative Medicine" },
