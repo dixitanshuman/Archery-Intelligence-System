@@ -199,8 +199,12 @@ export interface PlayerCardRow {
 export interface CardsDoc { cards: PlayerCardRow[]; tiers: { from: number; tier: string }[] }
 /** The squad on the range: each event's team of three, reserves, and the overall rating. */
 export interface Lineup {
-  lanes: { key: string; label: string; distance: number; team: PlayerCardRow[]; open: number; depth: number; team_rating: number | null }[];
-  reserves: PlayerCardRow[]; unrated: string[]; team_size: number; overall: number | null; on_line: number; members: number;
+  /** Each event's squad archers best first; team_ratings[k - 1] is the team rating at team size k. */
+  lanes: { key: string; label: string; distance: number; ranked: PlayerCardRow[]; team_ratings: (number | null)[] }[];
+  /** Every rated member's card at their main event, best first: the bench is those not on the line. */
+  mains: PlayerCardRow[]; unrated: string[]; team_size: number; max_team: number;
+  /** Per team size k at index k - 1. */
+  overall: (number | null)[]; on_line: number[]; members: number;
 }
 /** The medal race: one frame per medal-awarding competition, the running table after it. */
 export interface RaceRow { id: string; gold: number; silver: number; bronze: number; total: number }

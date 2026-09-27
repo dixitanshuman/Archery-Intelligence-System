@@ -17,7 +17,7 @@ export function AppBar({ expiresAt, testing }: { expiresAt: string | null; testi
         <NavLink to="/competitions">Competitions</NavLink>
         <NavLink to="/method">How we measure</NavLink>
         <NavLink to="/team">Team</NavLink>
-        <NavLink to="/fun">Fun analytics <span className="beta">beta</span></NavLink>
+        <NavLink to="/fun">Funlytics <span className="beta">beta</span></NavLink>
       </nav>
       <div className="bar-tools">
         <SearchBox />

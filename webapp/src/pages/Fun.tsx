@@ -2,7 +2,7 @@ import { useSearchParams } from "react-router";
 import { PlayerCards } from "../components/PlayerCards";
 import { MedalRace } from "./MedalRace";
 
-/** Fun analytics (beta): lighter tools over the same archive, one at a time. */
+/** Funlytics (beta): lighter tools over the same archive, one at a time. */
 const TOOLS = [["race", "Medal race"], ["cards", "Player cards"]] as const;
 type Tool = (typeof TOOLS)[number][0];
 
@@ -13,10 +13,10 @@ export function Fun() {
   return (
     <>
       <section className="board-head">
-        <h1>Fun analytics <span className="beta">beta</span></h1>
+        <h1>Funlytics <span className="beta">beta</span></h1>
         <p>Lighter ways into the archive. The numbers are the same as everywhere else on the site; only the presentation plays.</p>
       </section>
-      <div className="tabs fun-tools" role="tablist" aria-label="Fun analytics">
+      <div className="tabs fun-tools" role="tablist" aria-label="Funlytics">
         {TOOLS.map(([k, label]) => (
           <button key={k} type="button" role="tab" className="pill" aria-selected={tool === k} aria-pressed={tool === k} onClick={() => choose(k)}>
             {label}

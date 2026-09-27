@@ -64,3 +64,11 @@ def test_an_archer_has_a_photo_only_when_its_file_exists(tmp_path):
     assert add_photos(docs, tmp_path) == 1
     assert [d["photo"] for d in docs] == ["/photos/AAI-2416.jpg", None]
     assert add_photos([{"aai_id": "X"}], tmp_path / "missing") == 0
+
+
+def test_a_cut_out_is_preferred_to_a_plain_photo(tmp_path):
+    for name in ("AAI-1.jpg", "AAI-1.webp", "AAI-2.png", "AAI-2.jpg", "AAI-3.gif"):
+        (tmp_path / name).write_bytes(b"x")
+    docs = [{"aai_id": "AAI-1"}, {"aai_id": "AAI-2"}, {"aai_id": "AAI-3"}]
+    assert add_photos(docs, tmp_path) == 2
+    assert [d["photo"] for d in docs] == ["/photos/AAI-1.webp", "/photos/AAI-2.png", None]

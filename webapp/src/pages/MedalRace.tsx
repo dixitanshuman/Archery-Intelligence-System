@@ -45,7 +45,7 @@ function Lane({ row, rank, max, name, vbf, won, strike }: {
   );
 }
 
-/** `embedded` inside Fun analytics, which carries the page heading. */
+/** `embedded` inside Funlytics, which carries the page heading. */
 export function MedalRace({ embedded = false }: { embedded?: boolean }) {
   const [params, setParams] = useSearchParams();
   const scope = SCOPES.find(([k]) => k === params.get("scope"))?.[0] ?? "all";

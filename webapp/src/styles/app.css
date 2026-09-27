@@ -351,6 +351,7 @@ tr.squad-row td { background: color-mix(in srgb, var(--accent) 9%, transparent);
 .pc-flag { display: block; border-radius: 2px; box-shadow: 0 0 0 1px rgba(0,0,0,.25); }
 .pc-state { font-size: 8.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; text-align: center; line-height: 1.1; color: #D8E2FF; max-width: 58px; }
 .pc-photo { position: relative; grid-column: 2; grid-row: 1 / 3; justify-self: end; width: 100%; max-width: 118px; aspect-ratio: 12 / 13; z-index: 1; }
+.pc-photo:has(img) { max-width: 118px; aspect-ratio: 15 / 19; margin: -4px 0 0 0; }
 .pc-photo img { width: 100%; height: 100%; object-fit: cover; object-position: top; border-radius: 6px;
   -webkit-mask-image: linear-gradient(to bottom, #000 75%, transparent); mask-image: linear-gradient(to bottom, #000 75%, transparent); }
 .pc-silhouette { width: 100%; height: 100%; fill: rgba(200,215,255,.3); }
@@ -403,6 +404,14 @@ tr.squad-row td { background: color-mix(in srgb, var(--accent) 9%, transparent);
 .pc-stats::before { background: linear-gradient(180deg, transparent, rgba(255,255,255,.4), transparent); }
 .pc-sub { border-bottom-color: color-mix(in srgb, var(--hi) 45%, transparent); }
 @media (prefers-reduced-motion: reduce) { .pcard:hover, .pcard:focus-visible { transform: none; } }
+/* Photos on the cards: cut-outs standing straight on the card's blue, as on a FIFA card - a soft
+   shadow behind, the chest fading into the card below. */
+.pc-photo img { border-radius: 0; box-shadow: none; object-fit: cover; object-position: top;
+  filter: drop-shadow(0 6px 10px rgba(0,0,0,.45));
+  -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent 100%); mask-image: linear-gradient(to bottom, #000 72%, transparent 100%); }
+.mc-fig.photo { opacity: 1; top: 6px; right: 2px; width: 52px; height: 66px; }
+.mc-fig.photo img { width: 100%; height: 100%; object-fit: cover; object-position: top; filter: drop-shadow(0 3px 6px rgba(0,0,0,.45));
+  -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent 100%); mask-image: linear-gradient(to bottom, #000 70%, transparent 100%); }
 .pc-remove { position: absolute; top: -6px; right: -6px; width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--line);
   background: var(--card); color: var(--card-ink); font-size: 15px; line-height: 1; cursor: pointer; opacity: 0; transition: opacity .15s; z-index: 2; }
 .pcard-slot:hover .pc-remove, .pc-remove:focus-visible { opacity: 1; }
@@ -455,12 +464,14 @@ tr.squad-row td { background: color-mix(in srgb, var(--accent) 9%, transparent);
 .rg-butt { width: 54px; height: 62px; filter: drop-shadow(0 4px 4px rgba(0,0,0,.35)); }
 .rg-dist { font-family: var(--disp); font-size: 22px; font-weight: 800; color: rgba(255,255,255,.75); letter-spacing: .04em;
   text-shadow: 0 1px 0 rgba(0,0,0,.25); }
-.rg-team { display: grid; grid-template-columns: repeat(2, auto); grid-template-areas: "a a" "b c"; justify-items: center; gap: 10px 8px; margin-top: 8px; }
-.rg-slot.s0 { grid-area: a; } .rg-slot.s1 { grid-area: b; } .rg-slot.s2 { grid-area: c; }
+/* The lead alone on the front row, the rest in pairs behind: any team size forms up. */
+.rg-team { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 8px; width: 198px; margin-top: 8px; }
+.rg-slot.lead { flex-basis: 100%; display: flex; justify-content: center; }
 .rg-slot { filter: drop-shadow(0 6px 10px rgba(0,0,0,.4)); }
 .rg-open { display: grid; place-items: center; width: 90px; height: 130px; border: 2px dashed rgba(255,255,255,.55); border-radius: 12px 12px 18px 18px;
   color: rgba(255,255,255,.8); font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; background: rgba(255,255,255,.06); }
-.rg-foot { position: absolute; bottom: 12px; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; z-index: 2; }
+/* Hung from a fixed line under the shooting line, so every lane's labels align whatever they hold. */
+.rg-foot { position: absolute; top: calc(100% - 74px); left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; z-index: 2; }
 .rg-event { font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #FFFFFF; text-shadow: 0 1px 3px rgba(0,0,0,.5); }
 .rg-team-rating { font-size: 12px; color: #FFFFFF; background: rgba(8,20,66,.85); border: 1px solid rgba(255,217,90,.7); border-radius: 999px; padding: 2px 10px; }
 .rg-team-rating b { color: #FFD95A; font-family: var(--num); }
@@ -473,6 +484,14 @@ tr.squad-row td { background: color-mix(in srgb, var(--accent) 9%, transparent);
   color: var(--ink2); text-align: center; border-left: 1px solid var(--line); padding-left: 6px; }
 .rg-bench-row { display: flex; gap: 10px; overflow-x: auto; padding: 4px 2px 6px; }
 .rg-unrated { margin: 0; }
+.rg-size { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; font-size: 13px; }
+.rg-size > span:first-child { display: flex; justify-content: space-between; }
+.rg-size b { color: var(--accent); font-family: var(--num); font-size: 15px; }
+:root[data-theme="light"] .rg-size b { color: #0A1F4D; }
+.rg-size input { width: 100%; accent-color: var(--accent); cursor: pointer; }
+.rg-ticks { display: flex; justify-content: space-between; padding: 0 3px; }
+.rg-ticks i { font-style: normal; font-size: 10px; color: var(--ink2); width: 10px; text-align: center; }
+.rg-ticks i.std { color: var(--accent); font-weight: 800; }
 /* The theme switch: Light | an arrow whose target slides to the chosen side | Night */
 .tswitch { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--chip-line); border-radius: 999px; padding: 3px 8px; }
 .ts-side { background: none; border: 0; padding: 3px 4px; font: inherit; font-size: 12px; color: var(--ink2); cursor: pointer; white-space: nowrap; }

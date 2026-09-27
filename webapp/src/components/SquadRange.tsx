@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { fmtScore, worldLevel } from "../lib/format";
 import type { Lineup } from "../types";
 import { Info } from "./Info";
@@ -18,51 +19,69 @@ function Butt() {
   );
 }
 
-/** The squad laid out on an archery range: a lane per event, its team of three on the line, reserves on the bench. */
+/** The squad laid out on an archery range: a lane per event, its team on the line, reserves on the bench.
+ *  The team size is the viewer's choice; every figure for every size comes published. */
 export function SquadRange({ lineup }: { lineup: Lineup }) {
+  const [size, setSize] = useState(lineup.team_size);
+  const k = size - 1;
+  const onLine = new Set(lineup.lanes.flatMap((l) => l.ranked.slice(0, size).map((c) => c.id)));
+  const reserves = lineup.mains.filter((c) => !onLine.has(c.id));
+  const overall = lineup.overall[k];
   return (
     <div className="range">
       <div className="rg-hud">
         <div className="rg-panel">
           <div className="rg-k"><VbfMark size={22} decorative /> VBF squad</div>
           <div className="rg-line"><span>Members</span><b>{lineup.members}</b></div>
-          <div className="rg-line"><span>On the line</span><b>{lineup.on_line}</b></div>
-          <div className="rg-line"><span>Team size</span><b>{lineup.team_size}</b></div>
+          <div className="rg-line"><span>On the line</span><b>{lineup.on_line[k]}</b></div>
+          <label className="rg-size" htmlFor="rg-size">
+            <span>Team size <b>{size}</b></span>
+            <input id="rg-size" type="range" min={1} max={lineup.max_team} step={1} value={size}
+              onChange={(e) => setSize(Number(e.target.value))} aria-valuetext={`${size} archers per team`} />
+            <span className="rg-ticks" aria-hidden="true">
+              {Array.from({ length: lineup.max_team }, (_, i) => <i key={i} className={i + 1 === lineup.team_size ? "std" : undefined}>{i + 1}</i>)}
+            </span>
+          </label>
         </div>
         <div className="rg-panel rg-overall">
           <div className="rg-k">Overall squad<Info id="squad-range" /></div>
-          <strong>{fmtScore(lineup.overall)}</strong>
-          <span>{lineup.overall !== null ? worldLevel(lineup.overall) : "no rated archer yet"}</span>
+          <strong>{fmtScore(overall)}</strong>
+          <span>{overall !== null ? worldLevel(overall) : "no rated archer yet"}</span>
         </div>
       </div>
       <div className="rg-field-wrap">
         <div className="rg-field" style={{ gridTemplateColumns: `repeat(${lineup.lanes.length}, minmax(214px, 1fr))` }}>
-          {lineup.lanes.map((lane) => (
-            <section key={lane.key} className="rg-lane" aria-label={`${lane.label}: team of ${lane.team.length}`}>
-              <div className="rg-end"><Butt /><span className="rg-dist">{lane.distance} m</span></div>
-              <div className="rg-team">
-                {lane.team.map((c, i) => (
-                  <div key={c.id} className={`rg-slot s${i}`}><MiniCard c={c} role={i === 0 ? "Lead" : undefined} /></div>
-                ))}
-                {Array.from({ length: lane.open }, (_, i) => (
-                  <div key={`open${i}`} className={`rg-slot s${lane.team.length + i}`}><span className="rg-open">Open spot</span></div>
-                ))}
-              </div>
-              <div className="rg-foot">
-                <span className="rg-event">{lane.label}</span>
-                <span className="rg-team-rating">{lane.team_rating !== null ? <>Team <b>{fmtScore(lane.team_rating)}</b></> : "No team yet"}</span>
-                {lane.depth > lane.team.length && <span className="rg-depth">+{lane.depth - lane.team.length} more rated</span>}
-              </div>
-            </section>
-          ))}
+          {lineup.lanes.map((lane) => {
+            const team = lane.ranked.slice(0, size);
+            const open = size - team.length;
+            const rating = lane.team_ratings[k];
+            return (
+              <section key={lane.key} className="rg-lane" aria-label={`${lane.label}: team of ${team.length}`}>
+                <div className="rg-end"><Butt /><span className="rg-dist">{lane.distance} m</span></div>
+                <div className="rg-team">
+                  {team.map((c, i) => (
+                    <div key={c.id} className={i === 0 ? "rg-slot lead" : "rg-slot"}><MiniCard c={c} role={i === 0 && size > 1 ? "Lead" : undefined} /></div>
+                  ))}
+                  {Array.from({ length: open }, (_, i) => (
+                    <div key={`open${i}`} className={team.length + i === 0 ? "rg-slot lead" : "rg-slot"}><span className="rg-open">Open spot</span></div>
+                  ))}
+                </div>
+                <div className="rg-foot">
+                  <span className="rg-event">{lane.label}</span>
+                  <span className="rg-team-rating">{rating !== null ? <>Team <b>{fmtScore(rating)}</b></> : "No team yet"}</span>
+                  <span className="rg-depth">{lane.ranked.length > team.length ? `+${lane.ranked.length - team.length} more rated` : " "}</span>
+                </div>
+              </section>
+            );
+          })}
         </div>
         <div className="rg-shooting-line" aria-hidden="true"><span>Shooting line</span></div>
       </div>
-      {lineup.reserves.length > 0 && (
+      {reserves.length > 0 && (
         <div className="rg-bench">
           <div className="rg-bench-k">Reserves</div>
           <div className="rg-bench-row">
-            {lineup.reserves.map((c) => <div key={c.id} className="rg-slot"><MiniCard c={c} /></div>)}
+            {reserves.map((c) => <div key={c.id} className="rg-slot"><MiniCard c={c} /></div>)}
           </div>
         </div>
       )}

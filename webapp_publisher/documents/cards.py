@@ -1,4 +1,4 @@
-"""Player cards (Fun analytics): a FIFA-style card for every rated archer.
+"""Player cards (Funlytics): a FIFA-style card for every rated archer.
 
 One card per archer, in their main event: the rated category they shot most recently
 (a tie on the day keeps the rating order, as the squad page does). The big number is the

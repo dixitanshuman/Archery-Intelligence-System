@@ -45,12 +45,22 @@ REQUIRED_ARCHER_KEYS = frozenset({"aai_id", "name", "categories"})
 PHOTOS_DIR = Path(__file__).resolve().parents[1] / "webapp" / "public" / "photos"
 
 
+#: A portrait's formats, preferred first: a cut-out (transparent WebP or PNG) over a plain photo.
+PHOTO_FORMATS = (".webp", ".png", ".jpg")
+
+
 def add_photos(archer_docs: list[dict], photos_dir: Path = PHOTOS_DIR) -> int:
     """Point each archer document at its portrait when the file exists; None otherwise."""
-    present = {p.stem for p in photos_dir.glob("*.jpg")} if photos_dir.is_dir() else set()
+    found: dict[str, str] = {}
+    if photos_dir.is_dir():
+        for p in photos_dir.iterdir():
+            ext = p.suffix.lower()
+            if ext in PHOTO_FORMATS and (p.stem not in found or PHOTO_FORMATS.index(ext) < PHOTO_FORMATS.index(found[p.stem])):
+                found[p.stem] = ext
     for doc in archer_docs:
-        doc["photo"] = f"/photos/{doc['aai_id']}.jpg" if doc["aai_id"] in present else None
-    return len(present & {d["aai_id"] for d in archer_docs})
+        ext = found.get(doc["aai_id"])
+        doc["photo"] = f"/photos/{doc['aai_id']}{ext}" if ext else None
+    return len(set(found) & {d["aai_id"] for d in archer_docs})
 
 
 @dataclass(frozen=True, slots=True)

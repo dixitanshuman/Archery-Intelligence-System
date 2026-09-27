@@ -405,7 +405,7 @@ export function Method() {
               leader's arrow goes into the gold. The race is rebuilt from the archive every time the site is published.
             </p>
           </Section>
-          <Section id="player-cards" target={target} where="Fun analytics › Player cards">
+          <Section id="player-cards" target={target} where="Funlytics › Player cards">
             <p>
               A card for every rated archer, in their main event: the rated event they shot most recently. The big number is their{" "}
               <See id="rating">rating</See> (rounded down, as game cards show it), with their national rank under the event. The

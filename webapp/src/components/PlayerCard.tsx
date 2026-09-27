@@ -76,7 +76,7 @@ export function MiniCard({ c, role }: { c: PlayerCardRow; role?: string }) {
           <span className="mc-rate"><strong className="pc-overall">{c.overall}</strong><span className="pc-pos">{c.category}</span></span>
           {c.vbf && <Club />}
         </span>
-        <span className="mc-fig"><Silhouette /></span>
+        <span className={c.photo ? "mc-fig photo" : "mc-fig"}>{c.photo ? <img src={c.photo} alt="" /> : <Silhouette />}</span>
         <span className="mc-name">{c.name}</span>
         {role && <span className="mc-role">{role}</span>}
       </span>
