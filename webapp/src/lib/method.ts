@@ -39,6 +39,7 @@ export const METHOD_GROUPS = [
     { id: "results", title: "Results and matches tables" },
     { id: "home", title: "Home: podiums, top rated, risers" },
     { id: "squad", title: "The VBF squad" },
+    { id: "talent", title: "Talent ID" },
     { id: "identity", title: "Archers not on the AAI roster" },
   ] },
 ] as const;

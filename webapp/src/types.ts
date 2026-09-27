@@ -150,6 +150,19 @@ export interface HomeDoc {
   top: { key: string; label: string; rows: { rank: number; id: string; name: string; state: string | null; rating: number; vbf?: boolean }[] }[];
   risers: { id: string; name: string; category: string; label: string; rating: number; form: number; average: number; rise: number; vbf?: boolean }[];
 }
+/** Talent ID: every rated archer under 21 in each category they are rated in. */
+export type TalentFlag = "world" | "top_for_age" | "rising";
+export interface TalentRow {
+  id: string; name: string; state: string | null; age: number; vbf: boolean; category: string; label: string;
+  rating: number; benchmark: string | null; provisional: boolean; best: number | null; age_pct: number | null;
+  age_rank: number | null; peers: number;
+  trend: number | null; rise: number | null; flags: TalentFlag[];
+}
+export interface TalentDoc {
+  rows: TalentRow[]; max_age: number; min_age?: number;
+  suspect_dob?: { id: string; name: string; age: number; dob: string | null }[];
+  thresholds: { top_for_age: number; top_share: number; rising: number; world: number; min_peers: number };
+}
 /** The medal race: one frame per medal-awarding competition, the running table after it. */
 export interface RaceRow { id: string; gold: number; silver: number; bronze: number; total: number }
 export interface RaceFrame {

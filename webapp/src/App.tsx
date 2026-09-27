@@ -13,6 +13,7 @@ import { Method } from "./pages/Method";
 import { NotFound } from "./pages/NotFound";
 import { SignIn } from "./pages/SignIn";
 import { Squad } from "./pages/Squad";
+import { Talent } from "./pages/Talent";
 import { Team } from "./pages/Team";
 
 function Shell() {
@@ -39,6 +40,7 @@ export function App() {
           <Route path="leaderboards" element={<Leaderboards />} />
           <Route path="compare" element={<Compare />} />
           <Route path="squad" element={<Squad />} />
+          <Route path="talent" element={<Talent />} />
           <Route path="competitions" element={<Competitions />} />
           <Route path="competitions/:id" element={<Competition />} />
           <Route path="medals" element={<MedalRace />} />

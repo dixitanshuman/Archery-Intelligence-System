@@ -170,6 +170,23 @@ tr.squad-row td { background: color-mix(in srgb, var(--accent) 9%, transparent);
 .up { color: #2E9E5B; } .down { color: #E5533D; }
 :root[data-theme="light"] .up { color: #1E7A45; }
 @media (max-width: 720px) { .wx { grid-template-columns: repeat(2, 1fr); } .ce-podium { margin-left: 0; } }
+/* Talent ID: the map and the flags */
+.talent-map { width: 100%; min-width: 560px; height: auto; display: block; }
+.tm-level { stroke: var(--line); stroke-dasharray: 4 4; }
+.tm-dot { cursor: pointer; stroke: var(--card); stroke-width: 1; }
+.tm-dot:hover { stroke: var(--ink); stroke-width: 2; }
+.tm-dot.plain, .sw.tm.plain { fill: color-mix(in srgb, var(--ink2) 55%, transparent); background: color-mix(in srgb, var(--ink2) 55%, transparent); }
+.tm-dot.top, .sw.tm.top { fill: #F5C518; background: #F5C518; }
+.tm-dot.rising, .sw.tm.rising { fill: #8BC34A; background: #8BC34A; }
+.tm-dot.both, .sw.tm.both { fill: #2E9E5B; background: #2E9E5B; }
+.tm-dot.squad { stroke: #E85838; stroke-width: 2.4; }
+.sw.tm { border-radius: 50%; }
+.sw.tm.squad { background: transparent; border: 2.4px solid #E85838; }
+.tflag { display: inline-block; font-size: 10.5px; font-weight: 700; padding: 1px 7px; border-radius: 999px; margin: 1px 4px 1px 0; white-space: nowrap; }
+.tflag.world { background: #1E88E5; color: #fff; }
+.tflag.top_for_age { background: #F5C518; color: #2B2105; }
+.tflag.rising { background: #2E9E5B; color: #fff; }
+.pill.more { margin-top: 10px; }
 /* The theme switch: Light | an arrow whose target slides to the chosen side | Night */
 .tswitch { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--chip-line); border-radius: 999px; padding: 3px 8px; }
 .ts-side { background: none; border: 0; padding: 3px 4px; font: inherit; font-size: 12px; color: var(--ink2); cursor: pointer; white-space: nowrap; }

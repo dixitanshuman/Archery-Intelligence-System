@@ -408,6 +408,23 @@ export function Method() {
               their own two-year level right now. The boards are rebuilt whenever new results are published.
             </p>
           </Section>
+          <Section id="talent" target={target} where="Talent ID">
+            <p>
+              Every archer under {c.talent_under} (age today, from the roster's date of birth) with a rating, once for each event they are rated
+              in. The rating is already fair across ages: the rating pipeline scores an under-21 archer against the world U21
+              benchmarks and an under-18 against U18, so a junior's 75 means world youth #8 level for their age group.
+            </p>
+            <ul>
+              <li><b>World level</b>: a rating of {c.talent_world} or more.</li>
+              <li>
+                <b>For their age</b>: their best score of the last 12 months, placed among every archer of the same age (whole
+                years) with one in the same event: "3rd of 40 aged 16". Needs {c.talent_min_peers} such archers. <b>Top for age</b> is
+                the top {c.talent_top_share}% of them.
+              </li>
+              <li><b>Rising</b>: a <See id="trend">trend</See> of {c.talent_rising} or more points a year. Form is the rating's Form points against its Average points.</li>
+              <li>The talent map places each archer by age and rating; the world level lines are at 50, 75 and 90.</li>
+            </ul>
+          </Section>
           <Section id="identity" target={target} where="the archer page and Leaderboards">
             <p>
               An archer in the results who is not on the AAI roster gets a provisional id (PROV-…), so their results still stay

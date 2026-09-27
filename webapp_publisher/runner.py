@@ -27,6 +27,7 @@ from webapp_publisher.documents.medal_race import build_races, load_medals
 from webapp_publisher.documents.method import build_method
 from webapp_publisher.documents.search import build_search_index
 from webapp_publisher.documents.squad import build_squad
+from webapp_publisher.documents.talent import build_talent
 from webapp_publisher.facts import load_facts
 from webapp_publisher.rating import ratings_from_pipeline, run_pipeline
 from webapp_publisher.standing import build_standings
@@ -138,6 +139,8 @@ def build_documents(today: date) -> tuple[list[Document], dict, set[tuple[str, s
     documents.append(Document("page", "squad", "all", build_squad(
         archer_docs, boards, [{"id": p.aai_id, "name": p.name} for p in unrecorded.values()])))
     documents.append(Document("page", "method", "all", build_method(lines)))
+    talent = build_talent(archer_docs)
+    documents.append(Document("page", "talent", "all", talent))
     competitions, events = load_competitions()
     competition_docs, competition_index = build_competitions(
         competitions, events, facts.rounds, conditions,
@@ -157,6 +160,7 @@ def build_documents(today: date) -> tuple[list[Document], dict, set[tuple[str, s
         "leaderboards": len(boards),
         "medals_raced": len(medals),
         "competitions": len(competition_docs),
+        "talent": len(talent["rows"]),
         "weather": sum(1 for _, d in competition_docs if d["weather"]),
         "seconds": round(time.monotonic() - started, 1),
     }
