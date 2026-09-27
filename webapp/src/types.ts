@@ -188,6 +188,14 @@ export interface TalentDoc {
   suspect_dob?: { id: string; name: string; age: number; dob: string | null }[];
   thresholds: { top_for_age: number; top_share: number; rising: number; world: number; min_peers: number };
 }
+/** Page "cards": a player card per rated archer, in their main event. */
+export interface PlayerCardRow {
+  id: string; name: string; state: string | null; age: number | null; vbf: boolean; photo: string | null;
+  category: string; label: string; rating: number; overall: number; tier: "gold" | "silver" | "bronze" | "iron"; provisional: boolean;
+  rank: number | null; potential: number | null; average: number | null; form: number | null;
+  best: number | null; arrow: number | null; win: number | null;
+}
+export interface CardsDoc { cards: PlayerCardRow[]; tiers: { from: number; tier: string }[] }
 /** The medal race: one frame per medal-awarding competition, the running table after it. */
 export interface RaceRow { id: string; gold: number; silver: number; bronze: number; total: number }
 export interface RaceFrame {

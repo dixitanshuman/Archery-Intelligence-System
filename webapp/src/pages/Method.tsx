@@ -405,6 +405,20 @@ export function Method() {
               leader's arrow goes into the gold. The race is rebuilt from the archive every time the site is published.
             </p>
           </Section>
+          <Section id="player-cards" target={target} where="Fun analytics › Player cards">
+            <p>
+              A card for every rated archer, in their main event: the rated event they shot most recently. The big number is their{" "}
+              <See id="rating">rating</See> (rounded down, as game cards show it), with their national rank under the event. The
+              card's metal is the world level the rating reaches: gold from 90 (world #3), silver from 75 (#8), bronze from 50
+              (#32), iron below.
+            </p>
+            <p>
+              The six stats come from the archer's page, across every competition type: POT, AVG and FRM are the rating's
+              Potential, Average and Form points; BST their best score of the last 12 months; ARW their qualification arrow
+              average over 12 months; WIN the share of elimination matches they won. Cards open with the VBF squad; search to add
+              any archer, and each card opens their page.
+            </p>
+          </Section>
           <Section id="results" target={target} where="the archer page's Results and Matches tables">
             <p>
               <b>Results</b> lists every competition, newest first, as qualification rank → where they finished. "Q6 → Gold" means

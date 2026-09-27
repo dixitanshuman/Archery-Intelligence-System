@@ -8,7 +8,7 @@ import { Competition } from "./pages/Competition";
 import { Competitions } from "./pages/Competitions";
 import { Home } from "./pages/Home";
 import { Leaderboards } from "./pages/Leaderboards";
-import { MedalRace } from "./pages/MedalRace";
+import { Fun } from "./pages/Fun";
 import { Method } from "./pages/Method";
 import { NotFound } from "./pages/NotFound";
 import { SignIn } from "./pages/SignIn";
@@ -43,7 +43,8 @@ export function App() {
           <Route path="talent" element={<Talent />} />
           <Route path="competitions" element={<Competitions />} />
           <Route path="competitions/:id" element={<Competition />} />
-          <Route path="medals" element={<MedalRace />} />
+          <Route path="fun" element={<Fun />} />
+          <Route path="medals" element={<Navigate to="/fun" replace />} />
           <Route path="method" element={<Method />} />
           <Route path="team" element={<Team />} />
           <Route path="*" element={<NotFound />} />

@@ -19,6 +19,7 @@ from webapp_publisher.context import (load_as_of, load_people, load_vbf_ids, loa
                                       load_world_ranks)
 from webapp_publisher.conditions import measure
 from webapp_publisher.documents.archer import build_archer_document
+from webapp_publisher.documents.cards import build_cards
 from webapp_publisher.documents.champions import load_arrow_benchmarks, load_champions
 from webapp_publisher.documents.competition import build_competitions, load_competitions, load_weather
 from webapp_publisher.documents.home import build_home, load_latest
@@ -144,6 +145,8 @@ def build_documents(today: date) -> tuple[list[Document], dict, set[tuple[str, s
     documents.append(Document("page", "method", "all", build_method(lines)))
     documents.append(Document("page", "champions", "all", load_champions()))
     documents.append(Document("page", "arrow-benchmarks", "all", load_arrow_benchmarks()))
+    cards = build_cards(archer_docs, boards)
+    documents.append(Document("page", "cards", "all", cards))
     talent = build_talent(archer_docs)
     documents.append(Document("page", "talent", "all", talent))
     competitions, events = load_competitions()
@@ -166,6 +169,7 @@ def build_documents(today: date) -> tuple[list[Document], dict, set[tuple[str, s
         "medals_raced": len(medals),
         "competitions": len(competition_docs),
         "talent": len(talent["rows"]),
+        "cards": len(cards["cards"]),
         "weather": sum(1 for _, d in competition_docs if d["weather"]),
         "seconds": round(time.monotonic() - started, 1),
     }

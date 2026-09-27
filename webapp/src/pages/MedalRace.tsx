@@ -45,7 +45,8 @@ function Lane({ row, rank, max, name, vbf, won, strike }: {
   );
 }
 
-export function MedalRace() {
+/** `embedded` inside Fun analytics, which carries the page heading. */
+export function MedalRace({ embedded = false }: { embedded?: boolean }) {
   const [params, setParams] = useSearchParams();
   const scope = SCOPES.find(([k]) => k === params.get("scope"))?.[0] ?? "all";
   const event = EVENTS.find(([k]) => k === params.get("event"))?.[0] ?? "all";
@@ -92,8 +93,8 @@ export function MedalRace() {
   return (
     <>
       <section className="board-head">
-        <h1>Medal race</h1>
-        <p>
+        {!embedded && <h1>Medal race</h1>}
+        <p className={embedded ? "fun-lede" : undefined}>
           Every archer's medal tally growing competition by competition, from the first on record to the latest. Each arrow is
           one archer's medals; on the last competition the leader's arrow goes into the gold.<Info id="medal-race" />
         </p>
