@@ -382,11 +382,15 @@ tr.squad-row td { background: color-mix(in srgb, var(--accent) 9%, transparent);
 .pc-name { text-shadow: 0 2px 6px rgba(0,0,0,.45); letter-spacing: .03em; }
 .pc-stat b { letter-spacing: -.01em; text-shadow: 0 1px 0 rgba(0,0,0,.35); }
 .pc-stat em { color: #A9BCF5; }
-.pc-left .vbf-mark { margin: 0; box-shadow: 0 0 0 2px rgba(255,255,255,.85), 0 2px 6px rgba(0,0,0,.45); }
+/* The club medallion: a white disc, a ring of the card's metal, a soft shadow, the crest inset. */
+.pc-club { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #FFFFFF, #E8ECF4); padding: 2px;
+  box-shadow: 0 0 0 2px var(--hi), 0 0 0 3px rgba(0,0,0,.35), 0 3px 8px rgba(0,0,0,.45); }
+.pc-club img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
 /* The badge column: rating, event, flag and club badge on one centre line, evenly spaced. */
 .pc-left { gap: 7px; }
 .pc-left .pc-pos { margin-top: -3px; }
-.pc-flag { box-shadow: 0 0 0 1px rgba(255,255,255,.6), 0 2px 5px rgba(0,0,0,.4); }
+.pc-flag { box-shadow: none; border-radius: 3px; filter: drop-shadow(0 2px 3px rgba(0,0,0,.45)); }
 .pc-silhouette { fill: rgba(190,210,255,.26); filter: drop-shadow(0 4px 10px rgba(0,0,0,.35)); }
 .pc-stats::before { background: linear-gradient(180deg, transparent, rgba(255,255,255,.4), transparent); }
 .pc-sub { border-bottom-color: color-mix(in srgb, var(--hi) 45%, transparent); }

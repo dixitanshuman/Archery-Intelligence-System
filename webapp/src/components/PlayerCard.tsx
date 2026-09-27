@@ -1,22 +1,50 @@
+import { useId } from "react";
 import { Link } from "react-router";
 import { DASH, fmtArrow, fmtPct, fmtScore } from "../lib/format";
 import type { PlayerCardRow } from "../types";
 import { BullsMark } from "./Brand";
-import { VbfMark } from "./VbfMark";
 
 const TIER_LABEL: Record<PlayerCardRow["tier"], string> = {
   gold: "World #3 level", silver: "World #8 level", bronze: "World #32 level", iron: "Building",
 };
 
-/** The Indian flag, small: three bands and the chakra. */
+const SPOKES = Array.from({ length: 24 }, (_, i) => (i * Math.PI) / 12);
+
+/** The Indian flag at 3:2: saffron, white and green, and the Ashoka Chakra with its 24 spokes, with a light gloss. */
 function Flag() {
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
   return (
-    <svg className="pc-flag" viewBox="0 0 30 20" width="26" height="17" aria-label="India">
-      <rect width="30" height="20" fill="#FFFFFF" />
-      <rect width="30" height="6.67" fill="#FF9933" />
-      <rect y="13.33" width="30" height="6.67" fill="#138808" />
-      <circle cx="15" cy="10" r="2.6" fill="none" stroke="#000080" strokeWidth="0.9" />
+    <svg className="pc-flag" viewBox="0 0 36 24" width="30" height="20" role="img" aria-label="India">
+      <defs>
+        <clipPath id={`fc${uid}`}><rect width="36" height="24" rx="2.2" /></clipPath>
+        <linearGradient id={`fg${uid}`} x1="0" y1="0" x2="0.35" y2="1">
+          <stop offset="0" stopColor="#FFFFFF" stopOpacity=".38" />
+          <stop offset=".5" stopColor="#FFFFFF" stopOpacity="0" />
+          <stop offset="1" stopColor="#000000" stopOpacity=".14" />
+        </linearGradient>
+      </defs>
+      <g clipPath={`url(#fc${uid})`}>
+        <rect width="36" height="8" fill="#FF9933" />
+        <rect y="8" width="36" height="8" fill="#FFFFFF" />
+        <rect y="16" width="36" height="8" fill="#138808" />
+        <g transform="translate(18 12)" stroke="#06038D" fill="none">
+          <circle r="3.5" strokeWidth=".55" />
+          {SPOKES.map((a) => <line key={a} x1="0" y1="0" x2={(3.5 * Math.cos(a)).toFixed(2)} y2={(3.5 * Math.sin(a)).toFixed(2)} strokeWidth=".22" />)}
+          <circle r=".7" fill="#06038D" stroke="none" />
+        </g>
+        <rect width="36" height="24" fill={`url(#fg${uid})`} />
+      </g>
+      <rect x=".3" y=".3" width="35.4" height="23.4" rx="2" fill="none" stroke="rgba(0,0,0,.25)" strokeWidth=".6" />
     </svg>
+  );
+}
+
+/** The club badge: the VBF logo set in a medallion ringed with the card's metal. */
+function Club() {
+  return (
+    <span className="pc-club" title="VBF squad">
+      <img src="/brand/vbf-logo.jpg" alt="VBF squad" width={30} height={30} />
+    </span>
   );
 }
 
@@ -59,7 +87,7 @@ export function PlayerCard({ c, onRemove }: { c: PlayerCardRow; onRemove?: () =>
             <strong className="pc-overall">{c.overall}</strong>
             <span className="pc-pos">{c.category}</span>
             <Flag />
-            {c.vbf ? <VbfMark size={28} decorative /> : c.state && <span className="pc-state">{c.state}</span>}
+            {c.vbf ? <Club /> : c.state && <span className="pc-state">{c.state}</span>}
           </span>
           <span className="pc-photo">{c.photo ? <img src={c.photo} alt="" /> : <Silhouette />}</span>
           <span className="pc-name" title={c.name}>{c.name}</span>
