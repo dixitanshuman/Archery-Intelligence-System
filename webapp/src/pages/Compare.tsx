@@ -134,6 +134,7 @@ export function Compare() {
               <p className="sub">{A.name}'s record against {B.name} in {catA.label}, every competition type · walkovers not counted</p>
               {record ? (
                 <div className="facts3">
+                  {record.total && <div className="h2h-total"><strong>{record.total[0]}–{record.total[1]}</strong><span>total</span></div>}
                   <div><strong>{record.national[0]}–{record.national[1]}</strong><span>national</span></div>
                   <div><strong>{record.international[0]}–{record.international[1]}</strong><span>international</span></div>
                 </div>

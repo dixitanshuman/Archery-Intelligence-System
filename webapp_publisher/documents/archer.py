@@ -59,8 +59,9 @@ def head_to_head(matches: Sequence[Match]) -> dict:
     for m in matches:
         if m.walkover or not m.opponent_id:
             continue
-        cell = out.setdefault(m.opponent_id, {"national": [0, 0], "international": [0, 0]})
+        cell = out.setdefault(m.opponent_id, {"national": [0, 0], "international": [0, 0], "total": [0, 0]})
         cell[m.archive][0 if m.won else 1] += 1
+        cell["total"][0 if m.won else 1] += 1
     return out
 
 

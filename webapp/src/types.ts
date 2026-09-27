@@ -102,7 +102,7 @@ export interface ArcherCategory {
   key: string; label: string; rating: Rating | null; filters: string[];
   stats: Record<string, Stats>; world_lines: WorldLine[]; results: ResultRow[];
   matches: MatchRow[];
-  h2h: Record<string, { national: [number, number]; international: [number, number] }>;
+  h2h: Record<string, { national: [number, number]; international: [number, number]; total?: [number, number] }>;
   /** Olympic distances only: their scores by age and per year of age. */
   age_curve?: { curve: AgePoint[]; points: { age: number; score: number }[] } | null;
 }

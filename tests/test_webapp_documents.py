@@ -126,5 +126,5 @@ def test_head_to_head_counts_each_opponent_by_archive_without_walkovers():
                bout("AAI-9", True, walkover=True), bout("AAI-7", False), bout(None, True)]
     doc = build(rounds=[rnd("2026-05-15", 682.0)], matches=matches)
     rm = doc["categories"][0]
-    assert rm["h2h"] == {"AAI-9": {"national": [1, 1], "international": [1, 0]},
-                         "AAI-7": {"national": [0, 1], "international": [0, 0]}}
+    assert rm["h2h"] == {"AAI-9": {"national": [1, 1], "international": [1, 0], "total": [2, 1]},
+                         "AAI-7": {"national": [0, 1], "international": [0, 0], "total": [0, 1]}}
