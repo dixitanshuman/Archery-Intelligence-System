@@ -211,6 +211,22 @@ tr.squad-row td { background: color-mix(in srgb, var(--accent) 9%, transparent);
   color: var(--card-ink); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
 .champ-key i { width: 16px; height: 3px; display: inline-block; border-radius: 2px; }
 .champ-key[aria-pressed="false"] { opacity: .45; text-decoration: line-through; }
+.duo-line { fill: none; stroke-width: 3.2; }
+.duo-a .duo-line { stroke: var(--series); } .duo-a .duo-dot, .duo-a .duo-raw, .duo-a .duo-name { fill: var(--series); }
+.duo-b .duo-line { stroke: var(--lead); } .duo-b .duo-dot, .duo-b .duo-raw, .duo-b .duo-name { fill: var(--lead); }
+.duo-raw { opacity: .3; }
+.duo-dot { cursor: pointer; stroke: var(--card); stroke-width: 1.5; }
+.duo-name { font-size: 12px; font-weight: 800; }
+/* Compare: the meetings listed inside the head-to-head card */
+.h2h-list { list-style: none; margin: 10px 0 0; padding: 0; max-height: 420px; overflow: auto; }
+.h2h-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 13px; }
+.h2h-list .hc { min-width: 0; }
+.h2h-list .hc a, .h2h-list .hc span.cn { font-weight: 700; }
+.h2h-list .hs { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.h2h-list .hs b { font-size: 15px; }
+.h2h-list .hw { font-size: 11.5px; color: var(--ink2); }
+.h2h-list .hw.a { color: var(--series); font-weight: 700; }
+.h2h-list .hw.b { color: var(--lead); font-weight: 700; }
 /* A hover card shared by the charts */
 .chart-tip { position: absolute; transform: translate(12px, -110%); pointer-events: none; z-index: 5; white-space: nowrap;
   background: var(--card); color: var(--card-ink); border: 1px solid var(--accent); border-radius: 10px; padding: 6px 10px;

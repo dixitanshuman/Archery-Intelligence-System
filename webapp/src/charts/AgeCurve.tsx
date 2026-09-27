@@ -20,6 +20,58 @@ export function splinePath(pts: Pt[]): string {
 
 const MEDAL_CLASS: Record<string, string> = { Gold: "gold", Silver: "silver", Bronze: "bronze" };
 
+type Series = { name: string; curve: AgePoint[]; points: { age: number; score: number }[] };
+
+/** Compare: two archers' scores by age, each averaged per year of age and drawn as a spline. */
+export function AgeDuo({ a, b }: { a: Series; b: Series }) {
+  const [hover, setHover] = useState<{ x: number; y: number; text: string } | null>(null);
+  const all = [...a.curve, ...a.points, ...b.curve, ...b.points];
+  const ages = all.map((p) => p.age), scores = all.map((p) => p.score);
+  const x0 = Math.floor(Math.min(...ages)) - 0.5, x1 = Math.ceil(Math.max(...ages)) + 0.5;
+  const y0 = Math.floor(Math.min(...scores) / 10) * 10 - 5, y1 = Math.min(720, Math.ceil(Math.max(...scores) / 10) * 10 + 5);
+  const W = 900, H = 300, L = 46, R = 110, T = 12, B = 30;
+  const sx = (v: number) => L + ((v - x0) / (x1 - x0)) * (W - L - R);
+  const sy = (s: number) => T + (1 - (s - y0) / (y1 - y0)) * (H - T - B);
+  const years: number[] = [];
+  for (let v = Math.ceil(x0); v <= x1; v++) years.push(v);
+  const yTicks: number[] = [];
+  for (let s = Math.ceil(y0 / 10) * 10; s <= y1; s += 10) yTicks.push(s);
+  const step = yTicks.length > 8 ? 2 : 1;
+  const show = (e: React.MouseEvent, text: string) => {
+    const box = (e.currentTarget as SVGElement).ownerSVGElement!.getBoundingClientRect();
+    setHover({ x: e.clientX - box.left, y: e.clientY - box.top, text });
+  };
+  const series = [{ s: a, cls: "duo-a" }, { s: b, cls: "duo-b" }];
+  return (
+    <div className="chart-wrap age-wrap" onMouseLeave={() => setHover(null)}>
+      <svg className="age-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${a.name} and ${b.name}: qualification score by age`}>
+        {yTicks.filter((_, i) => i % step === 0).map((s) => (
+          <g key={s}><line x1={L} x2={W - R} y1={sy(s)} y2={sy(s)} className="tc-grid" />
+            <text x={L - 6} y={sy(s) + 4} textAnchor="end" className="tc-label">{s}</text></g>
+        ))}
+        {years.map((v) => <text key={v} x={sx(v)} y={H - 8} textAnchor="middle" className="tc-label">{v}</text>)}
+        <text x={W - R} y={H - 8} textAnchor="end" className="tc-label">age</text>
+        {series.map(({ s, cls }) => (
+          <g key={cls} className={cls}>
+            {s.points.map((p, i) => <circle key={i} cx={sx(p.age)} cy={sy(p.score)} r={2.4} className="duo-raw" />)}
+            <path d={splinePath(s.curve.map((p) => [sx(p.age), sy(p.score)] as Pt))} className="duo-line" />
+            {s.curve.map((p) => (
+              <circle key={p.age} cx={sx(p.age)} cy={sy(p.score)} r={5} className="duo-dot"
+                onMouseMove={(e) => show(e, `${s.name} · age ${Math.floor(p.age)} · ${fmtScore(p.score)} (mean of ${p.n})`)} />
+            ))}
+            {s.curve.length > 0 && (
+              <text x={sx(s.curve[s.curve.length - 1].age) + 9} y={sy(s.curve[s.curve.length - 1].score) + 4} className="duo-name">
+                {s.name.split(" ").slice(-1)[0]}
+              </text>
+            )}
+          </g>
+        ))}
+      </svg>
+      {hover && <div className="chart-tip" style={{ left: hover.x, top: hover.y }}>{hover.text}</div>}
+    </div>
+  );
+}
+
 export function AgeCurve({ name, curve, points, champions }: {
   name: string; curve: AgePoint[]; points: { age: number; score: number }[]; champions: ChampionsDoc[string];
 }) {

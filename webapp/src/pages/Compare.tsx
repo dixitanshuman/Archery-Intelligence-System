@@ -1,14 +1,14 @@
 import { VbfMark } from "../components/VbfMark";
 import { useMemo } from "react";
 import { Link, useSearchParams } from "react-router";
+import { AgeDuo } from "../charts/AgeCurve";
 import { CompareHistory } from "../charts/CompareHistory";
 import { FilterBar } from "../components/FilterBar";
 import { Info } from "../components/Info";
-import { MatchesTable } from "../components/MatchesTable";
 import { SearchBox } from "../components/SearchBox";
 import { useDoc } from "../lib/api";
 import { betterSide, type Direction } from "../lib/compare";
-import { DASH, fmtArrow, fmtGap, fmtPct, fmtScore } from "../lib/format";
+import { DASH, fmtArrow, fmtDate, fmtGap, fmtPct, fmtScore, roundLabel } from "../lib/format";
 import type { MethodId } from "../lib/method";
 import type { ArcherCategory, ArcherDoc, Stats } from "../types";
 
@@ -138,8 +138,41 @@ export function Compare() {
                   <div><strong>{record.international[0]}–{record.international[1]}</strong><span>international</span></div>
                 </div>
               ) : <p className="empty">They have not met in a match on record.</p>}
+              {between.length > 0 && (
+                <ul className="h2h-list" aria-label="Their meetings, newest first">
+                  {between.map((m, i) => (
+                    <li key={`${m.competition_id}:${m.round}:${i}`}>
+                      <div className="hc">
+                        {m.archive === "national"
+                          ? <Link to={`/competitions/${m.competition_id.replace("n:", "")}`}>{m.competition}</Link>
+                          : <span className="cn">{m.competition}</span>}
+                        <div className="dt">{fmtDate(m.day)} · {roundLabel(m.round)}</div>
+                      </div>
+                      <div className="hs">
+                        {m.walkover ? <span className="muted">walkover</span>
+                          : m.score_for !== null && m.score_against !== null ? <b>{m.score_for}–{m.score_against}</b> : DASH}
+                        {m.shoot_off && <span className="calc" title="Decided by a shoot-off">SO</span>}
+                        <div className={`hw ${m.won ? "a" : "b"}`}>{(m.won ? A.name : B.name).split(" ").slice(-1)[0]} won</div>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           </section>
+          {catA.age_curve && catB.age_curve && (
+            <section className="row1">
+              <div className="card">
+                <h3>Age and score<Info id="age-curve" /></h3>
+                <p className="sub">Qualification score by age, averaged per year of age · faint dots are single rounds · {catA.label}</p>
+                <div className="legend">
+                  <span><i className="lg-line" />{A.name}</span>
+                  <span><i className="lg-lead" />{B.name}</span>
+                </div>
+                <AgeDuo a={{ name: A.name, ...catA.age_curve }} b={{ name: B.name, ...catB.age_curve }} />
+              </div>
+            </section>
+          )}
           <section className="row1">
             <div className="card">
               <h3>Score history<Info id="score-history" /></h3>
@@ -150,15 +183,6 @@ export function Compare() {
               <CompareHistory a={catA.results} b={catB.results} names={[A.name, B.name]} filter={filter} />
             </div>
           </section>
-          {between.length > 0 && (
-            <section className="row1">
-              <div className="card">
-                <h3>Their matches</h3>
-                <p className="sub">Newest first, from {A.name}'s side</p>
-                <MatchesTable key={`${catA.key}:${filter}:${B.aai_id}`} matches={between} filter={filter} cat={catA.key} />
-              </div>
-            </section>
-          )}
         </>
       )}
     </>
