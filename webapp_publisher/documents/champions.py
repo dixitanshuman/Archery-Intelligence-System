@@ -82,20 +82,27 @@ def build_champions(medallists: list[dict], scores: list[dict]) -> dict:
 
 
 #: Each medallist's qualification total and elimination arrow points at the championship where
-#: they won it: the latest Olympic Games (recurve) and the latest senior World Championships.
+#: they won it. Recurve: the latest Olympic Games and senior World Championships. Compound, not
+#: Olympic until 2028: the latest senior World Championships and World Cup Final (which has no
+#: ranking round, so no qualification average).
 ARROW_BENCHMARKS_SQL = """
     with medal_events as (
-        select distinct on (e.bow_style, e.gender, c.level) e.wa_event_id, c.name as competition, c.level,
-               c.start_date, e.bow_style::text as bow, e.gender::text as gender, e.distance_m
+        select distinct on (e.bow_style, e.gender, kind) e.wa_event_id, c.name as competition, c.start_date,
+               e.bow_style::text as bow, e.gender::text as gender, e.distance_m,
+               case when c.level = 'Olympic Games' then 'Olympics'
+                    when c.level = 'World Championships' then 'World Championships'
+                    else 'World Cup Final' end as kind
         from wa_events e join wa_competitions c using (wa_competition_id)
         where (e.age_level is null or e.age_level ilike 'senior%%')
-          and ((c.level = 'Olympic Games' and e.bow_style = 'Recurve' and e.distance_m = 70)
-               or (c.level = 'World Championships' and c.name not ilike '%%youth%%'
-                   and ((e.bow_style = 'Recurve' and e.distance_m = 70) or (e.bow_style = 'Compound' and e.distance_m = 50))))
+          and ((e.bow_style = 'Recurve' and e.distance_m = 70
+                and (c.level = 'Olympic Games' or (c.level = 'World Championships' and c.name not ilike '%%youth%%')))
+               or (e.bow_style = 'Compound' and e.distance_m = 50
+                   and ((c.level = 'World Championships' and c.name not ilike '%%youth%%')
+                        or (c.level = 'World Cup' and c.name ilike '%%final%%'))))
           and exists (select 1 from wa_final_ranks f where f.wa_event_id = e.wa_event_id and f.medal is not null)
-        order by e.bow_style, e.gender, c.level, c.start_date desc
+        order by e.bow_style, e.gender, kind, c.start_date desc
     )
-    select me.competition, me.level, me.start_date, me.bow, me.gender, me.distance_m, f.medal, w.name,
+    select me.competition, me.kind, me.start_date, me.bow, me.gender, me.distance_m, f.medal, w.name,
            (select q.total from wa_qualification q
              where q.wa_event_id = me.wa_event_id and q.wa_athlete_id = f.wa_athlete_id) as qual,
            (select sum(a.arrow_value) from wa_match_arrows a join wa_elimination_matches x using (wa_match_id)
@@ -117,16 +124,17 @@ def build_arrow_benchmarks(rows: list[dict]) -> dict[str, list[dict]]:
     for r in rows:
         key = category_key(r["bow"], r["gender"], r["distance_m"])
         if key in AGE_CURVE_EVENTS:
-            groups[(key, r["level"])].append(r)
+            groups[(key, r["kind"])].append(r)
     out: dict[str, list[dict]] = defaultdict(list)
-    for (key, level), rs in groups.items():
+    for (key, kind), rs in groups.items():
         quals = [r["qual"] for r in rs if r["qual"]]
         points = sum(r["points"] or 0 for r in rs)
         arrows = sum(r["arrows"] or 0 for r in rs)
-        olympic = level == "Olympic Games"
+        olympic = kind == "Olympics"
         out[key].append({
-            "short": "OG" if olympic else "WC", "olympic": olympic,
-            "label": f"{rs[0]['competition']} medallists", "year": rs[0]["start_date"].year,
+            "short": {"Olympics": "OG", "World Championships": "WC", "World Cup Final": "WCF"}[kind], "olympic": olympic,
+            "label": f"{kind} {rs[0]['start_date'].year}", "competition": rs[0]["competition"],
+            "year": rs[0]["start_date"].year,
             "qual": round(sum(quals) / (QUAL_ARROWS * len(quals)), 2) if quals else None,
             "elim": round(points / arrows, 2) if arrows else None,
             "medallists": [{"name": r["name"], "medal": r["medal"],
@@ -134,8 +142,9 @@ def build_arrow_benchmarks(rows: list[dict]) -> dict[str, list[dict]]:
                             "elim": round(r["points"] / r["arrows"], 2) if r["arrows"] else None}
                            for r in sorted(rs, key=lambda r: _MEDAL_ORDER.get(r["medal"], 9))],
         })
+    order = {"OG": 0, "WC": 1, "WCF": 2}
     for key in out:
-        out[key].sort(key=lambda b: not b["olympic"])       # the Olympics first
+        out[key].sort(key=lambda b: order[b["short"]])      # the Olympics, the Worlds, the World Cup Final
     return dict(out)
 
 

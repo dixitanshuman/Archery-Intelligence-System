@@ -34,6 +34,7 @@ export function ArrowTarget({ qual, roundRobin, matches, setOnly, benchmarks = [
   qual: number | null; roundRobin: number | null; matches: number | null; setOnly: number; benchmarks?: ArrowBenchmark[];
 }) {
   return (
+    <div className="tgt-wrap">
     <div className="tgt">
       <svg viewBox="0 0 200 200" width="200" height="200" role="img" aria-label="Arrow averages placed on the target face">
         {RINGS.map(([k, colour]) => <circle key={k} cx={C} cy={C} r={(11 - k) * W} fill={colour} stroke="rgba(0,0,0,.28)" />)}
@@ -57,19 +58,22 @@ export function ArrowTarget({ qual, roundRobin, matches, setOnly, benchmarks = [
               {setOnly} match{setOnly === 1 ? "" : "es"} with set points only, so no arrow scores</span>
           </div>
         )}
-        {benchmarks.length > 0 && (
-          <div className="bench-list">
-            <div className="bench-h">Medallists' arrows at the championship</div>
-            {benchmarks.map((b) => (
-              <div key={b.short} className={`bench-row ${b.olympic ? "og" : "wc"}`}
-                title={b.medallists.map((m) => `${m.medal} ${m.name}: Q ${fmtArrow(m.qual)} · E ${fmtArrow(m.elim)}`).join("\n")}>
-                <b className="bench-swatch">{b.short}</b>
-                <span>{b.label}<br /><strong>Q {fmtArrow(b.qual)}</strong> · <strong>E {fmtArrow(b.elim)}</strong></span>
-              </div>
-            ))}
-          </div>
-        )}
       </div>
+    </div>
+      {benchmarks.length > 0 && (
+        <table className="mini bench-table">
+          <caption>Against the medallists, at their championship</caption>
+          <thead><tr><th scope="col" /><th scope="col" className="n">Qualification</th><th scope="col" className="n">Elimination</th></tr></thead>
+          <tbody>
+            <tr className="bench-me"><th scope="row">This archer</th><td className="n">{fmtArrow(qual)}</td><td className="n">{fmtArrow(matches)}</td></tr>
+            {benchmarks.map((b) => (
+              <tr key={b.short} title={b.medallists.map((m) => `${m.medal} · ${m.name}: ${fmtArrow(m.qual)} / ${fmtArrow(m.elim)}`).join("\n")}>
+                <th scope="row">{b.label} medallists</th><td className="n">{fmtArrow(b.qual)}</td><td className="n">{fmtArrow(b.elim)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
     </div>
   );
 }

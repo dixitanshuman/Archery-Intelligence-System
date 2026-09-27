@@ -337,7 +337,13 @@ export function Method() {
           <Section id="head-to-head" target={target} where="Compare">
             <p>
               Compare places two archers side by side in a category they share. The head-to-head record is every match between
-              them, national and international, matched by AAI id. Walkovers are not counted.
+              them, national and international, matched by AAI id: a total, then national and international separately, and
+              each meeting listed with its competition, round and score. Walkovers are not counted.
+            </p>
+            <p>
+              <b>Selection-trial round-robin matches are not included.</b> The trial result sheets give each archer's
+              round-robin wins, losses and scores, but not who they shot against in each match, so a round-robin meeting between
+              two archers can't be identified. The head-to-head covers elimination matches only.
             </p>
             <p>
               In the headline numbers the better value is highlighted: higher is better, except Consistency, where the smaller

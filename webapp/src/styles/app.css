@@ -179,14 +179,17 @@ tr.squad-row td { background: color-mix(in srgb, var(--accent) 9%, transparent);
 .up { color: #2E9E5B; } .down { color: #E5533D; }
 :root[data-theme="light"] .up { color: #1E7A45; }
 @media (max-width: 720px) { .wx { grid-template-columns: repeat(2, 1fr); } .ce-podium { margin-left: 0; } }
-/* Arrow-average benchmarks: the medallists' values beside the target */
-.bench-list { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
-.bench-h { font-size: 10.5px; text-transform: uppercase; letter-spacing: .1em; color: var(--ink2); margin-bottom: 4px; }
-.bench-row { display: flex; align-items: flex-start; gap: 8px; font-size: 12px; color: var(--ink2); margin: 4px 0; cursor: help; }
-.bench-row strong { color: var(--card-ink); font-variant-numeric: tabular-nums; }
-.bench-swatch { flex: none; font-size: 9px; font-weight: 800; padding: 2px 6px; border-radius: 999px; margin-top: 1px; }
-.bench-row.og .bench-swatch { background: #0B0F1A; color: #F5C518; border: 1px solid #F5C518; }
-.bench-row.wc .bench-swatch { background: #FFFFFF; color: #0B0F1A; border: 1px solid #0B0F1A; }
+/* Arrow-average benchmarks: a small table under the target */
+.bench-table { width: 100%; margin-top: 14px; font-size: 13px; }
+.bench-table caption { text-align: left; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .1em;
+  color: var(--ink2); padding-bottom: 6px; }
+.bench-table thead th { font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink2); font-weight: 700; }
+.bench-table tbody th { text-align: left; font-weight: 600; }
+.bench-table td { font-family: var(--num); font-weight: 800; font-size: 15px; font-variant-numeric: tabular-nums; }
+.bench-table tbody tr { cursor: help; }
+.bench-table tr.bench-me { cursor: default; }
+.bench-table tr.bench-me th, .bench-table tr.bench-me td { color: var(--accent); }
+:root[data-theme="light"] .bench-table tr.bench-me th, :root[data-theme="light"] .bench-table tr.bench-me td { color: #E85838; }
 /* Age and the champions */
 .age-wrap { position: relative; }
 .age-chart { width: 100%; min-width: 600px; height: auto; display: block; }

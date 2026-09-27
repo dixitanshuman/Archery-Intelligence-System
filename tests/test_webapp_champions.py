@@ -22,24 +22,27 @@ SCORES = [{"wa_athlete_id": "1", "day": date(2017, 7, 1), "total": 680}, {"wa_at
           {"wa_athlete_id": "3", "day": date(2019, 7, 1), "total": 700}]
 
 
-def bench(level, comp, medal, name, qual, points, arrows, bow="Recurve", gender="Male", distance=70):
-    return {"competition": comp, "level": level, "start_date": date(2024, 7, 25), "bow": bow, "gender": gender,
+def bench(kind, comp, medal, name, qual, points, arrows, bow="Recurve", gender="Male", distance=70, year=2024):
+    return {"competition": comp, "kind": kind, "start_date": date(year, 7, 25), "bow": bow, "gender": gender,
             "distance_m": distance, "medal": medal, "name": name, "qual": qual, "points": points, "arrows": arrows}
 
 
-def test_arrow_benchmarks_pool_each_championship_s_medallists_olympics_first():
+def test_arrow_benchmarks_pool_each_championship_s_medallists_in_order():
     from webapp_publisher.documents.champions import build_arrow_benchmarks
-    rows = [bench("World Championships", "Gwangju 2025", "Gold", "T", 691, 682, 72),
-            bench("Olympic Games", "Paris 2024", "Silver", "E", 677, 714, 75),
-            bench("Olympic Games", "Paris 2024", "Gold", "K", 686, 719, 75),
-            bench("Olympic Games", "Paris 2024", "Bronze", "L", 681, 666, 69),
-            bench("World Championships", "Gwangju 2025", "Gold", "G", 713, 743, 75, bow="Compound", distance=50)]
+    rows = [bench("World Championships", "Gwangju 2025", "Gold", "T", 691, 682, 72, year=2025),
+            bench("Olympics", "Paris 2024", "Silver", "E", 677, 714, 75),
+            bench("Olympics", "Paris 2024", "Gold", "K", 686, 719, 75),
+            bench("Olympics", "Paris 2024", "Bronze", "L", 681, 666, 69),
+            bench("World Cup Final", "Saltillo 2026", "Gold", "F", None, 148, 15, bow="Compound", distance=50, year=2026),
+            bench("World Championships", "Gwangju 2025", "Gold", "G", 713, 743, 75, bow="Compound", distance=50, year=2025)]
     b = build_arrow_benchmarks(rows)
     og, wc = b["RM70"]
-    assert (og["short"], og["label"], og["qual"], og["elim"]) == ("OG", "Paris 2024 medallists", 9.46, 9.58)
+    assert (og["short"], og["label"], og["qual"], og["elim"]) == ("OG", "Olympics 2024", 9.46, 9.58)
     assert [m["name"] for m in og["medallists"]] == ["K", "E", "L"] and og["medallists"][0]["qual"] == 9.53
-    assert (wc["short"], wc["qual"], wc["elim"]) == ("WC", 9.6, 9.47)
-    assert [x["short"] for x in b["CM50"]] == ["WC"]
+    assert (wc["short"], wc["label"], wc["qual"], wc["elim"]) == ("WC", "World Championships 2025", 9.6, 9.47)
+    wcs, wcf = b["CM50"]
+    assert (wcs["short"], wcf["short"], wcf["label"], wcf["qual"], wcf["elim"]) == (
+        "WC", "WCF", "World Cup Final 2026", None, 9.87)
 
 
 def test_scores_are_averaged_per_year_of_age():
