@@ -454,7 +454,7 @@ export function Method() {
               their own two-year level right now. The boards are rebuilt whenever new results are published.
             </p>
           </Section>
-          <Section id="squad-range" target={target} where="the top of the Squad page">
+          <Section id="squad-range" target={target} where="the end of the Squad page">
             <p>
               The squad laid out as a line-up on an archery range, one lane per event. Archery's team events are three archers,
               so each lane fields the three best-rated squad members in that event as its team, the first marked Lead; a lane
