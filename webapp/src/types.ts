@@ -103,7 +103,15 @@ export interface ArcherCategory {
   stats: Record<string, Stats>; world_lines: WorldLine[]; results: ResultRow[];
   matches: MatchRow[];
   h2h: Record<string, { national: [number, number]; international: [number, number] }>;
+  /** Olympic distances only: their scores by age and per year of age. */
+  age_curve?: { curve: AgePoint[]; points: { age: number; score: number }[] } | null;
 }
+export interface AgePoint { age: number; score: number; n: number }
+/** Page "champions": each Olympic-distance event's latest medallists and their age curves. */
+export type ChampionsDoc = Record<string, {
+  source: string; year: number; olympic: boolean;
+  medallists: { name: string; noc: string; medal: string; born: string; rounds: number; curve: AgePoint[] }[];
+}>;
 export interface ArcherDoc {
   aai_id: string; name: string; state: string | null; gender: string | null;
   date_of_birth: string | null; age: number | null; age_category: string | null;

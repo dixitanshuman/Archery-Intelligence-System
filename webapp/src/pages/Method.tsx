@@ -193,6 +193,26 @@ export function Method() {
             )}
           </Section>
 
+          <Section id="age-curve" target={target} where="the archer page, for recurve at 70 m and compound at 50 m">
+            <p>
+              How an archer's qualification scores have moved with age, set against the same ages of champions. The benchmarks
+              are each event's latest medallists: the Paris 2024 Olympic Games for recurve and, because compound joins the
+              Olympics only in 2028, the latest senior World Championships for compound.
+            </p>
+            <ul>
+              <li>
+                Every curve uses full 720 rounds at the Olympic distance (70 m recurve, 50 m compound), at or above the {c.floor}
+                floor: an archer's counted rounds, national and international; a medallist's World Archery rounds from 2016 on.
+                A 60 m round isn't the same test, so it isn't shown.
+              </li>
+              <li>
+                Scores are averaged per year of age (age at the competition, from the date of birth), and a smooth spline is drawn
+                through those yearly points. The faint dots are the archer's single rounds.
+              </li>
+              <li>A champion's line covers only the ages the archive holds for them: 2016 onwards.</li>
+            </ul>
+          </Section>
+
           <h2 className="mgroup">Against the field</h2>
           <Section id="gap-to-leader" target={target} where="the Gap to leader tile, its chart, Leaderboards and Compare">
             <p>

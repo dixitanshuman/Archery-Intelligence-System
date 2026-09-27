@@ -14,6 +14,7 @@ export const METHOD_GROUPS = [
     { id: "consistency", title: "Consistency" },
     { id: "arrow-average", title: "Arrow averages" },
     { id: "score-history", title: "Score history chart" },
+    { id: "age-curve", title: "Age and the champions" },
   ] },
   { title: "Against the field", sections: [
     { id: "gap-to-leader", title: "Gap to the leader" },

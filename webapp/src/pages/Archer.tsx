@@ -17,7 +17,8 @@ import { StatTile } from "../components/StatTile";
 import { useDoc } from "../lib/api";
 import { DASH, fmtArrow, fmtDate, fmtGap, fmtPct, fmtScore, ordinal } from "../lib/format";
 import type { MethodId } from "../lib/method";
-import type { ArcherDoc } from "../types";
+import type { ArcherDoc, ChampionsDoc } from "../types";
+import { AgeCurve } from "../charts/AgeCurve";
 import { NotFound } from "./NotFound";
 
 const HEADINGS: Record<string, string> = {
@@ -34,6 +35,7 @@ export function Archer() {
   const { aai } = useParams();
   const [params, setParams] = useSearchParams();
   const { data, error, loading } = useDoc<ArcherDoc>("archer", aai);
+  const champions = useDoc<ChampionsDoc>("page", "champions");
 
   if (loading) return <div className="loading">Loading the archer…</div>;
   if (error === "not_found") return <NotFound />;
@@ -190,6 +192,20 @@ export function Archer() {
             matches={e?.arrow_avg?.value ?? null} setOnly={e?.set_points_only ?? 0} />
         </div>
       </section>
+
+      {category.age_curve && champions.data?.[category.key] && (
+        <section className="row1">
+          <div className="card">
+            <h3>Age and the champions<Info id="age-curve" /></h3>
+            <p className="sub">
+              Qualification score by age, averaged per year of age, against the {champions.data[category.key].source} medallists at
+              the same ages · faint dots are {data.name.split(" ").slice(-1)[0]}'s single rounds · click a medallist to hide or show them
+            </p>
+            <AgeCurve name={data.name} curve={category.age_curve.curve} points={category.age_curve.points}
+              champions={champions.data[category.key]} />
+          </div>
+        </section>
+      )}
 
       <section className="row2 even">
         <div className="card">

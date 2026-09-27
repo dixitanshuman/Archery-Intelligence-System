@@ -19,6 +19,7 @@ from webapp_publisher.context import (load_as_of, load_people, load_vbf_ids, loa
                                       load_world_ranks)
 from webapp_publisher.conditions import measure
 from webapp_publisher.documents.archer import build_archer_document
+from webapp_publisher.documents.champions import load_champions
 from webapp_publisher.documents.competition import build_competitions, load_competitions, load_weather
 from webapp_publisher.documents.home import build_home, load_latest
 from webapp_publisher.documents.leaderboard import (active_filters, build_leaderboards,
@@ -141,6 +142,7 @@ def build_documents(today: date) -> tuple[list[Document], dict, set[tuple[str, s
     squad["watch"] = build_watchlist(archer_docs, today)
     documents.append(Document("page", "squad", "all", squad))
     documents.append(Document("page", "method", "all", build_method(lines)))
+    documents.append(Document("page", "champions", "all", load_champions()))
     talent = build_talent(archer_docs)
     documents.append(Document("page", "talent", "all", talent))
     competitions, events = load_competitions()
