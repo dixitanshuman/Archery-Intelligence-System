@@ -96,6 +96,16 @@ export interface CompetitionIndex {
     band: DayBand | null; events: number; archers: number; squad: number; squad_medals: { gold: number; silver: number; bronze: number };
     wind: number | null; wind_band: string | null }[];
   cuts: number[]; event_cuts: number[];
+  venues?: VenueRow[];
+  wind_points?: { id: number; name: string; day: string; wind: number; index: number; band: DayBand | null }[];
+  wind_fit?: { r: number; slope: number; intercept: number; n: number; wind_min: number; wind_max: number } | null;
+}
+/** A venue: its competitions, how tough it plays (the median day index), and its weather. */
+export interface VenueRow {
+  place: string; competitions: number; first: string; last: string; index: number | null; band: DayBand | null;
+  measured: number; toughest: number | null; kindest: number | null; wind: number | null; gust: number | null;
+  temperature: number | null; rain: number | null; squad_medals: { gold: number; silver: number; bronze: number };
+  list: { id: number; name: string; day: string; index: number | null; band: DayBand | null }[];
 }
 export interface WorldLine { label: string; score: number }
 export interface ArcherCategory {

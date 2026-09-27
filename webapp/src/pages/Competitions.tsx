@@ -1,6 +1,7 @@
-import { Link, useNavigate } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { BAND_CLASS, DayChip } from "../components/DayChip";
 import { Info } from "../components/Info";
+import { Venues } from "../components/Venues";
 import { useDoc } from "../lib/api";
 import { DASH, fmtDate, fmtGap } from "../lib/format";
 import type { CompetitionIndex } from "../types";
@@ -44,6 +45,8 @@ function ToughChart({ comps }: { comps: CompetitionIndex["competitions"] }) {
 
 export function Competitions() {
   const { data, error, loading } = useDoc<CompetitionIndex>("page", "competitions");
+  const [params, setParams] = useSearchParams();
+  const view = params.get("view") === "venues" ? "venues" : "all";
   if (loading) return <div className="loading">Loading the competitions…</div>;
   if (error || !data) return <div className="problem">The competitions couldn't be loaded. Try again in a minute.</div>;
   return (
@@ -55,6 +58,11 @@ export function Competitions() {
           level. A tough day is one where most archers shot below their norm, whoever was entered.<Info id="tough-day" />
         </p>
       </section>
+      <div className="tabs" role="group" aria-label="View">
+        <button type="button" className="pill" aria-pressed={view === "all"} onClick={() => setParams({}, { replace: true })}>Competitions</button>
+        <button type="button" className="pill" aria-pressed={view === "venues"} onClick={() => setParams({ view: "venues" }, { replace: true })}>Venues</button>
+      </div>
+      {view === "venues" ? <Venues index={data} /> : (<>
       <section className="row1">
         <div className="card">
           <h3>How tough each competition was<Info id="tough-day" /></h3>
@@ -105,6 +113,7 @@ export function Competitions() {
           </div>
         </div>
       </section>
+      </>)}
     </>
   );
 }

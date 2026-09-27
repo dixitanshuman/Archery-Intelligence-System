@@ -283,6 +283,21 @@ export function Method() {
               </li>
             </ul>
           </Section>
+          <Section id="venues" target={target} where="Competitions › Venues">
+            <p>
+              Every national venue and how it tends to play. A venue's <b>typical day</b> is the median of its competitions'
+              <See id="tough-day"> day indices</See>, labelled on the same scale as a competition; the range is its toughest and
+              kindest. Venues are named as the weather lookup places them, so one ground typed several ways ("DDA YAMUNA SPORTS
+              COMPLEX, DELHI", "Yamuna Sports Complex, Surajmal Vihar, Delhi") counts as one. Wind, gusts and temperature are
+              averaged over its competitions' shooting hours; rain is totalled.
+            </p>
+            <p>
+              <b>Wind and the day</b> sets each competition's mean wind against its day index. r is Pearson's correlation (−1 to
+              1; negative means windier days score tougher), and the line is the least-squares fit, read as points on the day per
+              extra km/h of wind. A correlation shows the two move together; it doesn't rule out heat, rain or the field's
+              mix also playing a part. Most venues have hosted only one or two competitions, so a venue's typical day is an early read.
+            </p>
+          </Section>
           <Section id="standing" target={target} where="the archer page's Where they stand card">
             <p>
               Where their best score of the season sits in the national field. The archery season runs from 1 April to 31 March.

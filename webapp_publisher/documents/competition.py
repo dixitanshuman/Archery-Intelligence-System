@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from datetime import date
+from statistics import median
 from typing import Iterable
 
 from database.connection import fetch_all
@@ -135,4 +136,72 @@ def build_competitions(competitions: list[dict], events: list[dict], rounds: Ite
             "wind": (doc["weather"] or {}).get("wind"), "wind_band": (doc["weather"] or {}).get("wind_band"),
         })
     listing.sort(key=lambda x: (x["day"], x["id"]), reverse=True)
-    return docs, {"competitions": listing, "cuts": comp_cuts, "event_cuts": conditions.event_cuts}
+    points = [{"id": d["id"], "name": d["name"], "day": d["day"], "wind": d["weather"]["wind"], "index": d["index"], "band": d["band"]}
+              for _, d in docs if d["weather"] and d["weather"].get("wind") is not None and d["index"] is not None]
+    return docs, {"competitions": listing, "cuts": comp_cuts, "event_cuts": conditions.event_cuts,
+                  "venues": build_venues([d for _, d in docs], comp_cuts),
+                  "wind_points": points, "wind_fit": wind_fit(points)}
+
+
+#: A wind fit needs this many competitions to say anything.
+MIN_FIT = 8
+
+
+def wind_fit(points: list[dict]) -> dict | None:
+    """How the day's index moves with the wind: Pearson's r, and the least-squares line
+    (points of index per km/h of mean wind) the chart draws."""
+    if len(points) < MIN_FIT:
+        return None
+    xs = [p["wind"] for p in points]
+    ys = [p["index"] for p in points]
+    mx, my = sum(xs) / len(xs), sum(ys) / len(ys)
+    sxx = sum((x - mx) ** 2 for x in xs)
+    syy = sum((y - my) ** 2 for y in ys)
+    sxy = sum((x - mx) * (y - my) for x, y in zip(xs, ys))
+    if sxx == 0 or syy == 0:
+        return None
+    slope = sxy / sxx
+    return {"r": round(sxy / (sxx * syy) ** 0.5, 2), "slope": round(slope, 2), "intercept": round(my - slope * mx, 2),
+            "n": len(points), "wind_min": min(xs), "wind_max": max(xs)}
+
+
+def venue_key(doc: dict) -> str:
+    """Where a competition was shot. The weather lookup's resolved place, which has been checked
+    against every venue string, merges the spellings of one ground ("DDA YAMUNA SPORTS COMPLEX,
+    DELHI", "Yamuna Sports Complex, Surajmal Vihar, Delhi"); without it, the tidied venue text."""
+    if doc["weather"] and doc["weather"].get("place"):
+        return doc["weather"]["place"]
+    text = (doc["venue"] or "Unknown venue").strip()
+    text = text[3:] if text.lower().startswith("at ") else text
+    return ", ".join(part.strip() for part in text.split(",") if part.strip())
+
+
+def _mean(values: list[float]) -> float | None:
+    return round(sum(values) / len(values), 1) if values else None
+
+
+def build_venues(docs: list[dict], cuts: list[float]) -> list[dict]:
+    """Every venue: its competitions, how tough it plays (the median of their day indices), and its weather."""
+    groups: dict[str, list[dict]] = defaultdict(list)
+    for d in docs:
+        groups[venue_key(d)].append(d)
+    out = []
+    for place, ds in groups.items():
+        ds.sort(key=lambda d: d["day"])
+        indices = [d["index"] for d in ds if d["index"] is not None]
+        wx = [d["weather"] for d in ds if d["weather"]]
+        typical = round(median(indices), 1) if indices else None
+        out.append({
+            "place": place, "competitions": len(ds), "first": ds[0]["day"], "last": ds[-1]["day"],
+            "index": typical, "band": band(typical, cuts), "measured": len(indices),
+            "toughest": min(indices) if indices else None, "kindest": max(indices) if indices else None,
+            "wind": _mean([w["wind"] for w in wx if w.get("wind") is not None]),
+            "gust": max((w["gust"] for w in wx if w.get("gust") is not None), default=None),
+            "temperature": _mean([w["temperature"] for w in wx if w.get("temperature") is not None]),
+            "rain": round(sum(w.get("rain") or 0 for w in wx), 1) if wx else None,
+            "squad_medals": {m: sum(d["squad_medals"][m] for d in ds) for m in ("gold", "silver", "bronze")},
+            "list": [{"id": d["id"], "name": d["name"], "day": d["day"], "index": d["index"], "band": d["band"]}
+                     for d in reversed(ds)],
+        })
+    out.sort(key=lambda v: (v["index"] is None, v["index"] if v["index"] is not None else 0, v["place"]))
+    return out

@@ -221,6 +221,19 @@ tr.squad-row td { background: color-mix(in srgb, var(--accent) 9%, transparent);
 .duo-raw { opacity: .3; }
 .duo-dot { cursor: pointer; stroke: var(--card); stroke-width: 1.5; }
 .duo-name { font-size: 12px; font-weight: 800; }
+/* Venues: the typical-day bars and the wind scatter */
+.venue-bars, .wind-scatter { width: 100%; min-width: 640px; height: auto; display: block; }
+.vb-name { fill: var(--card-ink); font-size: 12.5px; font-weight: 600; }
+.vb-val { fill: var(--card-ink); font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.vb-n { fill: var(--ink2); font-weight: 400; }
+.fit-line { stroke: var(--accent); stroke-width: 2; stroke-dasharray: 6 4; }
+:root[data-theme="light"] .fit-line { stroke: #0A1F4D; }
+.ws-dot { stroke: var(--card); stroke-width: 1.5; cursor: pointer; }
+.ws-dot:hover { stroke: var(--card-ink); stroke-width: 2.5; }
+.venue-list { margin-top: 4px; font-size: 12px; }
+.venue-list summary { cursor: pointer; color: var(--ink2); }
+.venue-list ul { margin: 4px 0 0; padding-left: 16px; }
+.venue-list li { margin: 3px 0; }
 /* A compact medal tally on one line: a medal dot, then the count */
 .mtally { display: flex; flex-wrap: nowrap; gap: 10px; margin-top: 3px; font-size: 12.5px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mtally span { display: inline-flex; align-items: center; gap: 4px; }
