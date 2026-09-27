@@ -1,13 +1,15 @@
 import { DASH, fmtArrow } from "../lib/format";
+import type { ArrowBenchmark } from "../types";
 
 const C = 100;
 const W = 18;
 const RINGS: [number, string][] = [[6, "#1C9BD8"], [7, "#E5322D"], [8, "#E5322D"], [9, "#FFD23F"], [10, "#FFD23F"]];
+const EDGE = RINGS.length * W;
 
 /** Places an average on the face: a ring's middle is its value, so 9.5 sits on the 9/10 line. */
 function Marker({ value, degrees, letter }: { value: number | null; degrees: number; letter: string }) {
   if (value === null) return null;
-  const r = Math.min(Math.max(0, (10.5 - value) * W), 5 * W);
+  const r = Math.min(Math.max(0, (10.5 - value) * W), EDGE);
   const a = (degrees * Math.PI) / 180;
   const x = C + r * Math.cos(a);
   const y = C + r * Math.sin(a);
@@ -28,8 +30,8 @@ function Entry({ letter, value, label }: { letter: string; value: number | null;
   );
 }
 
-export function ArrowTarget({ qual, roundRobin, matches, setOnly }: {
-  qual: number | null; roundRobin: number | null; matches: number | null; setOnly: number;
+export function ArrowTarget({ qual, roundRobin, matches, setOnly, benchmarks = [] }: {
+  qual: number | null; roundRobin: number | null; matches: number | null; setOnly: number; benchmarks?: ArrowBenchmark[];
 }) {
   return (
     <div className="tgt">
@@ -53,6 +55,18 @@ export function ArrowTarget({ qual, roundRobin, matches, setOnly }: {
             <b className="m" style={{ opacity: 0.35 }}>N</b>
             <span className="na"><strong>{DASH}</strong>
               {setOnly} match{setOnly === 1 ? "" : "es"} with set points only, so no arrow scores</span>
+          </div>
+        )}
+        {benchmarks.length > 0 && (
+          <div className="bench-list">
+            <div className="bench-h">Medallists' arrows at the championship</div>
+            {benchmarks.map((b) => (
+              <div key={b.short} className={`bench-row ${b.olympic ? "og" : "wc"}`}
+                title={b.medallists.map((m) => `${m.medal} ${m.name}: Q ${fmtArrow(m.qual)} · E ${fmtArrow(m.elim)}`).join("\n")}>
+                <b className="bench-swatch">{b.short}</b>
+                <span>{b.label}<br /><strong>Q {fmtArrow(b.qual)}</strong> · <strong>E {fmtArrow(b.elim)}</strong></span>
+              </div>
+            ))}
           </div>
         )}
       </div>

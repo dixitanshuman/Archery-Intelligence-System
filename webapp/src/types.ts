@@ -107,6 +107,12 @@ export interface ArcherCategory {
   age_curve?: { curve: AgePoint[]; points: { age: number; score: number }[] } | null;
 }
 export interface AgePoint { age: number; score: number; n: number }
+/** Page "arrow-benchmarks": per event, each championship's medallists' arrow averages there. */
+export interface ArrowBenchmark {
+  short: "OG" | "WC"; olympic: boolean; label: string; year: number; qual: number | null; elim: number | null;
+  medallists: { name: string; medal: string; qual: number | null; elim: number | null }[];
+}
+export type ArrowBenchmarksDoc = Record<string, ArrowBenchmark[]>;
 /** Page "champions": each Olympic-distance event's latest medallists and their age curves. */
 export type ChampionsDoc = Record<string, {
   source: string; year: number; olympic: boolean;

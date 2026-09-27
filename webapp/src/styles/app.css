@@ -179,6 +179,14 @@ tr.squad-row td { background: color-mix(in srgb, var(--accent) 9%, transparent);
 .up { color: #2E9E5B; } .down { color: #E5533D; }
 :root[data-theme="light"] .up { color: #1E7A45; }
 @media (max-width: 720px) { .wx { grid-template-columns: repeat(2, 1fr); } .ce-podium { margin-left: 0; } }
+/* Arrow-average benchmarks: the medallists' values beside the target */
+.bench-list { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+.bench-h { font-size: 10.5px; text-transform: uppercase; letter-spacing: .1em; color: var(--ink2); margin-bottom: 4px; }
+.bench-row { display: flex; align-items: flex-start; gap: 8px; font-size: 12px; color: var(--ink2); margin: 4px 0; cursor: help; }
+.bench-row strong { color: var(--card-ink); font-variant-numeric: tabular-nums; }
+.bench-swatch { flex: none; font-size: 9px; font-weight: 800; padding: 2px 6px; border-radius: 999px; margin-top: 1px; }
+.bench-row.og .bench-swatch { background: #0B0F1A; color: #F5C518; border: 1px solid #F5C518; }
+.bench-row.wc .bench-swatch { background: #FFFFFF; color: #0B0F1A; border: 1px solid #0B0F1A; }
 /* Age and the champions */
 .age-wrap { position: relative; }
 .age-chart { width: 100%; min-width: 600px; height: auto; display: block; }
@@ -364,6 +372,10 @@ tr.squad-row td { background: color-mix(in srgb, var(--accent) 9%, transparent);
 .row1 { padding: 14px 24px 0; }
 .card { padding: 16px 18px; min-width: 0; }
 :root[data-theme="light"] .card { border: 0; clip-path: polygon(0 0, calc(100% - 20px) 0, 100% 20px, 100% 100%, 0 100%); }
+/* A card holding a search keeps its suggestions visible: the cut corner would clip the list below it. */
+:root[data-theme="light"] .card:has(.search) { clip-path: none; }
+.card .search input { color: var(--card-ink); background: var(--field); border-color: var(--line); }
+.card .search input::placeholder { color: var(--ink2); }
 .card h3 { margin: 0 0 4px; font-family: var(--disp); text-transform: uppercase; letter-spacing: .06em; font-size: 18px; }
 :root[data-theme="night"] .card h3 { font-weight: 800; font-style: italic; }
 :root[data-theme="light"] .card h3 { border-left: 5px solid #FFD200; padding-left: 10px; font-weight: 800; }

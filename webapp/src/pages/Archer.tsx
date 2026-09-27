@@ -17,7 +17,7 @@ import { StatTile } from "../components/StatTile";
 import { useDoc } from "../lib/api";
 import { DASH, fmtArrow, fmtDate, fmtGap, fmtPct, fmtScore, ordinal } from "../lib/format";
 import type { MethodId } from "../lib/method";
-import type { ArcherDoc, ChampionsDoc } from "../types";
+import type { ArcherDoc, ArrowBenchmarksDoc, ChampionsDoc } from "../types";
 import { AgeCurve } from "../charts/AgeCurve";
 import { NotFound } from "./NotFound";
 
@@ -36,6 +36,7 @@ export function Archer() {
   const [params, setParams] = useSearchParams();
   const { data, error, loading } = useDoc<ArcherDoc>("archer", aai);
   const champions = useDoc<ChampionsDoc>("page", "champions");
+  const arrowBench = useDoc<ArrowBenchmarksDoc>("page", "arrow-benchmarks");
 
   if (loading) return <div className="loading">Loading the archer…</div>;
   if (error === "not_found") return <NotFound />;
@@ -189,7 +190,8 @@ export function Archer() {
           <h3>Arrow average<Info id="arrow-average" /></h3>
           <p className="sub">Where the average arrow lands, by stage</p>
           <ArrowTarget qual={stats?.qual_arrow_avg?.value ?? null} roundRobin={rr?.arrow_avg?.value ?? null}
-            matches={e?.arrow_avg?.value ?? null} setOnly={e?.set_points_only ?? 0} />
+            matches={e?.arrow_avg?.value ?? null} setOnly={e?.set_points_only ?? 0}
+            benchmarks={arrowBench.data?.[category.key] ?? []} />
         </div>
       </section>
 

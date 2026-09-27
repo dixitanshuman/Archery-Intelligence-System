@@ -22,6 +22,26 @@ SCORES = [{"wa_athlete_id": "1", "day": date(2017, 7, 1), "total": 680}, {"wa_at
           {"wa_athlete_id": "3", "day": date(2019, 7, 1), "total": 700}]
 
 
+def bench(level, comp, medal, name, qual, points, arrows, bow="Recurve", gender="Male", distance=70):
+    return {"competition": comp, "level": level, "start_date": date(2024, 7, 25), "bow": bow, "gender": gender,
+            "distance_m": distance, "medal": medal, "name": name, "qual": qual, "points": points, "arrows": arrows}
+
+
+def test_arrow_benchmarks_pool_each_championship_s_medallists_olympics_first():
+    from webapp_publisher.documents.champions import build_arrow_benchmarks
+    rows = [bench("World Championships", "Gwangju 2025", "Gold", "T", 691, 682, 72),
+            bench("Olympic Games", "Paris 2024", "Silver", "E", 677, 714, 75),
+            bench("Olympic Games", "Paris 2024", "Gold", "K", 686, 719, 75),
+            bench("Olympic Games", "Paris 2024", "Bronze", "L", 681, 666, 69),
+            bench("World Championships", "Gwangju 2025", "Gold", "G", 713, 743, 75, bow="Compound", distance=50)]
+    b = build_arrow_benchmarks(rows)
+    og, wc = b["RM70"]
+    assert (og["short"], og["label"], og["qual"], og["elim"]) == ("OG", "Paris 2024 medallists", 9.46, 9.58)
+    assert [m["name"] for m in og["medallists"]] == ["K", "E", "L"] and og["medallists"][0]["qual"] == 9.53
+    assert (wc["short"], wc["qual"], wc["elim"]) == ("WC", 9.6, 9.47)
+    assert [x["short"] for x in b["CM50"]] == ["WC"]
+
+
 def test_scores_are_averaged_per_year_of_age():
     bins = age_bins([(25.0, 680.0), (25.5, 690.0), (27.0, 700.0)])
     assert bins == [{"age": 25.25, "score": 685.0, "n": 2}, {"age": 27.0, "score": 700.0, "n": 1}]

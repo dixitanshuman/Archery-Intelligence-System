@@ -81,6 +81,68 @@ def build_champions(medallists: list[dict], scores: list[dict]) -> dict:
     return out
 
 
+#: Each medallist's qualification total and elimination arrow points at the championship where
+#: they won it: the latest Olympic Games (recurve) and the latest senior World Championships.
+ARROW_BENCHMARKS_SQL = """
+    with medal_events as (
+        select distinct on (e.bow_style, e.gender, c.level) e.wa_event_id, c.name as competition, c.level,
+               c.start_date, e.bow_style::text as bow, e.gender::text as gender, e.distance_m
+        from wa_events e join wa_competitions c using (wa_competition_id)
+        where (e.age_level is null or e.age_level ilike 'senior%%')
+          and ((c.level = 'Olympic Games' and e.bow_style = 'Recurve' and e.distance_m = 70)
+               or (c.level = 'World Championships' and c.name not ilike '%%youth%%'
+                   and ((e.bow_style = 'Recurve' and e.distance_m = 70) or (e.bow_style = 'Compound' and e.distance_m = 50))))
+          and exists (select 1 from wa_final_ranks f where f.wa_event_id = e.wa_event_id and f.medal is not null)
+        order by e.bow_style, e.gender, c.level, c.start_date desc
+    )
+    select me.competition, me.level, me.start_date, me.bow, me.gender, me.distance_m, f.medal, w.name,
+           (select q.total from wa_qualification q
+             where q.wa_event_id = me.wa_event_id and q.wa_athlete_id = f.wa_athlete_id) as qual,
+           (select sum(a.arrow_value) from wa_match_arrows a join wa_elimination_matches x using (wa_match_id)
+             where x.wa_event_id = me.wa_event_id and a.wa_athlete_id = f.wa_athlete_id and not a.is_shoot_off) as points,
+           (select count(*) from wa_match_arrows a join wa_elimination_matches x using (wa_match_id)
+             where x.wa_event_id = me.wa_event_id and a.wa_athlete_id = f.wa_athlete_id and not a.is_shoot_off) as arrows
+    from medal_events me
+    join wa_final_ranks f using (wa_event_id)
+    join wa_athletes w using (wa_athlete_id)
+    where f.medal is not null
+"""
+QUAL_ARROWS = 72
+
+
+def build_arrow_benchmarks(rows: list[dict]) -> dict[str, list[dict]]:
+    """Per event: each championship's medallists' qualification arrow average (their totals over
+    72 arrows each) and elimination arrow average (all their match arrows, shoot-offs excluded)."""
+    groups: dict[tuple[str, str], list[dict]] = defaultdict(list)
+    for r in rows:
+        key = category_key(r["bow"], r["gender"], r["distance_m"])
+        if key in AGE_CURVE_EVENTS:
+            groups[(key, r["level"])].append(r)
+    out: dict[str, list[dict]] = defaultdict(list)
+    for (key, level), rs in groups.items():
+        quals = [r["qual"] for r in rs if r["qual"]]
+        points = sum(r["points"] or 0 for r in rs)
+        arrows = sum(r["arrows"] or 0 for r in rs)
+        olympic = level == "Olympic Games"
+        out[key].append({
+            "short": "OG" if olympic else "WC", "olympic": olympic,
+            "label": f"{rs[0]['competition']} medallists", "year": rs[0]["start_date"].year,
+            "qual": round(sum(quals) / (QUAL_ARROWS * len(quals)), 2) if quals else None,
+            "elim": round(points / arrows, 2) if arrows else None,
+            "medallists": [{"name": r["name"], "medal": r["medal"],
+                            "qual": round(r["qual"] / QUAL_ARROWS, 2) if r["qual"] else None,
+                            "elim": round(r["points"] / r["arrows"], 2) if r["arrows"] else None}
+                           for r in sorted(rs, key=lambda r: _MEDAL_ORDER.get(r["medal"], 9))],
+        })
+    for key in out:
+        out[key].sort(key=lambda b: not b["olympic"])       # the Olympics first
+    return dict(out)
+
+
+def load_arrow_benchmarks() -> dict[str, list[dict]]:
+    return build_arrow_benchmarks(fetch_all(ARROW_BENCHMARKS_SQL))
+
+
 def load_champions() -> dict:
     medallists = fetch_all(MEDALLISTS_SQL)
     scores = []

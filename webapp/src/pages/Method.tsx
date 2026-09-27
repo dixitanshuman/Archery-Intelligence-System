@@ -169,6 +169,12 @@ export function Method() {
               <li><b>Round robin</b>: worked out the same way from selection-trial round-robin matches.</li>
             </ul>
             <p>The target places each average on a 10-ring face, so the three stages can be compared by eye.</p>
+            <p>
+              Beside it, for recurve at 70 m and compound at 50 m, are the <b>medallists' arrows at the championship</b>: the
+              latest Olympic Games (recurve only; compound joins in 2028) and the latest senior World Championships. Q is their
+              ranking-round total over 72 arrows, E all their match arrows over the arrows shot, shoot-offs left out. Hover a row
+              to see each medallist's own numbers.
+            </p>
           </Section>
           <Section id="score-history" target={target} where="the archer page's Score chart and Compare's Score history">
             <p>
