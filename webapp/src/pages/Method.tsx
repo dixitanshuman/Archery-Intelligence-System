@@ -454,6 +454,15 @@ export function Method() {
               their own two-year level right now. The boards are rebuilt whenever new results are published.
             </p>
           </Section>
+          <Section id="squad-range" target={target} where="the top of the Squad page">
+            <p>
+              The squad laid out as a line-up on an archery range, one lane per event. Archery's team events are three archers,
+              so each lane fields the three best-rated squad members in that event as its team, the first marked Lead; a lane
+              with fewer shows open spots. The team rating is the mean of its three ratings, and the overall squad rating the
+              mean of every archer on the line. Anyone not in a team sits in reserve at their main event. An archer can hold a
+              place in two lanes, say at 60 m and 70 m, and counts once in the overall.
+            </p>
+          </Section>
           <Section id="watch" target={target} where="the top of the Squad page">
             <p>What a coach should look at first, across the squad's six events. It is rebuilt every time new results are published.</p>
             <ul>

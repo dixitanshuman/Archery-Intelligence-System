@@ -163,6 +163,7 @@ export interface SquadDoc {
   members: SquadMember[];
   events?: SquadEvent[];
   watch?: WatchList;
+  lineup?: Lineup;
   no_results?: { id: string; name: string }[];
   roster?: number;
   latest: { competition: string; competition_id: string; day: string;
@@ -196,6 +197,11 @@ export interface PlayerCardRow {
   best: number | null; arrow: number | null; win: number | null;
 }
 export interface CardsDoc { cards: PlayerCardRow[]; tiers: { from: number; tier: string }[] }
+/** The squad on the range: each event's team of three, reserves, and the overall rating. */
+export interface Lineup {
+  lanes: { key: string; label: string; distance: number; team: PlayerCardRow[]; open: number; depth: number; team_rating: number | null }[];
+  reserves: PlayerCardRow[]; unrated: string[]; team_size: number; overall: number | null; on_line: number; members: number;
+}
 /** The medal race: one frame per medal-awarding competition, the running table after it. */
 export interface RaceRow { id: string; gold: number; silver: number; bronze: number; total: number }
 export interface RaceFrame {

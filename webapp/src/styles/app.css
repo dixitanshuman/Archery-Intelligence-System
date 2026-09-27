@@ -414,6 +414,65 @@ tr.squad-row td { background: color-mix(in srgb, var(--accent) 9%, transparent);
   .pc-stat { padding: 0 4px; gap: 3px; } .pc-stat:nth-child(even) { padding-left: 8px; }
   .pc-stat b { font-size: 14px; min-width: 26px; } .pc-stat em { font-size: 12px; }
 }
+/* Mini cards: the line-up's card, same metal and blue, rating/event/crest over a name */
+.pcard.mini { width: 90px; height: auto; padding: 3px; }
+.pcard.mini:hover, .pcard.mini:focus-visible { transform: translateY(-4px) scale(1.06); }
+.pcard.mini .pc-body { display: flex; flex-direction: column; align-items: stretch; padding: 7px 7px 20px; min-height: 124px; }
+.mc-top { position: relative; z-index: 1; display: flex; justify-content: space-between; align-items: flex-start; }
+.mc-rate { display: flex; flex-direction: column; align-items: center; line-height: 1; }
+.pcard.mini .pc-overall { font-size: 26px; }
+.pcard.mini .pc-pos { font-size: 10px; padding-bottom: 2px; border: 0; margin: 0; }
+.pcard.mini .pc-club { width: 22px; height: 22px; padding: 1px; box-shadow: 0 0 0 1.5px var(--hi), 0 2px 5px rgba(0,0,0,.4); }
+.mc-fig { position: absolute; right: 2px; top: 22px; width: 52px; height: 56px; z-index: 0; opacity: .8; }
+.mc-name { position: relative; z-index: 1; margin-top: auto; padding-top: 30px; font-family: var(--disp); font-size: 11.5px; font-weight: 800;
+  text-transform: uppercase; text-align: center; line-height: 1.05; letter-spacing: .02em; text-shadow: 0 1px 4px rgba(0,0,0,.5);
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.mc-role { position: relative; z-index: 1; align-self: center; margin-top: 3px; font-size: 8.5px; font-weight: 800; letter-spacing: .12em;
+  text-transform: uppercase; color: #111; background: var(--hi); border-radius: 999px; padding: 1px 6px; }
+/* The squad on the range: a mown field, lanes to target butts, the shooting line, reserves on the bench */
+.range-card { overflow: hidden; }
+.range { display: flex; flex-direction: column; gap: 10px; }
+.rg-hud { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.rg-panel { background: color-mix(in srgb, var(--field) 85%, transparent); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; min-width: 190px; }
+.rg-k { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--ink2); margin-bottom: 4px; }
+.rg-k .vbf-mark { margin: 0; }
+.rg-line { display: flex; justify-content: space-between; font-size: 13px; gap: 20px; }
+.rg-line b { font-variant-numeric: tabular-nums; }
+.rg-overall { text-align: right; }
+.rg-overall .rg-k { justify-content: flex-end; }
+.rg-overall strong { display: block; font-family: var(--num); font-size: 34px; line-height: 1; color: var(--accent); }
+:root[data-theme="light"] .rg-overall strong { color: #0A1F4D; }
+.rg-overall span { font-size: 11.5px; color: var(--ink2); }
+.rg-field-wrap { position: relative; overflow-x: auto; border-radius: 12px;
+  background:
+    linear-gradient(180deg, rgba(0,0,0,.28) 0%, transparent 22%, transparent 78%, rgba(0,0,0,.25) 100%),
+    repeating-linear-gradient(180deg, #3C8D3F 0 46px, #347F37 46px 92px); }
+.rg-field { display: grid; min-width: 1300px; }
+.rg-lane { position: relative; display: flex; flex-direction: column; align-items: center; padding: 10px 8px 104px;
+  border-left: 2px solid rgba(255,255,255,.55); }
+.rg-lane:first-child { border-left: 0; }
+.rg-end { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.rg-butt { width: 54px; height: 62px; filter: drop-shadow(0 4px 4px rgba(0,0,0,.35)); }
+.rg-dist { font-family: var(--disp); font-size: 22px; font-weight: 800; color: rgba(255,255,255,.75); letter-spacing: .04em;
+  text-shadow: 0 1px 0 rgba(0,0,0,.25); }
+.rg-team { display: grid; grid-template-columns: repeat(2, auto); grid-template-areas: "a a" "b c"; justify-items: center; gap: 10px 8px; margin-top: 8px; }
+.rg-slot.s0 { grid-area: a; } .rg-slot.s1 { grid-area: b; } .rg-slot.s2 { grid-area: c; }
+.rg-slot { filter: drop-shadow(0 6px 10px rgba(0,0,0,.4)); }
+.rg-open { display: grid; place-items: center; width: 90px; height: 130px; border: 2px dashed rgba(255,255,255,.55); border-radius: 12px 12px 18px 18px;
+  color: rgba(255,255,255,.8); font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; background: rgba(255,255,255,.06); }
+.rg-foot { position: absolute; bottom: 12px; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; z-index: 2; }
+.rg-event { font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #FFFFFF; text-shadow: 0 1px 3px rgba(0,0,0,.5); }
+.rg-team-rating { font-size: 12px; color: #FFFFFF; background: rgba(8,20,66,.85); border: 1px solid rgba(255,217,90,.7); border-radius: 999px; padding: 2px 10px; }
+.rg-team-rating b { color: #FFD95A; font-family: var(--num); }
+.rg-depth { font-size: 10.5px; color: rgba(255,255,255,.8); }
+.rg-shooting-line { position: absolute; left: 0; right: 0; bottom: 84px; height: 3px; background: #FFFFFF; opacity: .9; min-width: 1300px; }
+.rg-shooting-line span { position: absolute; right: 10px; top: -17px; font-size: 10px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: #FFFFFF; opacity: .85; }
+.rg-bench { display: flex; align-items: stretch; gap: 10px; background: color-mix(in srgb, var(--field) 85%, transparent); border: 1px solid var(--line);
+  border-radius: 12px; padding: 10px; }
+.rg-bench-k { writing-mode: vertical-rl; transform: rotate(180deg); font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase;
+  color: var(--ink2); text-align: center; border-left: 1px solid var(--line); padding-left: 6px; }
+.rg-bench-row { display: flex; gap: 10px; overflow-x: auto; padding: 4px 2px 6px; }
+.rg-unrated { margin: 0; }
 /* The theme switch: Light | an arrow whose target slides to the chosen side | Night */
 .tswitch { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--chip-line); border-radius: 999px; padding: 3px 8px; }
 .ts-side { background: none; border: 0; padding: 3px 4px; font: inherit; font-size: 12px; color: var(--ink2); cursor: pointer; white-space: nowrap; }

@@ -1,5 +1,6 @@
 import { Info } from "../components/Info";
 import { EventBoards } from "../components/EventBoards";
+import { SquadRange } from "../components/SquadRange";
 import { WatchList } from "../components/WatchList";
 import { VbfMark } from "../components/VbfMark";
 import { Link } from "react-router";
@@ -25,6 +26,15 @@ export function Squad() {
           <p>No results on record yet: {data.no_results!.map((p) => `${p.name} (${p.id})`).join(", ")}.</p>
         )}
       </section>
+      {data.lineup && (
+        <section className="row1">
+          <div className="card range-card">
+            <h3>The squad on the range<Info id="squad-range" /></h3>
+            <p className="sub">Each event's best three on the line, as its team · the rest in reserve · rebuilt with every new competition</p>
+            <SquadRange lineup={data.lineup} />
+          </div>
+        </section>
+      )}
       {data.watch && (
         <section className="row1">
           <div className="card">

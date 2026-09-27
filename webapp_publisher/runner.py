@@ -26,6 +26,7 @@ from webapp_publisher.documents.home import build_home, load_latest
 from webapp_publisher.documents.leaderboard import (active_filters, build_leaderboards,
                                                      leaderboard_index)
 from webapp_publisher.documents.medal_race import build_races, load_medals
+from webapp_publisher.documents.lineup import build_lineup
 from webapp_publisher.documents.method import build_method
 from webapp_publisher.documents.search import build_search_index
 from webapp_publisher.documents.squad import build_squad
@@ -141,6 +142,7 @@ def build_documents(today: date) -> tuple[list[Document], dict, set[tuple[str, s
     unrecorded = load_people(vbf - set(people))
     squad = build_squad(archer_docs, boards, [{"id": p.aai_id, "name": p.name} for p in unrecorded.values()])
     squad["watch"] = build_watchlist(archer_docs, today)
+    squad["lineup"] = build_lineup(archer_docs, boards)
     documents.append(Document("page", "squad", "all", squad))
     documents.append(Document("page", "method", "all", build_method(lines)))
     documents.append(Document("page", "champions", "all", load_champions()))

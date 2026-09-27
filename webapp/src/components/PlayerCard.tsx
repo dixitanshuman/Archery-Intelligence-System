@@ -62,6 +62,28 @@ function Silhouette() {
   );
 }
 
+/** The small card a line-up uses: rating, event, crest and name, in the same metal and blue. */
+export function MiniCard({ c, role }: { c: PlayerCardRow; role?: string }) {
+  return (
+    <Link className={`pcard mini ${c.tier}`} to={`/archer/${c.id}?cat=${c.category}`}
+      aria-label={`${c.name}, rating ${fmtScore(c.rating)}, ${c.label}`} title={`${c.name} · ${c.label} · rating ${fmtScore(c.rating)}`}>
+      <span className="pc-body">
+        <span className="pc-rays" aria-hidden="true" />
+        <svg className="pc-trim" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+          <polygon points="9,1.6 91,1.6 97.6,5.6 97.6,90.4 50,98.2 2.4,90.4 2.4,5.6" vectorEffect="non-scaling-stroke" />
+        </svg>
+        <span className="mc-top">
+          <span className="mc-rate"><strong className="pc-overall">{c.overall}</strong><span className="pc-pos">{c.category}</span></span>
+          {c.vbf && <Club />}
+        </span>
+        <span className="mc-fig"><Silhouette /></span>
+        <span className="mc-name">{c.name}</span>
+        {role && <span className="mc-role">{role}</span>}
+      </span>
+    </Link>
+  );
+}
+
 /** A player card in the style of a team-of-the-year card: the rating large, the frame its world level. */
 export function PlayerCard({ c, onRemove }: { c: PlayerCardRow; onRemove?: () => void }) {
   const stats: [string, string, string][] = [
