@@ -2,7 +2,7 @@ import { useEffect, type ReactNode } from "react";
 import { Link, useLocation } from "react-router";
 import { FILTER_LABELS } from "../../netlify/lib/filters";
 import { useDoc } from "../lib/api";
-import { fmtScore } from "../lib/format";
+import { fmtGap, fmtScore } from "../lib/format";
 import { METHOD_GROUPS, methodTitle, type MethodId } from "../lib/method";
 import type { MethodDoc } from "../types";
 
@@ -407,6 +407,18 @@ export function Method() {
               and red below. The arrow is their rating's Form points against their Average points: ▲ means they are shooting above
               their own two-year level right now. The boards are rebuilt whenever new results are published.
             </p>
+          </Section>
+          <Section id="watch" target={target} where="the top of the Squad page">
+            <p>What a coach should look at first, across the squad's six events. It is rebuilt every time new results are published.</p>
+            <ul>
+              <li><b>▼ Dipping</b>: the rating's Form points {fmtGap(c.watch_dip)} or lower against its Average points: shooting
+                below their own two-year level right now.</li>
+              <li><b>⏸ Absent</b>: no competition of any kind for {c.watch_inactive_days} days or more.</li>
+              <li><b>★ Personal best</b>: their best score ever, set in the last {c.watch_pb_days} days, once they have
+                {" "}{c.watch_pb_min} or more competitions behind it.</li>
+              <li><b>◎ Within reach</b>: a rating up to {c.watch_near} points short of the next world level (50, 75 or 90).</li>
+              <li><b>▲ In form</b>: Form points {fmtGap(c.watch_in_form)} or more against their Average points.</li>
+            </ul>
           </Section>
           <Section id="talent" target={target} where="Talent ID">
             <p>

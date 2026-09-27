@@ -1,5 +1,6 @@
 import { Info } from "../components/Info";
 import { EventBoards } from "../components/EventBoards";
+import { WatchList } from "../components/WatchList";
 import { VbfMark } from "../components/VbfMark";
 import { Link } from "react-router";
 import { useDoc } from "../lib/api";
@@ -24,6 +25,15 @@ export function Squad() {
           <p>No results on record yet: {data.no_results!.map((p) => `${p.name} (${p.id})`).join(", ")}.</p>
         )}
       </section>
+      {data.watch && (
+        <section className="row1">
+          <div className="card">
+            <h3>Watch-list<Info id="watch" /></h3>
+            <p className="sub">What to look at first · rebuilt with every new competition</p>
+            <WatchList watch={data.watch} />
+          </div>
+        </section>
+      )}
       {data.events && data.events.length > 0 && (
         <section className="row1">
           <div className="card">

@@ -10,7 +10,7 @@ from __future__ import annotations
 from analysis.scoring import BEST_N, LATEST_N, RECENT_YEARS
 from webapp_publisher import conditions, facts, stats
 from webapp_publisher.context import WorldLines
-from webapp_publisher.documents import home, talent
+from webapp_publisher.documents import home, talent, watchlist
 from webapp_publisher.rating import MIN_COMPETITIONS_RANKED
 from webapp_publisher.standing import BIN
 
@@ -37,6 +37,9 @@ def constants() -> dict[str, int | float]:
         "day_min_measured": conditions.MIN_MEASURED,
         "band_very_tough": conditions.BAND_CUTS[0], "band_tough": conditions.BAND_CUTS[1],
         "band_kind": conditions.BAND_CUTS[2], "band_very_kind": conditions.BAND_CUTS[3],
+        # the squad watch-list
+        "watch_dip": watchlist.DIP, "watch_in_form": watchlist.IN_FORM, "watch_inactive_days": watchlist.INACTIVE_DAYS,
+        "watch_near": watchlist.NEAR, "watch_pb_days": watchlist.PB_DAYS, "watch_pb_min": watchlist.PB_MIN_COMPETITIONS,
         # talent ID
         "talent_under": talent.MAX_AGE + 1, "talent_world": talent.WORLD_LEVEL, "talent_min_peers": talent.MIN_PEERS,
         "talent_top_share": round(100 - talent.TOP_FOR_AGE, 1), "talent_rising": talent.RISING_PER_YEAR,

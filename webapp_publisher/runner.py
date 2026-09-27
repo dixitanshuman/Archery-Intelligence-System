@@ -28,6 +28,7 @@ from webapp_publisher.documents.method import build_method
 from webapp_publisher.documents.search import build_search_index
 from webapp_publisher.documents.squad import build_squad
 from webapp_publisher.documents.talent import build_talent
+from webapp_publisher.documents.watchlist import build_watchlist
 from webapp_publisher.facts import load_facts
 from webapp_publisher.rating import ratings_from_pipeline, run_pipeline
 from webapp_publisher.standing import build_standings
@@ -136,8 +137,9 @@ def build_documents(today: date) -> tuple[list[Document], dict, set[tuple[str, s
     latest, podium_rows = load_latest()
     documents.append(Document("page", "home", "all", build_home(latest, podium_rows, boards, ratings, vbf)))
     unrecorded = load_people(vbf - set(people))
-    documents.append(Document("page", "squad", "all", build_squad(
-        archer_docs, boards, [{"id": p.aai_id, "name": p.name} for p in unrecorded.values()])))
+    squad = build_squad(archer_docs, boards, [{"id": p.aai_id, "name": p.name} for p in unrecorded.values()])
+    squad["watch"] = build_watchlist(archer_docs, today)
+    documents.append(Document("page", "squad", "all", squad))
     documents.append(Document("page", "method", "all", build_method(lines)))
     talent = build_talent(archer_docs)
     documents.append(Document("page", "talent", "all", talent))

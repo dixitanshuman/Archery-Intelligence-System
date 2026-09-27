@@ -129,6 +129,16 @@ export interface SquadMember {
   form: { score: number | null; points: number | null } | null;
   last_competed: string | null; latest: ResultRow | null; others: string[];
 }
+/** The squad watch-list: what needs attention and what is good news. */
+export interface WatchItem {
+  kind: "dipping" | "inactive" | "pb" | "near_level" | "in_form"; id: string; name: string;
+  category: string | null; label: string | null; rise?: number; rating?: number; days?: number; last?: string;
+  score?: number; competition?: string; day?: string; level?: number; level_label?: string; short?: number;
+}
+export interface WatchList {
+  attention: WatchItem[]; good: WatchItem[];
+  thresholds: { dip: number; in_form: number; inactive_days: number; near: number; pb_days: number };
+}
 /** One of the six events on the squad board: its members best rated first, with the world level each reaches. */
 export interface SquadEvent {
   key: string; label: string;
@@ -138,6 +148,7 @@ export interface SquadEvent {
 export interface SquadDoc {
   members: SquadMember[];
   events?: SquadEvent[];
+  watch?: WatchList;
   no_results?: { id: string; name: string }[];
   roster?: number;
   latest: { competition: string; competition_id: string; day: string;

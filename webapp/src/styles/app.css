@@ -170,6 +170,25 @@ tr.squad-row td { background: color-mix(in srgb, var(--accent) 9%, transparent);
 .up { color: #2E9E5B; } .down { color: #E5533D; }
 :root[data-theme="light"] .up { color: #1E7A45; }
 @media (max-width: 720px) { .wx { grid-template-columns: repeat(2, 1fr); } .ce-podium { margin-left: 0; } }
+/* The squad watch-list */
+.watch { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 22px; }
+.watch-h { margin: 4px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .1em; }
+.watch-h.attention { color: #E5533D; }
+.watch-h.good { color: #2E9E5B; }
+:root[data-theme="light"] .watch-h.good { color: #1E7A45; }
+.watch-list { list-style: none; margin: 0; padding: 0; }
+.watch-item { display: flex; gap: 10px; align-items: flex-start; padding: 7px 0; border-top: 1px solid var(--line); font-size: 13.5px; }
+.watch-item a { font-weight: 700; }
+.wi-icon { width: 24px; height: 24px; flex: none; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; }
+.watch-item.dipping .wi-icon { background: #E5533D; color: #fff; }
+.watch-item.inactive .wi-icon { background: #8B93A7; color: #fff; }
+.watch-item.pb .wi-icon { background: #F5C518; color: #2B2105; }
+.watch-item.near_level .wi-icon { background: #1E88E5; color: #fff; }
+.watch-item.in_form .wi-icon { background: #2E9E5B; color: #fff; }
+.wi-text { color: var(--ink2); font-size: 12.5px; }
+.wi-text b { color: var(--card-ink); }
+.watch-key { grid-column: 1 / -1; }
+@media (max-width: 720px) { .watch { grid-template-columns: 1fr; } }
 /* Talent ID: the map and the flags */
 .talent-map { width: 100%; min-width: 560px; height: auto; display: block; }
 .tm-level { stroke: var(--line); stroke-dasharray: 4 4; }
