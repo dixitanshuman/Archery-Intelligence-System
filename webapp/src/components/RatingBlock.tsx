@@ -20,7 +20,8 @@ export function RatingBlock({ rating }: { rating: Rating | null }) {
       <div className="rl">Rating · Final Points{rating.provisional ? " · provisional" : ""}<Info id="rating" /></div>
       <div className="rv">{fmtScore(rating.final_points)}</div>
       <div className="rs">
-        {worldLevel(rating.final_points)}<Info id="points" /> · {rating.competitions} competition{rating.competitions === 1 ? "" : "s"} in 2 years
+        <span className="rlevel">{worldLevel(rating.final_points)}<Info id="points" /></span>
+        <span>{rating.competitions} competition{rating.competitions === 1 ? "" : "s"} in 2 years</span>
       </div>
       {parts.map(([name, part]) => (
         <div className="pr" key={name}>
@@ -33,10 +34,7 @@ export function RatingBlock({ rating }: { rating: Rating | null }) {
         </div>
       ))}
       <div className="ticks">{ANCHORS.map((a) => <span key={a.at} style={{ left: `${a.at}%` }}>{a.label}</span>)}</div>
-      <div className="note">
-        The VBF rating, not the AAI ranking. It ignores the competition filter.
-        {rating.provisional ? " Provisional: fewer than 3 competitions." : ""}
-      </div>
+      {rating.provisional && <div className="note">Provisional: fewer than 3 competitions.</div>}
     </div>
   );
 }

@@ -244,7 +244,12 @@ tr.squad-row td { background: color-mix(in srgb, var(--accent) 9%, transparent);
 .rv { font-family: var(--num); font-size: 96px; line-height: .92; margin: 4px 0 2px; }
 :root[data-theme="night"] .rv { color: #FFC400; font-style: italic; font-weight: 800; text-shadow: 0 0 34px rgba(255,196,0,.35); }
 :root[data-theme="light"] .rv { font-weight: 800; }
-.rs { font-size: 13px; opacity: .8; margin-bottom: 10px; }
+.rs { font-size: 13px; margin-bottom: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.rs > span:not(.rlevel) { opacity: .8; }
+/* The inference the rating stands for ("Between world #8 and #3 level"): the line a coach reads first. */
+.rlevel { display: inline-flex; align-items: center; font-weight: 800; font-size: 14px; padding: 3px 10px; border-radius: 999px;
+  color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); }
+:root[data-theme="light"] .rlevel { color: #0A1F4D; background: #FFD200; border-color: #FFD200; }
 .pr { display: grid; grid-template-columns: 70px 1fr 44px; align-items: center; gap: 10px; font-size: 12.5px; margin-top: 8px; }
 .pr span { opacity: .75; }
 .pr em { font-style: normal; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
