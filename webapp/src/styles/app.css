@@ -170,6 +170,34 @@ tr.squad-row td { background: color-mix(in srgb, var(--accent) 9%, transparent);
 .up { color: #2E9E5B; } .down { color: #E5533D; }
 :root[data-theme="light"] .up { color: #1E7A45; }
 @media (max-width: 720px) { .wx { grid-template-columns: repeat(2, 1fr); } .ce-podium { margin-left: 0; } }
+/* Age and the champions */
+.age-wrap { position: relative; }
+.age-chart { width: 100%; min-width: 600px; height: auto; display: block; }
+.champ-line { fill: none; stroke-width: 2.2; stroke-dasharray: 6 4; opacity: .9; }
+.champ.gold .champ-line, .champ-key.gold i { stroke: #F5C518; background: #F5C518; }
+.champ.silver .champ-line, .champ-key.silver i { stroke: #C9CFD8; background: #C9CFD8; }
+.champ.bronze .champ-line, .champ-key.bronze i { stroke: #C9834C; background: #C9834C; }
+.champ.gold .champ-dot, .champ.gold .champ-name { fill: #F5C518; }
+.champ.silver .champ-dot, .champ.silver .champ-name { fill: #C9CFD8; }
+.champ.bronze .champ-dot, .champ.bronze .champ-name { fill: #C9834C; }
+:root[data-theme="light"] .champ.silver .champ-dot, :root[data-theme="light"] .champ.silver .champ-name { fill: #7D8796; }
+:root[data-theme="light"] .champ.silver .champ-line { stroke: #7D8796; }
+.champ-name, .me-name { font-size: 12px; font-weight: 800; }
+.champ-dot, .me-dot { cursor: pointer; stroke: var(--card); stroke-width: 1.5; }
+.me-line { fill: none; stroke: #E85838; stroke-width: 3.4; }
+.me-dot { fill: #E85838; }
+.me-name { fill: #E85838; }
+.me-raw { fill: #E85838; opacity: .28; }
+.age-legend { flex-wrap: wrap; gap: 6px 10px; }
+.age-legend .me-key i { background: #E85838 !important; }
+.champ-key { font: inherit; font-size: 12px; background: none; border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px;
+  color: var(--card-ink); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.champ-key i { width: 16px; height: 3px; display: inline-block; border-radius: 2px; }
+.champ-key[aria-pressed="false"] { opacity: .45; text-decoration: line-through; }
+/* A hover card shared by the charts */
+.chart-tip { position: absolute; transform: translate(12px, -110%); pointer-events: none; z-index: 5; white-space: nowrap;
+  background: var(--card); color: var(--card-ink); border: 1px solid var(--accent); border-radius: 10px; padding: 6px 10px;
+  font-size: 12.5px; font-weight: 600; box-shadow: 0 8px 22px rgba(0,0,0,.4); }
 /* The squad watch-list */
 .watch { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 22px; }
 .watch-h { margin: 4px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .1em; }
@@ -206,6 +234,30 @@ tr.squad-row td { background: color-mix(in srgb, var(--accent) 9%, transparent);
 .tflag.top_for_age { background: #F5C518; color: #2B2105; }
 .tflag.rising { background: #2E9E5B; color: #fff; }
 .pill.more { margin-top: 10px; }
+.tm-wrap { position: relative; }
+.tm-focus { fill: none; stroke: var(--accent); stroke-width: 2.5; animation: tm-pulse 1.2s ease-out infinite; }
+@keyframes tm-pulse { 0% { stroke-opacity: 1; } 100% { stroke-opacity: .25; } }
+.tm-card { position: absolute; z-index: 6; width: 260px; transform: translate(16px, -50%); pointer-events: none;
+  background: var(--card); color: var(--card-ink); border: 1px solid color-mix(in srgb, var(--accent) 70%, transparent);
+  border-radius: 14px; padding: 12px 14px 10px; box-shadow: 0 14px 34px rgba(0,0,0,.5); animation: tm-in .15s ease-out; }
+.tm-card.flip { transform: translate(calc(-100% - 16px), -50%); }
+@keyframes tm-in { from { opacity: 0; } }
+.tmc-head { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+.tmc-name { font-family: var(--disp); font-size: 19px; font-weight: 800; text-transform: uppercase; letter-spacing: .02em; line-height: 1.1;
+  display: flex; align-items: center; gap: 6px; }
+.tmc-sub { font-size: 11.5px; color: var(--ink2); margin-top: 3px; }
+.tmc-rating { display: flex; flex-direction: column; align-items: flex-end; line-height: 1; }
+.tmc-rating strong { font-family: var(--num); font-size: 30px; color: var(--accent); }
+:root[data-theme="light"] .tmc-rating strong { color: #0A1F4D; }
+.tmc-rating span { font-size: 10px; text-transform: uppercase; letter-spacing: .1em; color: var(--ink2); }
+.tmc-level { display: inline-block; margin: 8px 0 6px; font-size: 11.5px; font-weight: 800; padding: 2px 9px; border-radius: 999px;
+  color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+:root[data-theme="light"] .tmc-level { color: #0A1F4D; background: #FFD200; }
+.tmc-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; margin: 0; }
+.tmc-stats dt { font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: var(--ink2); }
+.tmc-stats dd { margin: 0; font-weight: 800; font-size: 14px; font-variant-numeric: tabular-nums; }
+.tmc-flags { margin-top: 8px; }
+.tmc-hint { margin-top: 6px; font-size: 10.5px; color: var(--ink2); }
 /* The theme switch: Light | an arrow whose target slides to the chosen side | Night */
 .tswitch { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--chip-line); border-radius: 999px; padding: 3px 8px; }
 .ts-side { background: none; border: 0; padding: 3px 4px; font: inherit; font-size: 12px; color: var(--ink2); cursor: pointer; white-space: nowrap; }
@@ -454,9 +506,9 @@ th[aria-sort="descending"] .sort::after { content: " ▼"; }
 .board-head h1.with-mark { display: flex; align-items: center; gap: 14px; }
 .board-head h1.with-mark .vbf-mark { margin-left: 0; }
 /* How we measure: the (i) link, and the page it opens */
-.info { display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; margin-left: 6px; border-radius: 50%;
-  border: 1px solid currentColor; font: italic 700 10px/1 Georgia, "Times New Roman", serif; text-transform: none; letter-spacing: 0;
-  text-decoration: none; color: var(--ink2); vertical-align: 2px; flex: none; opacity: .8; }
+.info { display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; margin-left: 6px;
+  border-radius: 50%; text-decoration: none; color: var(--ink2); vertical-align: -2px; flex: none; opacity: .85; line-height: 0; }
+.info svg { display: block; width: 15px; height: 15px; }
 .card a.info, .kpi a.info { color: var(--ink2); }
 .info:hover, .info:focus-visible { color: var(--accent); opacity: 1; }
 :root[data-theme="light"] .rating .info { color: #0A1F4D; }

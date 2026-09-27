@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router";
 import { Info } from "../components/Info";
 import { VbfMark } from "../components/VbfMark";
 import { useDoc } from "../lib/api";
-import { DASH, fmtGap, fmtScore, ordinal } from "../lib/format";
+import { DASH, fmtGap, fmtScore, ordinal, worldLevel } from "../lib/format";
 import type { TalentDoc, TalentFlag, TalentRow } from "../types";
 
 const EVENTS = [["all", "All events"], ["RM70", "RM 70"], ["RM60", "RM 60"], ["RW70", "RW 70"], ["RW60", "RW 60"], ["CM50", "CM"], ["CW50", "CW"]] as const;
@@ -32,9 +32,43 @@ function jitter(id: string): number {
   return (h % 1000) / 1000 - 0.5;
 }
 
+/** The card that follows the pointer over the map: who, how good for their age, how fast they're rising. */
+function HoverCard({ r, x, y, flip }: { r: TalentRow; x: number; y: number; flip: boolean }) {
+  return (
+    <div className={`tm-card${flip ? " flip" : ""}`} style={{ left: x, top: y }} role="tooltip">
+      <div className="tmc-head">
+        <div>
+          <div className="tmc-name">{r.name}{r.vbf && <VbfMark size={16} />}</div>
+          <div className="tmc-sub">{r.age} years{r.state ? ` · ${r.state}` : ""} · {r.label}</div>
+        </div>
+        <div className="tmc-rating"><strong>{fmtScore(r.rating)}</strong><span>rating</span></div>
+      </div>
+      <div className="tmc-level">{worldLevel(r.rating)}</div>
+      <dl className="tmc-stats">
+        <div><dt>For their age</dt><dd>{r.age_rank !== null ? `${ordinal(r.age_rank)} of ${r.peers}` : DASH}</dd></div>
+        <div><dt>Best · 12 mo</dt><dd>{fmtScore(r.best)}</dd></div>
+        <div><dt>Trend</dt><dd className={r.trend !== null && r.trend > 0 ? "up" : r.trend !== null && r.trend < 0 ? "down" : ""}>
+          {r.trend !== null ? `${fmtGap(r.trend)}/yr` : DASH}</dd></div>
+        <div><dt>Form</dt><dd className={r.rise !== null && r.rise > 0 ? "up" : r.rise !== null && r.rise < 0 ? "down" : ""}>
+          {r.rise !== null ? `${r.rise > 0 ? "▲" : r.rise < 0 ? "▼" : "▬"} ${fmtGap(r.rise)}` : DASH}</dd></div>
+      </dl>
+      {r.flags.length > 0 && <div className="tmc-flags">{r.flags.map((f) => <span key={f} className={`tflag ${f}`}>{FLAG_LABEL[f]}</span>)}</div>}
+      <div className="tmc-hint">Click to open their page</div>
+    </div>
+  );
+}
+
 function TalentMap({ rows }: { rows: TalentRow[] }) {
   const navigate = useNavigate();
+  const [hover, setHover] = useState<{ r: TalentRow; x: number; y: number; flip: boolean } | null>(null);
   if (rows.length === 0) return <p className="empty">No archer matches these filters.</p>;
+  const pointAt = (e: React.MouseEvent, r: TalentRow) => {
+    // The card sits in the map's frame (outside its scroller, which would clip it) and stays within it.
+    const box = (e.currentTarget as SVGElement).ownerSVGElement!.parentElement!.parentElement!.getBoundingClientRect();
+    const x = e.clientX - box.left;
+    const y = Math.min(Math.max(e.clientY - box.top, 115), Math.max(box.height - 115, 115));
+    setHover({ r, x, y, flip: x > box.width * 0.62 });
+  };
   const ages = rows.map((r) => r.age);
   const lo = Math.min(...ages) - 0.5, hi = Math.max(...ages) + 0.5;
   const W = 900, H = 320, L = 36, B = 26;
@@ -45,7 +79,8 @@ function TalentMap({ rows }: { rows: TalentRow[] }) {
   const cls = (r: TalentRow) => (r.flags.includes("rising") && r.flags.includes("top_for_age") ? "both"
     : r.flags.includes("top_for_age") ? "top" : r.flags.includes("rising") ? "rising" : "plain");
   return (
-    <div className="chart-wrap">
+    <div className="tm-wrap" onMouseLeave={() => setHover(null)}>
+      <div className="chart-wrap">
       <svg className="talent-map" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Talent map: rating against age">
         {[50, 75, 90].map((v) => (
           <g key={v}>
@@ -57,11 +92,16 @@ function TalentMap({ rows }: { rows: TalentRow[] }) {
         {ticks.map((a) => <text key={a} x={L + ((a - lo) / (hi - lo)) * (W - L - 10)} y={H - 6} textAnchor="middle" className="tc-label">{a}</text>)}
         {[...rows].sort((a, b) => a.flags.length - b.flags.length).map((r) => (
           <circle key={`${r.id}:${r.category}`} cx={x(r)} cy={y(r.rating)} r={r.flags.length ? 5 : 3.2}
-            className={`tm-dot ${cls(r)}${r.vbf ? " squad" : ""}`} onClick={() => navigate(`/archer/${r.id}?cat=${r.category}`)}>
-            <title>{`${r.name}, ${r.age} · ${r.label} · rating ${fmtScore(r.rating)}${r.age_rank !== null ? ` · ${ordinal(r.age_rank)} of ${r.peers} aged ${r.age}` : ""}${r.trend !== null ? ` · ${fmtGap(r.trend)}/yr` : ""}`}</title>
-          </circle>
+            className={`tm-dot ${cls(r)}${r.vbf ? " squad" : ""}`} onClick={() => navigate(`/archer/${r.id}?cat=${r.category}`)}
+            onMouseEnter={(e) => pointAt(e, r)} onMouseMove={(e) => pointAt(e, r)}
+            aria-label={`${r.name}, ${r.age}, rating ${fmtScore(r.rating)}`} />
         ))}
+        {hover && (
+          <circle cx={x(hover.r)} cy={y(hover.r.rating)} r={10} className="tm-focus" pointerEvents="none" />
+        )}
       </svg>
+      </div>
+      {hover && <HoverCard {...hover} />}
     </div>
   );
 }
