@@ -97,22 +97,11 @@ export function Wordmark({ height = 44 }: { height?: number }) {
   );
 }
 
-/** VBF'S over the wordmark: the sign-in card. */
-export function Lockup({ width = 300 }: { width?: number }) {
-  return (
-    <svg className="wm" width={width} height={(width * 206) / 330} viewBox="0 0 330 206" aria-hidden="true" focusable="false">
-      <text className="wm-vbf" x={16} y={28} fontFamily="Inter, sans-serif" fontWeight={800} fontSize={19} letterSpacing={5}>VBF'S</text>
-      <g transform="translate(0 30)"><WordmarkParts /></g>
-    </svg>
-  );
-}
-
 export function Brand() {
   return (
     <Link to="/" className="brand" aria-label={`${APP_TITLE}, home`}>
       <BullsMark />
       <Wordmark />
-      <small>VBF</small>
     </Link>
   );
 }

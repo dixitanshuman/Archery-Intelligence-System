@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { APP_SUBLINE, APP_TAGLINE, APP_TITLE } from "../../netlify/lib/brand";
-import { Lockup } from "../components/Brand";
+import { Wordmark } from "../components/Brand";
 import { postJson } from "../lib/api";
 import { safeNext } from "../lib/format";
 
@@ -45,7 +45,7 @@ export function SignIn() {
   return (
     <main className="signin">
       <div className="signin-card">
-        <Lockup width={300} />
+        <Wordmark height={150} />
         <h1 className="sr-only">{APP_TITLE}</h1>
         <div className="tagline">{APP_TAGLINE}</div>
         <div className="subline">{APP_SUBLINE}</div>
