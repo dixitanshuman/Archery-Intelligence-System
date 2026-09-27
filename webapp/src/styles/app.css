@@ -148,6 +148,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, [tabindex]:focus-vis
 .daychip.kind, .sw.kind, .tc-bar.kind { background: #8BC34A; color: #14290A; fill: #8BC34A; }
 .daychip.vkind, .sw.vkind, .tc-bar.vkind { background: #2E9E5B; color: #fff; fill: #2E9E5B; }
 .daychip-link { text-decoration: none; }
+:root[data-theme="light"] .daychip.typical { background: #E4E8EF; color: #0A1F4D; }
 .vsu { display: inline-block; margin-left: 6px; font-size: 11px; color: var(--ink2); white-space: nowrap; }
 .band-key { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
 .band-key span { display: inline-flex; align-items: center; gap: 5px; }
@@ -220,6 +221,13 @@ tr.squad-row td { background: color-mix(in srgb, var(--accent) 9%, transparent);
 .duo-raw { opacity: .3; }
 .duo-dot { cursor: pointer; stroke: var(--card); stroke-width: 1.5; }
 .duo-name { font-size: 12px; font-weight: 800; }
+/* A compact medal tally on one line: a medal dot, then the count */
+.mtally { display: flex; flex-wrap: nowrap; gap: 10px; margin-top: 3px; font-size: 12.5px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mtally span { display: inline-flex; align-items: center; gap: 4px; }
+.mtally i { width: 11px; height: 11px; border-radius: 50%; display: inline-block; box-shadow: inset 0 -1px 0 rgba(0,0,0,.25); }
+.mtally i.g { background: radial-gradient(circle at 35% 30%, #FFE88A, #D9A915); }
+.mtally i.s { background: radial-gradient(circle at 35% 30%, #FFFFFF, #A9B2BF); }
+.mtally i.b { background: radial-gradient(circle at 35% 30%, #F7C9A0, #B8733D); }
 /* Compare: the head-to-head total leads, in the accent */
 .h2h-total strong { color: var(--accent); }
 :root[data-theme="light"] .h2h-total strong { color: #0A1F4D; }

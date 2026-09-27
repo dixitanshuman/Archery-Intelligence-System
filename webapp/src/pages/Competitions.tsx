@@ -88,13 +88,13 @@ export function Competitions() {
                     <td>
                       {c.squad === 0 ? <span className="muted">{DASH}</span> : (
                         <>{c.squad} archer{c.squad === 1 ? "" : "s"}
-                          {c.squad_medals.gold + c.squad_medals.silver + c.squad_medals.bronze > 0 && (
-                            <div className="dt">
-                              {c.squad_medals.gold > 0 && <span className="md gold">{c.squad_medals.gold} gold</span>}{" "}
-                              {c.squad_medals.silver > 0 && <span className="md silver">{c.squad_medals.silver} silver</span>}{" "}
-                              {c.squad_medals.bronze > 0 && <span className="md bronze">{c.squad_medals.bronze} bronze</span>}
+                          {(c.squad_medals.gold || c.squad_medals.silver || c.squad_medals.bronze) ? (
+                            <div className="mtally" title={`Squad medals: ${c.squad_medals.gold} gold, ${c.squad_medals.silver} silver, ${c.squad_medals.bronze} bronze`}>
+                              {c.squad_medals.gold > 0 && <span><i className="g" />{c.squad_medals.gold}</span>}
+                              {c.squad_medals.silver > 0 && <span><i className="s" />{c.squad_medals.silver}</span>}
+                              {c.squad_medals.bronze > 0 && <span><i className="b" />{c.squad_medals.bronze}</span>}
                             </div>
-                          )}
+                          ) : null}
                         </>
                       )}
                     </td>
