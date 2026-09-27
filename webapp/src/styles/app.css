@@ -11,17 +11,20 @@ button:focus-visible, a:focus-visible, input:focus-visible, [tabindex]:focus-vis
 :root[data-theme="night"] .bar { background: #04070D; }
 :root[data-theme="light"] .bar { background: rgba(0,0,0,.28); border-bottom: 3px solid #FFD200; }
 .brand { display: flex; align-items: center; gap: 10px; font-family: var(--disp); font-weight: 800; letter-spacing: .05em; text-transform: uppercase; font-size: 19px; text-decoration: none; white-space: nowrap; color: var(--ink); }
-.brand small { font-weight: 600; opacity: .7; font-size: 14px; letter-spacing: .08em; }
-.brand .bn { text-transform: none; font-family: var(--body); font-weight: 800; letter-spacing: -.01em; font-size: 21px; }
-.brand .bn b { color: #E85838; font-weight: 800; }
-/* The BullsAi mark: navy and white on light surfaces, white on dark ones (the header, night cards). */
-.bm { display: block; flex: none; }
-.bm-ring { fill: #0A1F4D; } .bm-gap { fill: #FFFFFF; } .bm-ink { fill: #0B1B2E; } .bm-shaft { stroke: #0B1B2E; }
-.bar .bm-ring, :root:not([data-theme="light"]) .signin-card .bm-ring { fill: #FFFFFF; }
-.bar .bm-gap, :root:not([data-theme="light"]) .signin-card .bm-gap { fill: transparent; }
-.bar .bm-ink, :root:not([data-theme="light"]) .signin-card .bm-ink { fill: #FFFFFF; }
-.bar .bm-shaft, :root:not([data-theme="light"]) .signin-card .bm-shaft { stroke: #FFFFFF; }
-.signin-card .tagline { font-size: 11px; font-weight: 700; letter-spacing: .22em; text-transform: uppercase; color: var(--ink2); margin: -2px 0 16px; }
+.brand small { font-weight: 600; opacity: .7; font-size: 14px; letter-spacing: .08em; position: relative; top: 5px; }
+/* The BullsAi logo: white letters, a gold bow and a white arrow on dark (the header in both themes,
+   night cards); navy letters, an amber bow and a navy arrow on the light theme's white cards. */
+.bm, .wm { display: block; flex: none; }
+.wm-bulls { fill: #FFFFFF; } .wm-bow { color: #F5A70F; } .wm-arw { color: #FFFFFF; } .wm-core { fill: #0B1220; } .wm-vbf { fill: #F5A70F; }
+:root[data-theme="light"] .signin-card .wm-bulls { fill: #0A1F4D; }
+:root[data-theme="light"] .signin-card .wm-bow { color: #D98E00; }
+:root[data-theme="light"] .signin-card .wm-arw { color: #0A1F4D; }
+:root[data-theme="light"] .signin-card .wm-core { fill: #0A1F4D; }
+:root[data-theme="light"] .signin-card .wm-vbf { fill: #E85838; }
+.signin-card .wm { margin: 0 auto 6px; max-width: 100%; height: auto; }
+.signin-card .tagline { font-size: 12px; font-weight: 800; letter-spacing: .3em; text-transform: uppercase; color: var(--card-ink); text-align: center; margin: 4px 0 6px; }
+.signin-card .subline { font-size: 10px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--ink2); text-align: center; margin: 0 0 20px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .nav { display: flex; gap: 16px; font-size: 13px; }
 .nav a { color: var(--nav); text-decoration: none; }
 .nav a.active { color: var(--nav-on); font-weight: 600; }
@@ -382,9 +385,7 @@ tr.squad-row td { background: color-mix(in srgb, var(--accent) 9%, transparent);
 .pc-stat:nth-child(even) { padding-left: 14px; }
 .pc-stat b { font-family: var(--disp); font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 34px; text-align: right; }
 .pc-stat em { font-style: normal; font-family: var(--disp); font-size: 15px; font-weight: 600; letter-spacing: .04em; color: #C9D6FF; }
-.pc-foot { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 1; opacity: .85; }
-.pc-foot .bm-ring { fill: #FFFFFF; } .pc-foot .bm-gap { fill: transparent; } .pc-foot .bm-ink { fill: #FFFFFF; } .pc-foot .bm-shaft { stroke: #FFFFFF; }
-/* Polish: depth, metal, light */
+.pc-foot { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 1; opacity: .85; }/* Polish: depth, metal, light */
 .pcard-slot { filter: drop-shadow(0 8px 14px rgba(0,0,0,.38)); perspective: 900px; }
 .pcard { transform-origin: 50% 60%; }
 .pcard:hover, .pcard:focus-visible { transform: translateY(-6px) rotateX(4deg) rotateY(-5deg) scale(1.03);

@@ -1,17 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-  <style>
-    .ring { fill: #0A1F4D; } .gap { fill: #FFFFFF; } .ink { fill: #0B1B2E; } .shaft { stroke: #0B1B2E; }
-    @media (prefers-color-scheme: dark) { .ring, .ink { fill: #FFFFFF; } .gap { fill: transparent; } .shaft { stroke: #FFFFFF; } }
-  </style>
-  <path d="M32.1 93.5 A34 34 0 1 1 67.4 43" fill="none" stroke="#E85838" stroke-width="9"/>
-  <path d="M70.6 50.5 A34 34 0 0 1 71.3 55" fill="none" stroke="#E85838" stroke-width="9"/>
-  <circle class="ring" cx="38" cy="60" r="24"/>
-  <circle class="gap" cx="38" cy="60" r="17"/>
-  <circle cx="38" cy="60" r="11" fill="#F5A70F"/>
-  <rect x="74" y="58" width="6" height="12" fill="#E85838"/>
-  <rect x="82" y="52" width="6" height="18" fill="#E85838"/>
-  <rect x="90" y="44" width="6" height="26" fill="#E85838"/>
-  <line class="shaft" x1="38" y1="60" x2="76" y2="22" stroke-width="4" stroke-linecap="round"/>
-  <polygon class="ink" points="66.3,31.7 76.2,21.8 83,24 72.5,34.5"/>
-  <polygon class="ink" points="66.3,31.7 76.2,21.8 74,15 63.5,25.5"/>
+  <title>VBF's BullsAi</title>
+  <!-- The monogram's simple cut: the bullseye, the bow as a caret, and the I (webapp logo/bullsai-bow-monogram-small.svg). -->
+  <rect x="1" y="1" width="98" height="98" rx="22" fill="#E85838"/>
+  <circle cx="32" cy="28" r="21" fill="#FFFFFF"/>
+  <circle cx="32" cy="28" r="11.5" fill="#F5A70F"/>
+  <path d="M13 88 C18 84 26 74 32 60 C38 74 46 84 51 88" fill="none" stroke="#FFFFFF" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="60" y="14" width="28" height="13" fill="#0A1F4D"/>
+  <rect x="67" y="14" width="14" height="72" fill="#0A1F4D"/>
+  <rect x="60" y="73" width="28" height="13" fill="#0A1F4D"/>
 </svg>
