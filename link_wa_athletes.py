@@ -41,6 +41,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from database.connection import connect
+from database.wa_links import carry_wa_links
 from utils.names import search_roster
 
 TARGET_NOC = "IND"
@@ -245,20 +246,9 @@ def write_links(conn, matched: list[Match]) -> tuple[int, int]:
                 "update wa_athletes set athlete_id = %s, aai_id = %s "
                 "where wa_athlete_id = %s",
                 (entry.athlete_id, entry.aai_id, entry.wa_athlete_id))
-        cur.execute("""
-            update wa_athletes w set athlete_id = a.athlete_id
-            from athletes a
-            where w.aai_id = a.aai_id
-              and w.athlete_id is distinct from a.athlete_id
-        """)
-        repaired = cur.rowcount
-        cur.execute("""
-            update athletes a set wa_player_id = w.wa_athlete_id
-            from wa_athletes w
-            where w.aai_id = a.aai_id
-              and a.wa_player_id is distinct from w.wa_athlete_id
-        """)
-        carried = cur.rowcount
+    # Shared with build_database.py, which carries the same two notes after
+    # every national reload.
+    repaired, carried = carry_wa_links(conn)
     conn.commit()
     return repaired, carried
 
@@ -316,35 +306,9 @@ def main(argv: list[str] | None = None) -> int:
         # reissues on every national reload, so a link stored only on it points
         # at the wrong archer as soon as one is added or removed upstream - and
         # nothing would report that, because the join still returns somebody.
-        with conn.cursor() as cur:
-            for wa_id, _, athlete_id, aai_id, _, _ in matched:
-                cur.execute(
-                    "update wa_athletes set athlete_id = %s, aai_id = %s "
-                    "where wa_athlete_id = %s",
-                    (athlete_id, aai_id, wa_id))
-            # Links made on an earlier run keep their aai_id but may hold a
-            # stale athlete_id after a reload. Refresh those from the durable
-            # identifier rather than leaving them pointing anywhere.
-            cur.execute("""
-                update wa_athletes w set athlete_id = a.athlete_id
-                from athletes a
-                where w.aai_id = a.aai_id
-                  and w.athlete_id is distinct from a.athlete_id
-            """)
-            repaired = cur.rowcount
-            # The roster's own note of an archer's World Archery number. It used
-            # to be filled by the legacy international load; that workbook is
-            # retired, and this is the same information from the side that now
-            # owns it. Written here rather than in the national loader so the
-            # national side keeps no dependency on the international one.
-            cur.execute("""
-                update athletes a set wa_player_id = w.wa_athlete_id
-                from wa_athletes w
-                where w.aai_id = a.aai_id
-                  and a.wa_player_id is distinct from w.wa_athlete_id
-            """)
-            carried = cur.rowcount
-        conn.commit()
+        # write_links writes both halves, then re-points every earlier link and
+        # the roster's World Archery numbers from aai_id.
+        repaired, carried = write_links(conn, outcome.matched)
         print(f"\n  {len(matched)} link(s) written to wa_athletes")
         if repaired:
             print(f"  {repaired} stale athlete_id(s) refreshed from aai_id")
