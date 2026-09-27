@@ -32,6 +32,9 @@ Downloads/
 # copied PDFs. Regenerate it, do not commit it.
 Verify/
 
+# Videos/ holds the BullsAi teaser and trailer renders (one master is ~460 MB). Keep them out of git.
+Videos/
+
 # Framework state
 .*.lock
 .*.tmp
