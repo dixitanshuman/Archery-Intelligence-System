@@ -277,7 +277,8 @@ def points_table(segment: Segment) -> str:
     this exact category - which is what fixes the distance: 60 m for U-18
     recurve, 70 m for U-21 and senior recurve, 50 m for every compound
     section. Each is scored against *its own* anchors, because the score worth
-    100 as a best-four average is not the score worth 100 as a career average.
+    100 as a Peak (the mean of an archer's best few) is not the score worth 100
+    as a Consistency (a trimmed mean across the whole record).
 
     The two archives are never pooled. Three world-cup rounds averaged with
     twenty domestic ones would hide exactly the gap a selector is looking for.

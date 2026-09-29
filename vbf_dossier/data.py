@@ -430,9 +430,10 @@ def _titlecase(name: str) -> str:
 # These are the federation's own tables - `benchmark_anchors`, keyed by a
 # category code that carries the distance (60 m for U-18 recurve, 70 m for U-21
 # and senior recurve, 50 m for every compound category). Each measure has its
-# own anchor set, because the score that is worth 100 as a *best-four average*
-# is not the score worth 100 as a *career average*. Scoring all three against
-# one measure's anchors would flatter Form and punish Consistency.
+# own anchor set, because the score that is worth 100 as a *Peak* (the mean of
+# the best few) is not the score worth 100 as a *Consistency* (a trimmed mean of
+# all of them). Scoring all three against one measure's anchors would flatter
+# Form and punish Consistency.
 
 from analysis.scoring import (BenchmarkRow, MEASURES, PerformanceMetrics, compute_metrics,
                               resolve_tail, score_to_points)

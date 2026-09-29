@@ -249,7 +249,7 @@ flowchart LR
     end
     subgraph PH1["Phase 1 · Benchmarks"]
         direction TB
-        B1["Select elite competitions"] --> B2["Extract ranks 1/2/3/32"] --> B3["Compute P/A/F"]
+        B1["Select elite competitions"] --> B2["Extract ranks 1/3/8/32"] --> B3["Compute P/A/F"]
     end
     subgraph PH2["Phase 2 · Rating"]
         direction TB
@@ -337,7 +337,7 @@ Archery Result Analysis/
 │   ├── rounds.py                    Is this qualification a standard 720 round?
 │   ├── discovery.py                 Which competitions satisfy the rules
 │   ├── extraction.py                Standings -> the four wanted ranks
-│   ├── statistics.py                Potential / Average / Form
+│   ├── statistics.py                Peak / Consistency / Form
 │   ├── workbook.py                  The two Phase 1 workbooks
 │   ├── pipeline.py                  Wires the above together
 │   └── cache.py                     Persist a collection so it can be recomputed offline
@@ -630,8 +630,8 @@ Two ways to read the competition list are exposed, and the difference matters:
 | `rules.py` | **Edit here.** Sources, competition counts, ranks, anchors, category row order |
 | `discovery.py` | Filters the catalogue to candidates per source and category |
 | `rounds.py` | Decides whether a qualification is a standard 720 round |
-| `extraction.py` | Reads ranks 1/2/3/32 from standings |
-| `statistics.py` | Potential / Average / Form per category per rank |
+| `extraction.py` | Reads ranks 1/3/8/32 from standings |
+| `statistics.py` | Peak / Consistency / Form per category per rank |
 | `workbook.py` | Writes the benchmark and raw-data workbooks |
 | `pipeline.py` | Walks the rules, category by category |
 | `cache.py` | Saves a collection to JSON so it can be recomputed with no network |
@@ -825,7 +825,7 @@ flowchart TD
     LOOP{"Have N valid<br/>competitions?"}
     READ["Read qualification standings"]
     ROUND{"Standard 720 round?"}
-    TAKE["Take ranks 1, 2, 3, 32"]
+    TAKE["Take ranks 1, 3, 8, 32"]
     SKIP["Reject — does not consume quota"]
     NEXT["Move to next-oldest"]
     DONE["Category complete"]
@@ -858,13 +858,13 @@ compound as for every normal compound 720 round, and is `null` for Antalya 2025.
 > 720 and is kept. A rejected competition does **not** consume the quota; the walk
 > continues to the next-oldest until the count is met.
 
-### Why ranks 1, 2, 3 and 32
+### Why ranks 1, 3, 8 and 32
 
 | Rank | Represents | Rating anchor |
 | --- | --- | --- |
 | 1 | The best qualification score in the world | 100 |
-| 2 | Second | 95 |
-| 3 | Third | 90 |
+| 3 | Third — the podium | 90 |
+| 8 | Eighth — the quarter-final line | 75 |
 | 32 | The cut for the last 32 — the boundary of the elite field | 50 |
 
 Ranks 1–3 define the top of the scale in fine gradations; rank 32 is a meaningful
@@ -874,12 +874,14 @@ the scale without being arbitrary.
 ### The three measures
 
 For each category and each rank, over the collected scores. This is the world benchmark table,
-which keeps these definitions; an athlete's own measures, which differ, are under *The metrics* below:
+which deliberately keeps these definitions (a small sample per position, so no trimming and
+no window); an athlete's own measures, which differ, are under *The metrics* below. The
+letters `P`, `A` and `F` are storage codes and did not change when the measures were renamed:
 
 | Measure | Formula | Meaning |
 | --- | --- | --- |
-| **Potential (P)** | mean of the best 4 | What the position is worth when the field is strongest |
-| **Average (A)** | mean of all | The typical value of the position |
+| **Peak (P)** | mean of the best 4 | What the position is worth when the field is strongest |
+| **Consistency (A)** | mean of all | The typical value of the position |
 | **Form (F)** | mean of the latest 4 by competition date | What the position is worth now |
 
 Where fewer scores exist than the window, the mean is taken over what exists and the
@@ -888,16 +890,17 @@ sample is flagged as short in the `Sample Detail` sheet.
 ### Output shape
 
 `Benchmarks_Generated.xlsx` `Sheet1`: 12 category rows × 13 columns —
-`Benchmark`, then `P(100) P(95) P(90) P(50) A(100) … F(50)`.
+`Benchmark`, then `P(100) P(90) P(75) P(50) A(100) … F(50)`. The number in brackets is the
+rating the score earns; the rank behind it is in the table above.
 
 Current values (excerpt):
 
-| Benchmark | P(100) | P(95) | P(90) | P(50) |
+| Benchmark | P(100) | P(90) | P(75) | P(50) |
 | --- | --- | --- | --- | --- |
-| Recurve Men(21 or above) | 699.00 | 694.25 | 691.75 | 671.00 |
-| Recurve Women(21 or above) | 691.00 | 686.25 | 682.25 | 654.25 |
-| Compound Men(21 or above) | 716.50 | 715.50 | 714.25 | 702.75 |
-| Compound Women(21 or above) | 712.75 | 710.75 | 708.50 | 691.75 |
+| Recurve Men(21 or above) | 699.00 | 691.75 | 683.00 | 671.00 |
+| Recurve Women(21 or above) | 691.00 | 682.25 | 672.50 | 654.25 |
+| Compound Men(21 or above) | 716.50 | 714.25 | 711.25 | 702.75 |
+| Compound Women(21 or above) | 712.75 | 708.50 | 703.75 | 691.75 |
 
 > Senior compound has no Olympic source — compound is not an Olympic event — so those
 > categories draw on 17 competitions rather than 20. This is reported as an explained
@@ -955,16 +958,19 @@ removed. Left in, they weight one round double.
 For an athlete's scores ordered newest-first:
 
 ```
-Potential Score = mean(best N scores)                        N = 8 senior, 6 under-21, 4 under-18
-Average Score   = mean(scores left after dropping the highest and lowest 10%)
-Form Score      = mean(best M scores of the last 12 months)   M = 4 senior and under-21, 3 under-18
+Peak Score        = mean(best N scores)                        N = 8 senior, 6 under-21, 4 under-18
+Consistency Score = mean(scores left after dropping the highest and lowest 10%)
+Form Score        = mean(best M scores in the last 365 days)   M = 4 senior and under-21, 3 under-18
 ```
 
-These are the rating model v2 (2026-09-29). Nothing is dropped from the Average below
-10 scores, since a tenth of fewer than ten scores rounds down to none. The Average is
-left blank, not shown as zero, below 4 scores (3 for under-18), and the Form Score is
-left blank when the archer has no score in the last 12 months. A blank measure is not
-counted as a zero.
+These are the rating model v2 (2026-09-29); the numbers live in `RatingModel` in
+`analysis/scoring.py`, which is the source of truth if this page and the code ever
+disagree. Nothing is dropped from Consistency below 10 scores, since a tenth of fewer than
+ten scores rounds down to none. Consistency is left blank, not shown as zero, unless 4
+scores survive the trim (3 for under-18), and the Form Score is left blank when the archer
+has no score in the last 365 days. A blank measure is not counted as a zero: it is an
+empty cell in the workbook, and the measures that do exist carry the rating between
+them (see *Final Points*).
 
 ### Score → points: the scoring model
 
@@ -984,39 +990,51 @@ for a continuous model through them rather than four buckets.
 ```mermaid
 flowchart LR
     A["score ≥ P(100)"] --> A1["100 — capped"]
-    B["P(95) … P(100)"] --> B1["linear 95 → 100"]
-    C["P(90) … P(95)"] --> C1["linear 90 → 95"]
-    D["P(50) … P(90)"] --> D1["linear 50 → 90"]
+    B["P(90) … P(100)"] --> B1["linear 90 → 100"]
+    C["P(75) … P(90)"] --> C1["linear 75 → 90"]
+    D["P(50) … P(75)"] --> D1["linear 50 → 75"]
     E["score &lt; P(50)"] --> E1["tail model"]
 ```
 
 **Below the 50 anchor** the brief's phrase *"continue decreasing smoothly toward 0"*
-admits two readings. Both are implemented and selectable:
+admits several readings. All three are implemented and selectable with `--tail-model`:
 
 | Model | Behaviour | Effect on real data |
 | --- | --- | --- |
-| `to-zero` **(default)** | Straight line from the 50 anchor to the origin | Every athlete stays ranked |
-| `extend` | Continues the 50→90 gradient, floored at zero | **40.5% of 70m athletes score exactly 0** |
+| `floor-below` **(default, v2)** | Points reach 0 at 50 points of score below the 50 anchor, and rise in a straight line from there to the anchor | 19% of athletes at exactly 0; 50% spread across the 0–50 band |
+| `to-zero` (v1's default) | Straight line from the 50 anchor to the origin | Every athlete stays ranked, but a score far below the benchmark still earns a modest-looking rating |
+| `extend` | Continues the lowest segment's gradient, floored at zero | **40.5% of 70m athletes score exactly 0** |
 
 The 50 anchor is a world top-32 score. Under `extend`, the gradient — about 3 rating
 points per point of score — runs out within 20–30 points of the anchor, tying a large
-fraction of the domestic field at zero and destroying ranking. `to-zero` spreads
-everyone below world top-32 across the 0–50 band, which is the range this engine
-exists to measure.
+fraction of the domestic field at zero and destroying ranking. `to-zero` keeps everyone
+ranked but hands a score fifty below a world top-32 round a rating of thirty-something,
+which the operator judged to be nothing rather than a modest achievement. `floor-below`
+keeps the sub-benchmark field ranked where it is meaningful to rank it and lets scores
+far below the benchmark fall to zero. Above the 100 anchor points are capped at 100.
 
 ### Final Points
 
 ```
-Final Points = mean(Potential Points, Average Points, Form Points)
+Final Points = (0.35 x Peak Points + 0.25 x Consistency Points + 0.40 x Form Points)
+               / (the weights of the measures that exist)
 ```
 
-Equal weight. Rows are sorted by Final Points descending, so the workbook is readable
+A weighted blend, with Form weighted most. The blend is **renormalised over whichever measures are present**: an archer with too
+few scores for Consistency is rated on Peak and Form at 0.35 and 0.40 rescaled to sum to
+one, not on a Consistency of zero and not on a stand-in value. Final Points is blank only
+when no measure exists. (Model v1 weighted the three equally; the weights are part of
+`RatingModel`.) Rows are sorted by Final Points descending, so the workbook is readable
 without sorting it.
 
 ### Age category and benchmark selection
 
-`Category` is the athlete's own age category, computed from date of birth **as at the
-run date** — a twenty-year-old is `U-21`.
+`Category` is the athlete's own age category, by World Archery's calendar-year rule: U-18
+up to and including the year of the 17th birthday, U-21 up to and including the year of
+the 20th, `21 or above` after. It is fixed for the whole calendar year and changes on
+1 January, not on a birthday, so an archer who turns 21 in November is a senior from the
+1 January before. The `Age` column is still the true completed age, so a row reading
+age 20, `21 or above` is correct.
 
 The **benchmark row** is not simply that category, because a benchmark is only
 meaningful against scores shot over the same distance. The recurve `U-18` benchmark is
@@ -1025,12 +1043,12 @@ built from Youth Championship U18 results, which are shot at **60m**.
 | Workbook | Benchmark category |
 | --- | --- |
 | 60m | always `U-18` — the only recurve category shot at 60m |
-| 70m | `U-21` under 21, otherwise `21 or above`. A U-18 archer shooting 70m is measured against the U-21 70m benchmark |
+| 70m | `U-21` for a U-21 archer, otherwise `21 or above`. A U-18 archer shooting 70m is measured against the U-21 70m benchmark |
 | 50m | the age category unchanged — all compound is shot at 50m |
 
-Ages are current but competitions are historical, so an archer who shot sub junior
-events in 2024 may be 19 today. 176 athletes in the 70m file and 156 in the 60m file
-fall into this case; each is noted in the `Athlete Report` sheet.
+Categories are current but competitions are historical, so an archer who shot sub junior
+events in 2024 may be `U-21` today. Many athletes in the 70m and 60m files fall into this
+case; each is noted in the `Athlete Report` sheet.
 
 ### Output columns
 
@@ -1038,8 +1056,8 @@ fall into this case; each is noted in the `Athlete Report` sheet.
 | --- | --- | --- |
 | 1–8 | `PlayerName`, `AAI ID`, `DOB`, `Age`, `Category`, `Gender`, `State/Unit`, `Event` | Identity |
 | 9 | `Compcount` | Competitions with a score |
-| 10–13 | `Final Points`, `Potential Points`, `Form Points`, `Average Points` | 2 decimals |
-| 14–16 | `Average Score`, `Potential Score`, `Form Score` | Whole numbers |
+| 10–13 | `Final Points`, `Peak Points`, `Form Points`, `Consistency Points` | 2 decimals; blank where the measure is absent |
+| 14–16 | `Consistency Score`, `Peak Score`, `Form Score` | Whole numbers; blank where the measure is absent |
 | 17+ | One column per competition | `Name(S)_DD Mon YYYY`, newest first; `0` = did not enter |
 
 > Competition cells are rounded to whole numbers for display while metrics use full
@@ -1547,7 +1565,7 @@ that the code agrees with itself.
 | # | Check |
 | --- | --- |
 | 1 | Every score belongs to one of the twelve categories |
-| 2 | Only ranks 1, 2, 3, 32 collected |
+| 2 | Only ranks 1, 3, 8, 32 collected |
 | 3 | Every score within a 720 round |
 | 4 | Every competition carries a wanted source tag |
 | 5 | Each category met its quota, or the shortfall is explained |
@@ -1563,9 +1581,10 @@ that the code agrees with itself.
 | 1 | Every athlete appears exactly once per workbook |
 | 2 | Competition columns unique and ordered newest first |
 | 3 | Competition cells match the raw datasets, including round averaging |
-| 4 | Potential = best N (8 / 6 / 4 by age category), Average = trimmed mean (blank below 4 scores, 3 for under-18), Form = best M of the last 12 months (4 / 4 / 3) |
-| 5 | Benchmark points reproduce the interpolation |
-| 6 | Final Points is the mean of the three point columns |
+| 4 | Category follows the calendar-year rule from the date of birth |
+| 5 | Peak = best N (8 / 6 / 4 by age category), Consistency = trimmed mean (blank below 4 surviving scores, 3 for under-18), Form = best M of the last 365 days (4 / 4 / 3, blank when the window is empty); an absent measure is an empty cell, never a zero |
+| 6 | Benchmark points reproduce the interpolation, including the cap at 100 and the floor-below tail |
+| 7 | Final Points is the weighted blend (0.35 / 0.25 / 0.40) of the point columns that exist, renormalised, and blank only when none does |
 
 ### Manual validation checklist
 
@@ -1609,7 +1628,7 @@ that the code agrees with itself.
 | --- | --- | --- |
 | **Incremental performance rebuild** | Phase 2 reprocesses all 15k rows each run; only changed competitions need re-reading | Medium |
 | **Athlete identity resolution** | 20 residual id conflicts still need human input; a proper record-linkage pass would cut this | Medium |
-| **Trend and trajectory metrics** | Form vs. Potential over time shows who is improving, which a single snapshot cannot | Low |
+| **Trend and trajectory metrics** | Form vs. Peak over time shows who is improving, which a single snapshot cannot | Low |
 | **Head-to-head and peer comparison** | Rank an athlete within their state, category or squad | Low |
 
 ### Not implemented — infrastructure
@@ -1706,7 +1725,7 @@ flowchart TD
 | Item | Impact | Where |
 | --- | --- | --- |
 | 20 unresolved AAI id conflicts | Small; reported, not silent | `ID Conflicts` sheets |
-| 68 athletes with no profile row | Blank DOB/state; still rated | `Athlete Report` |
+| 68 athletes with no profile row | Blank DOB/state; rated only where a Junior or Sub Junior entry gives a category | `Athlete Report` |
 | Phase 2 reprocesses everything each run | ~30 s; acceptable today | `analysis/pipeline.py` |
 | `Results/*.before-*.xlsx` accumulate | Disk only | `Results/` |
 | Competition cells rounded for display | Hand-recomputation drifts slightly | `analysis/workbook.py` |

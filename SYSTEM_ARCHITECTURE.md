@@ -466,7 +466,7 @@ flowchart TD
     B -- yes --> C["Category = age category<br/>(all compound is 50m)"]
     B -- no --> D{"D = 60m?"}
     D -- yes --> E["Category = U-18<br/>(only recurve category at 60m)"]
-    D -- no --> F{"Age &lt; 21?"}
+    D -- no --> F{"Category U-18 or U-21?"}
     F -- yes --> G["Category = U-21"]
     F -- no --> H["Category = 21 or above"]
     C --> I["Row = Event + Gender + Category"]
@@ -577,9 +577,12 @@ classDiagram
         +tail: str
     }
     class PerformanceMetrics {
-        +potential: float
-        +average: float
+        +peak: float
+        +consistency: float
         +form: float
+        +peak_points: float
+        +consistency_points: float
+        +form_points: float
         +final_points() float
     }
     class AthleteRow {
@@ -721,7 +724,7 @@ pie showData
 | 5 | 720-round validation from arrow faces | Trust the `Format` field | `Format` reports the same `FmtId` for a 360 round; it is `null` for Antalya 2025 |
 | 6 | Per-category round validity | Per-competition | Madrid 2026 ran a valid recurve 720 and an invalid compound 360 simultaneously |
 | 7 | Piecewise-linear score→points | Monotone cubic (PCHIP) | Only 4 anchors, 3 clustered within 10 points; a cubic would let the top spacing distort the mid-field |
-| 8 | `to-zero` tail by default | `extend` (continue the gradient) | `extend` ties 27–40% of athletes at exactly 0, destroying ranking below world top-32 |
+| 8 | `floor-below` tail by default (was `to-zero` until 2026-09-29) | `extend` (continue the gradient); `to-zero` | `extend` ties 27–40% of athletes at exactly 0, destroying ranking below world top-32; `to-zero` kept everyone ranked but rated a score far below world top-32 as a modest achievement, so points now reach 0 fifty points of score under the 50 anchor |
 | 9 | Competition key includes age level | name + date | Otherwise 724 Senior/Junior double-entries collapse and lose scores |
 | 10 | Report id conflicts, do not auto-split | Split on name difference | Most differing spellings are one person; auto-splitting would discard 427 legitimate rows |
 | 11 | Validators re-derive from raw data | Reuse pipeline functions | Shared code proves only that the code agrees with itself |
