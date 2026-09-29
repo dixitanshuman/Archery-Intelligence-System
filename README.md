@@ -1358,7 +1358,7 @@ World Archery directly. Step 4 depends on 1, 2 and 3.
 | Flag | Effect |
 | --- | --- |
 | `--min-score N` | Exclusion threshold (default 400; `0` keeps everything) |
-| `--tail-model to-zero\|extend` | Sub-benchmark curve (default `to-zero`) |
+| `--tail-model floor-below\|to-zero\|extend` | Sub-benchmark curve (default: the selected rating model's - `floor-below` for v2, `to-zero` for v1) |
 | `--split-conflicting-ids` | Split AAI ids naming two archers |
 | `--as-of YYYY-MM-DD` | Compute ages at a given date |
 | `--dry-run` | Report only |

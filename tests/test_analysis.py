@@ -633,3 +633,29 @@ def test_an_explicit_floor_tail_gets_a_span_even_under_a_model_without_one(monke
         tail=TAIL_FLOOR_BELOW,
     )
     assert rows["Recurve Men(21 or above)|A"].zero_below == 50
+
+
+class TestDossierBenchmarkRows:
+    """The dossier builds rows from the database, not through the workbook loader."""
+
+    @staticmethod
+    def _rows(monkeypatch, model_key):
+        import vbf_dossier.data as data
+        monkeypatch.setenv("DOCEX_RATING_MODEL", model_key)
+        table = [
+            {"category_code": "RM21", "measure": "A", "anchor": a, "score": s}
+            for a, s in ANCHORS.items()
+        ]
+        monkeypatch.setattr(data, "fetch_all", lambda *_a, **_k: table)
+        return data._benchmark_rows()["RM21|A"]
+
+    def test_v2_rows_carry_the_floor(self, monkeypatch):
+        from analysis.scoring import TAIL_FLOOR_BELOW
+        row = self._rows(monkeypatch, "v2")
+        assert row.tail == TAIL_FLOOR_BELOW and row.zero_below == 50
+        assert score_to_points(621.0, row) == pytest.approx(0.0)
+
+    def test_v1_rows_stay_on_the_straight_line(self, monkeypatch):
+        row = self._rows(monkeypatch, "v1")
+        assert row.tail == TAIL_TO_ZERO and row.zero_below is None
+        assert score_to_points(621.0, row) > 0.0

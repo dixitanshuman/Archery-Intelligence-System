@@ -54,14 +54,15 @@ because on this data they give very different answers:
     the 50-to-90 gradient continues downward, floored at zero. The literal
     reading of "continue", and it leaves no kink at the 50 anchor.
 
-The default is ``to-zero`` because the 50 anchor is a world top-32 score. Under
-``extend`` that gradient - around three points of rating per point of score -
-runs out within twenty or thirty points of the anchor, which on the current data
-puts about forty per cent of 70m athletes at exactly zero and makes the output
-unable to distinguish between them. ``to-zero`` instead spreads everyone below
-world top-32 across the 0-50 band, which is the range this engine exists to
-measure. The cost is a change of gradient at the 50 anchor; the benefit is that
-the bottom half of the field remains ranked at all.
+``extend`` was rejected as the default: its gradient - around three points of
+rating per point of score - runs out within twenty or thirty points of the
+anchor, which on the current data puts about forty per cent of 70m athletes at
+exactly zero and makes the output unable to distinguish between them.
+``to-zero`` spreads everyone below world top-32 across the 0-50 band but hands
+a score far below the benchmark a rating that reads as a modest achievement; the
+``floor-below`` model keeps its ranking while letting such scores fall to zero.
+The cost of either alternative to ``extend`` is a change of gradient at the 50
+anchor; the benefit is that the bottom of the field remains ranked at all.
 """
 
 from __future__ import annotations
@@ -91,6 +92,7 @@ __all__ = [
     "MODELS",
     "current_model",
     "TAIL_FLOOR_BELOW",
+    "resolve_tail",
 ]
 
 #: Peak averages the best N, Form the latest N.
@@ -373,6 +375,26 @@ def compute_metrics(
     )
 
 
+def resolve_tail(
+    tail: str | None = None,
+    zero_below: float | None = None,
+    model: RatingModel | None = None,
+) -> tuple[str, float | None]:
+    """The tail and span to build a :class:`BenchmarkRow` with.
+
+    Anything not given comes from the selected model. Every place that builds
+    rows must go through this, or it silently keeps a curve the model has left.
+    """
+    model = model or current_model()
+    tail = tail if tail is not None else model.tail
+    zero_below = zero_below if zero_below is not None else model.zero_below_bottom
+    if tail == TAIL_FLOOR_BELOW and zero_below is None:
+        # ``--tail-model floor-below`` under a model with no span of its own
+        # (v1): without one the tail would silently behave as to-zero.
+        zero_below = V2.zero_below_bottom
+    return tail, zero_below
+
+
 def load_benchmark_rows(
     rows: Iterable[dict],
     *,
@@ -393,13 +415,7 @@ def load_benchmark_rows(
     happened in 2026 when 95 was retired for 75 and the rank behind it moved
     from second place to eighth.
     """
-    model = model or current_model()
-    tail = tail if tail is not None else model.tail
-    zero_below = zero_below if zero_below is not None else model.zero_below_bottom
-    if tail == TAIL_FLOOR_BELOW and zero_below is None:
-        # ``--tail-model floor-below`` under a model with no span of its own
-        # (v1): without one the tail would silently behave as to-zero.
-        zero_below = V2.zero_below_bottom
+    tail, zero_below = resolve_tail(tail, zero_below, model)
     measures = {code for code, _ in MEASURES}
     out: dict[str, BenchmarkRow] = {}
 

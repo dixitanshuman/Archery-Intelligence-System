@@ -431,7 +431,7 @@ def _titlecase(name: str) -> str:
 # is not the score worth 100 as a *career average*. Scoring all three against
 # one measure's anchors would flatter Form and punish Consistency.
 
-from analysis.scoring import (BenchmarkRow, MEASURES, score_to_points)
+from analysis.scoring import (BenchmarkRow, MEASURES, resolve_tail, score_to_points)
 
 #: Age section on a result -> the age band the benchmark tables use.
 _AGE_BAND = {"Sub Junior": "U-18", "Junior": "U-21", "Senior": "21 or above"}
@@ -473,10 +473,11 @@ def _benchmark_rows() -> dict[str, BenchmarkRow]:
         key = f"{row['category_code']}|{row['measure']}"
         grouped[key][float(row["anchor"])] = float(row["score"])
 
+    tail, zero_below = resolve_tail()
     out: dict[str, BenchmarkRow] = {}
     for key, anchors in grouped.items():
         try:
-            out[key] = BenchmarkRow.from_mapping(key, anchors)
+            out[key] = BenchmarkRow.from_mapping(key, anchors, tail, zero_below)
         except ValueError:
             continue                      # a defective row scores nobody
     return out
