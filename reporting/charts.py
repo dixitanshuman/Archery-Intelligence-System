@@ -458,7 +458,8 @@ def measures_chart(entry: EntryAnalysis) -> str:
         _text(
             plot_left,
             height - 6,
-            f"Peak = best {rules_best()} · Form = latest {rules_latest()} · "
+            f"Peak = best {rules_best(entry.category)} · "
+            f"Form = latest {rules_latest(entry.category)} · "
             f"Consistency = all {entry.competition_count} prior result(s)",
             size=8.6,
             fill=PALETTE.MUTED,
@@ -479,6 +480,33 @@ def rules_latest(category: str | None = None) -> int:
     from analysis.scoring import current_model
 
     return current_model().form_for(category)
+
+
+def rule_by_category(measure: str) -> str:
+    """How many scores *measure* ("peak" or "form") takes, category by category.
+
+    For a page that covers a mixed squad, where no single number is right. Built
+    from the selected model so the prose cannot drift from the arithmetic, e.g.
+    ``8 for a senior, 6 for under-21, 4 for under-18``. Categories that share a
+    count are joined.
+    """
+    from analysis.categories import SENIOR_CATEGORY, U18, U21
+    from analysis.scoring import current_model
+
+    model = current_model()
+    pick = model.peak_for if measure == "peak" else model.form_for
+    names = ((SENIOR_CATEGORY, "a senior"), (U21, "under-21"), (U18, "under-18"))
+
+    grouped: list[tuple[int, list[str]]] = []
+    for category, name in names:
+        n = pick(category)
+        if grouped and grouped[-1][0] == n:
+            grouped[-1][1].append(name)
+        else:
+            grouped.append((n, [name]))
+    if len(grouped) == 1:
+        return str(grouped[0][0])
+    return ", ".join(f"{n} for {' and '.join(who)}" for n, who in grouped)
 
 
 # ---------------------------------------------------------------------------

@@ -9,10 +9,11 @@ wrong, which is the failure mode worth testing for.
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 
+from analysis.categories import SENIOR_CATEGORY, U18
 from analysis.merge import merge_qualifications
 from analysis.records import AthleteScore, CompetitionKey
 from analysis.scoring import BenchmarkRow
@@ -359,7 +360,7 @@ def test_season_label_and_previous():
 # ---------------------------------------------------------------------------
 
 
-def _analyse(prior_scores, current=670.0, today=date(2026, 8, 6), rivals=()):
+def _analyse(prior_scores, current=670.0, today=date(2026, 8, 6), rivals=(), dob="1998-01-01"):
     """Analyse one synthetic entry.
 
     *rivals* are other athletes in the same current competition. Without at least
@@ -368,7 +369,7 @@ def _analyse(prior_scores, current=670.0, today=date(2026, 8, 6), rivals=()):
     tests are about.
     """
     member = load_squad(
-        [{"aai_member_id": "AAI-1", "player_name": "A", "dob": "1998-01-01",
+        [{"aai_member_id": "AAI-1", "player_name": "A", "dob": dob,
           "gender": "Male", "state_association": "X"}]
     ).members[0]
     entry = _score("AAI-1", "A", date(2026, 7, 23), current)
@@ -404,6 +405,47 @@ def test_peak_form_and_consistency_match_the_project_definitions():
     assert metrics.form == pytest.approx((660 + 650 + 640 + 630) / 4)
     assert metrics.consistency == pytest.approx(640.0)
     assert metrics.competition_count == 5
+
+
+# -- the prose says how many scores, for the athlete it is about -----------
+
+_TEN_PRIOR = [(date(2026, 6, 1) - timedelta(days=30 * i), 600.0 + 10 * i) for i in range(10)]
+
+
+def test_a_junior_report_tile_states_their_own_peak_count_not_the_seniors():
+    from reporting.render import _entry_section
+
+    senior = _analyse(_TEN_PRIOR)
+    under_18 = _analyse(_TEN_PRIOR, dob="2011-01-01")
+    assert senior.category == SENIOR_CATEGORY and under_18.category == U18
+
+    assert ">best 8<" in _entry_section(senior)
+    html = _entry_section(under_18)
+    assert ">best 4<" in html
+    assert ">best 8<" not in html
+
+
+def test_the_measures_chart_caption_follows_the_athletes_category():
+    from reporting.charts import measures_chart
+
+    assert "Peak = best 8" in measures_chart(_analyse(_TEN_PRIOR))
+    junior = measures_chart(_analyse(_TEN_PRIOR, dob="2011-01-01"))
+    assert "Peak = best 4" in junior
+    assert "best 8" not in junior
+
+
+def test_the_squad_wide_definitions_state_the_rule_not_one_number():
+    from reporting.charts import rule_by_category
+
+    assert rule_by_category("peak") == "8 for a senior, 6 for under-21, 4 for under-18"
+
+
+def test_the_rule_wording_is_read_from_the_model(monkeypatch):
+    import analysis.scoring as scoring
+    from reporting.charts import rule_by_category
+
+    monkeypatch.setattr(scoring, "current_model", lambda: scoring.V1)
+    assert rule_by_category("peak") == "4"  # v1: one count for everybody
 
 
 def test_personal_best_is_detected_and_excludes_the_current_result():
