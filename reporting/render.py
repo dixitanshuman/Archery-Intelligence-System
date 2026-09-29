@@ -953,6 +953,18 @@ def _team_analysis(
 # ---------------------------------------------------------------------------
 
 
+def _absent_note(comparison: Comparison | None, reason: str) -> str:
+    """The note for a measure that is absent while the athlete has prior results.
+
+    A measure can now be blank for a reason other than "no history" (too few
+    scores for Consistency, nothing in the window for Form), and the default note
+    would say the wrong thing. An available comparison keeps its own note.
+    """
+    if comparison is None or comparison.available or comparison.sample <= 0:
+        return ""
+    return reason
+
+
 def _comparison_row(label: str, comparison: Comparison | None, note: str = "") -> str:
     if comparison is None or not comparison.available:
         return (
@@ -989,7 +1001,13 @@ def _entry_section(entry: EntryAnalysis) -> str:
         ("Current score", f"{entry.current_score:.0f}", f"{entry.rounds} round(s) averaged"),
         ("Peak", _num(metrics.peak if metrics else None), f"best {charts.rules_best(entry.category)}"),
         ("Form", _num(metrics.form if metrics else None), charts.form_rule(entry.category)),
-        ("Consistency", _num(metrics.consistency if metrics else None), f"{entry.competition_count} comps"),
+        (
+            "Consistency",
+            _num(metrics.consistency if metrics else None),
+            f"{entry.competition_count} comps"
+            if metrics is None or metrics.consistency is not None
+            else f"needs {charts.consistency_minimum(entry.category)} scores",
+        ),
         (
             "Best in last 2 years",
             _num(entry.personal_best),
@@ -1021,8 +1039,8 @@ def _entry_section(entry: EntryAnalysis) -> str:
                 entry.last_season_comparison,
             ),
             _comparison_row("Peak score", entry.peak_comparison),
-            _comparison_row("Form score", entry.form_comparison),
-            _comparison_row("Career average", entry.consistency_comparison),
+            _comparison_row("Form score", entry.form_comparison, note=_absent_note(entry.form_comparison, "no result inside the form window")),
+            _comparison_row("Consistency score", entry.consistency_comparison, note=_absent_note(entry.consistency_comparison, "too few results to report")),
             _comparison_row("Best in last 2 years", entry.personal_best_comparison),
         ]
     )
@@ -1454,7 +1472,7 @@ def _appendix(
       <tr><td class="strong">Season average</td><td>Mean within an archery season, which runs 1 April to 31 March.</td></tr>
       <tr><td class="strong">Peak score</td><td>Mean of the athlete's best prior scores at this distance: {charts.rule_by_category('peak')}.</td></tr>
       <tr><td class="strong">Form score</td><td>Mean of the athlete's prior scores by competition date: {charts.form_rule_by_category()}.</td></tr>
-      <tr><td class="strong">Consistency score</td><td>Mean of every prior score at this distance.</td></tr>
+      <tr><td class="strong">Consistency score</td><td>Mean of {charts.consistency_rule_by_category()}, at this distance. Left blank, not shown as zero, where too few scores exist.</td></tr>
       <tr><td class="strong">Personal best</td><td>Highest prior score at this distance.</td></tr>
       <tr><td class="strong">Rank</td><td>Position on total score out of 720 within the same event, age section and gender, over the entire field. Equal scores share a position, marked &ldquo;=&rdquo;.</td></tr>
       <tr><td class="strong">Trend</td><td>Ordinary least squares fit of score against date. Reported as improving or declining only when the slope exceeds {rules.TREND_SLOPE_POINTS_PER_YEAR:.0f} points per year <em>and</em> the correlation reaches {rules.TREND_MIN_CORRELATION:.2f}, over at least {rules.TREND_MIN_COMPETITIONS} competitions.</td></tr>
@@ -1610,7 +1628,8 @@ def _closing_page(
 
     <p><strong>Peak / Form / Consistency.</strong> Mean of the best prior scores
     ({charts.rule_by_category('peak')}), the scores Form takes
-    ({charts.form_rule_by_category()}), and all of them. Identical to the definitions in the project's
+    ({charts.form_rule_by_category()}), and the scores Consistency keeps
+    ({charts.consistency_rule_by_category()}). Identical to the definitions in the project's
     performance workbooks, so the two reconcile.</p>
 
     <p><strong>Season.</strong> 1 April to 31 March. One-year and two-year
@@ -1770,7 +1789,8 @@ def _athlete_method(document: CompetitionDocument, generated: datetime) -> str:
 
   <p><strong>Peak / Form / Consistency.</strong> Mean of the best prior scores
   ({charts.rule_by_category('peak')}), the scores Form takes
-  ({charts.form_rule_by_category()}), and all of them &mdash; the same definitions the project's performance workbooks
+  ({charts.form_rule_by_category()}), and the scores Consistency keeps
+  ({charts.consistency_rule_by_category()}) &mdash; the same definitions the project's performance workbooks
   use. Seasons run 1 April to 31 March.</p>
 
   <p><strong>Exclusions.</strong> This competition is excluded from the athlete's own

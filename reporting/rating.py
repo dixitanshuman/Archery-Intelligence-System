@@ -119,6 +119,8 @@ def _rank_percentile(rank: int, field_size: int) -> float | None:
 
 def rate_entry(entry: "EntryAnalysis") -> PerformanceRating:
     """Rate one competition entry out of 100."""
+    from reporting import charts  # local: charts imports metrics, which imports this
+
     weights = rules.RATING_WEIGHTS
     current = entry.current_score
     metrics = entry.metrics
@@ -158,7 +160,7 @@ def rate_entry(entry: "EntryAnalysis") -> PerformanceRating:
             weight=weights["peak"],
             explanation=(
                 f"{current:.0f} against a peak of {metrics.peak:.0f}, "
-                "the mean of the athlete's best four rounds"
+                f"the mean of the athlete's {charts.rules_best(entry.category)} best rounds"
                 if metrics and metrics.peak is not None
                 else "no prior results, so no peak to compare against"
             ),
@@ -170,7 +172,7 @@ def rate_entry(entry: "EntryAnalysis") -> PerformanceRating:
             weight=weights["form"],
             explanation=(
                 f"{current:.0f} against a form score of {metrics.form:.0f}, "
-                "the mean of the athlete's latest four rounds"
+                f"the mean of the athlete's rounds ({charts.form_rule(entry.category)})"
                 if metrics and metrics.form is not None
                 else "no prior results, so no form to compare against"
             ),

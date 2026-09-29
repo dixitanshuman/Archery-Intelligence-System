@@ -146,6 +146,8 @@ PHRASES: Final[dict[str, str]] = {
     "Below the one-year average": "1년 평균 미달",
     "Equal to the one-year average": "1년 평균과 동일",
     "no prior results in this window": "해당 기간의 이전 기록 없음",
+    "too few results to report": "보고하기에는 기록 수가 부족함",
+    "no result inside the form window": "폼 산정 기간 내 기록 없음",
     "not rated": "평점 없음",
     "not read from the document": "문서에서 읽지 못함",
     "not recorded in the document": "문서에 기록 없음",

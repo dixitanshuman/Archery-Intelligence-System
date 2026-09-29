@@ -460,7 +460,7 @@ def measures_chart(entry: EntryAnalysis) -> str:
             height - 6,
             f"Peak = best {rules_best(entry.category)} · "
             f"Form = {form_rule(entry.category)} · "
-            f"Consistency = all {entry.competition_count} prior result(s)",
+            f"Consistency = {consistency_caption(entry.category, entry.competition_count)}",
             size=8.6,
             fill=PALETTE.MUTED,
         )
@@ -515,19 +515,14 @@ def form_rule_by_category() -> str:
     return f"{kind} {rule_by_category('form')}{window}"
 
 
-def rule_by_category(measure: str) -> str:
-    """How many scores *measure* ("peak" or "form") takes, category by category.
+def _by_category(pick) -> str:
+    """*pick* (category -> int) as prose, joining categories that share a value.
 
-    For a page that covers a mixed squad, where no single number is right. Built
-    from the selected model so the prose cannot drift from the arithmetic, e.g.
-    ``8 for a senior, 6 for under-21, 4 for under-18``. Categories that share a
-    count are joined.
+    ``8 for a senior, 6 for under-21, 4 for under-18``; one bare number when the
+    same value applies to everybody.
     """
     from analysis.categories import SENIOR_CATEGORY, U18, U21
-    from analysis.scoring import current_model
 
-    model = current_model()
-    pick = model.peak_for if measure == "peak" else model.form_for
     names = ((SENIOR_CATEGORY, "a senior"), (U21, "under-21"), (U18, "under-18"))
 
     grouped: list[tuple[int, list[str]]] = []
@@ -540,6 +535,88 @@ def rule_by_category(measure: str) -> str:
     if len(grouped) == 1:
         return str(grouped[0][0])
     return ", ".join(f"{n} for {' and '.join(who)}" for n, who in grouped)
+
+
+def rule_by_category(measure: str) -> str:
+    """How many scores *measure* ("peak" or "form") takes, category by category.
+
+    For a page that covers a mixed squad, where no single number is right. Built
+    from the selected model so the prose cannot drift from the arithmetic, e.g.
+    ``8 for a senior, 6 for under-21, 4 for under-18``. Categories that share a
+    count are joined.
+    """
+    from analysis.scoring import current_model
+
+    model = current_model()
+    return _by_category(model.peak_for if measure == "peak" else model.form_for)
+
+
+def consistency_minimum(category: str | None = None) -> int:
+    """The fewest scores at which Consistency is reported, for *category*.
+
+    Found by asking the model rather than assuming the trim removes nothing at
+    small counts, so it stays right for any trim fraction.
+    """
+    from analysis.scoring import current_model
+
+    model = current_model()
+    need = model.min_kept_for(category)
+    n = max(need, 1)
+    while n - 2 * int(n * model.trim_fraction) < need:
+        n += 1
+    return n
+
+
+def _consistency_trim_text() -> str:
+    """The trim as prose, or empty when Consistency uses every score."""
+    from analysis.scoring import current_model
+
+    fraction = current_model().trim_fraction
+    if fraction <= 0:
+        return ""
+    return f"{fraction * 100:g}%"
+
+
+def consistency_rule(category: str | None = None) -> str:
+    """Consistency's rule for one athlete, as a phrase to follow "mean of".
+
+    v2: ``the scores left after the highest and lowest 10% are dropped, and not
+    reported below 4 scores``. v1: ``every score``. Read from the model so the
+    prose follows the arithmetic under either.
+    """
+    trim = _consistency_trim_text()
+    base = (
+        f"the scores left after the highest and lowest {trim} are dropped"
+        if trim
+        else "every score"
+    )
+    need = consistency_minimum(category)
+    return base if need <= 1 else f"{base}, and not reported below {need} scores"
+
+
+def consistency_rule_by_category() -> str:
+    """Consistency's rule for a mixed squad, as a phrase to follow "mean of"."""
+    trim = _consistency_trim_text()
+    base = (
+        f"the scores left after the highest and lowest {trim} are dropped"
+        if trim
+        else "every score"
+    )
+    need = _by_category(consistency_minimum)
+    if need == "1":
+        return base
+    if need.isdigit():
+        return f"{base}, and not reported below {need} scores"
+    return f"{base}, and not reported without enough scores: {need}"
+
+
+def consistency_caption(category: str | None, prior_count: int) -> str:
+    """The short chart caption for Consistency (short, so the caption line fits)."""
+    trim = _consistency_trim_text()
+    if not trim:
+        return f"all {prior_count} prior result(s)"
+    need = consistency_minimum(category)
+    return f"mean without the highest and lowest {trim}, blank below {need}"
 
 
 # ---------------------------------------------------------------------------

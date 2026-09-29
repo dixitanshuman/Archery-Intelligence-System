@@ -176,8 +176,9 @@ BENCHMARK_NEAR_ELITE_SCORE: Final[float] = 15.0
 
 #: Retained for callers that want the measure, but **no report uses it**.
 #:
-#: Form is the mean of the latest four *prior* competitions and Peak the
-#: mean of the best four *prior* ones, so comparing them to each other describes
+#: Form is the mean of the best few *prior* scores of the last twelve months
+#: (the latest four before v2) and Peak the mean of the best *prior* ones
+#: (four for everyone before v2, now by age category), so comparing them to each other describes
 #: only what an archer did before this competition - it says nothing about the
 #: result being reported, and it fired for most of the squad because any archer
 #: not currently at their peak satisfies it. The comparisons that do relate these
@@ -218,8 +219,8 @@ EXPOSURE_MAX_COMPETITIONS: Final[int] = 3
 #
 # Three relative components ask how good it was *for this athlete*:
 #
-#   peak       against the mean of their best four rounds - their ceiling
-#   form       against the mean of their latest four - their current level
+#   peak       against the mean of their best rounds - their ceiling
+#   form       against the mean of their best recent rounds - their current level
 #   season     against last season's mean - their year-on-year progression
 #
 # Absolute components carry more weight than relative ones, because a report used

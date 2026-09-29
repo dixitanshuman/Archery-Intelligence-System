@@ -84,12 +84,12 @@ Each has four sheets:
 | `Gender`, `State/Unit`, `Event` | Profile details |
 | `Compcount` | How many competitions they have shot at this distance |
 | **`Final Points`** | **The headline 0–100 rating** |
-| `Potential Points` | Rating of their best-4 average |
-| `Form Points` | Rating of their latest-4 average |
-| `Average Points` | Rating of their all-time average |
-| `Potential Score` | Average of their best 4 scores, out of 720 |
-| `Form Score` | Average of their latest 4 scores |
-| `Average Score` | Average of all their scores |
+| `Potential Points` | Rating of their Potential Score |
+| `Form Points` | Rating of their Form Score (blank if there is none) |
+| `Average Points` | Rating of their Average Score (blank if there is none) |
+| `Potential Score` | Average of their best 8 scores (6 for under-21, 4 for under-18), out of 720 |
+| `Form Score` | Average of their best 4 scores of the last 12 months (3 for under-18); blank if none |
+| `Average Score` | Average of their scores with the highest and lowest 10% dropped (nothing is dropped below 10 scores); blank below 4 scores (3 for under-18) |
 | Everything after | One column per competition, newest first. `0` means they did not enter |
 
 ### What the rating means
@@ -528,9 +528,9 @@ where it stopped:
 | **720 round** | A standard qualification: 72 arrows, maximum 720 points |
 | **Qualification** | The ranking round shot before head-to-head elimination |
 | **AAI ID** | Archery Association of India athlete number, `AAI-1234` |
-| **Potential Score** | Average of an archer's best 4 competition scores |
-| **Form Score** | Average of their most recent 4 |
-| **Average Score** | Average of all their scores |
+| **Potential Score** | Average of an archer's best 8 competition scores (6 for under-21, 4 for under-18) |
+| **Form Score** | Average of their best 4 scores in the last 12 months (3 for under-18) |
+| **Average Score** | Average of their scores with the highest and lowest 10% dropped; blank below 4 scores (3 for under-18) |
 | **Final Points** | The headline rating: the average of the three point scores |
 | **Benchmark** | A world-class reference score for one category and measure |
 | **Anchor** | A benchmark score tied to a fixed rating (100, 95, 90 or 50) |

@@ -96,7 +96,7 @@ __all__ = [
 
 #: How far back the performance workbooks look, in years, for national and
 #: international results alike. Peak, Consistency and Form all describe an
-#: archer now: Consistency is the mean of everything kept, so without a bound a
+#: archer now: Consistency is a mean over everything kept, so without a bound a
 #: season shot years ago goes on pulling a current number down for as long as
 #: the archive holds it, and Peak can report a high the archer has not
 #: been near since. Set by the operator, 2026-09-02.

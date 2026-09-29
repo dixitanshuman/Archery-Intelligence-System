@@ -873,7 +873,8 @@ the scale without being arbitrary.
 
 ### The three measures
 
-For each category and each rank, over the collected scores:
+For each category and each rank, over the collected scores. This is the world benchmark table,
+which keeps these definitions; an athlete's own measures, which differ, are under *The metrics* below:
 
 | Measure | Formula | Meaning |
 | --- | --- | --- |
@@ -954,12 +955,16 @@ removed. Left in, they weight one round double.
 For an athlete's scores ordered newest-first:
 
 ```
-Potential Score = mean(best 4 scores)
-Average Score   = mean(all scores)
-Form Score      = mean(latest 4 scores by competition date)
+Potential Score = mean(best N scores)                        N = 8 senior, 6 under-21, 4 under-18
+Average Score   = mean(scores left after dropping the highest and lowest 10%)
+Form Score      = mean(best M scores of the last 12 months)   M = 4 senior and under-21, 3 under-18
 ```
 
-With fewer than four competitions, each falls back to all available scores.
+These are the rating model v2 (2026-09-29). Nothing is dropped from the Average below
+10 scores, since a tenth of fewer than ten scores rounds down to none. The Average is
+left blank, not shown as zero, below 4 scores (3 for under-18), and the Form Score is
+left blank when the archer has no score in the last 12 months. A blank measure is not
+counted as a zero.
 
 ### Score → points: the scoring model
 
@@ -1558,7 +1563,7 @@ that the code agrees with itself.
 | 1 | Every athlete appears exactly once per workbook |
 | 2 | Competition columns unique and ordered newest first |
 | 3 | Competition cells match the raw datasets, including round averaging |
-| 4 | Potential = best 4, Average = all, Form = latest 4 |
+| 4 | Potential = best N (8 / 6 / 4 by age category), Average = trimmed mean (blank below 4 scores, 3 for under-18), Form = best M of the last 12 months (4 / 4 / 3) |
 | 5 | Benchmark points reproduce the interpolation |
 | 6 | Final Points is the mean of the three point columns |
 

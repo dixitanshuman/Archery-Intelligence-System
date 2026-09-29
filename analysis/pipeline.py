@@ -142,9 +142,9 @@ class PerformancePipeline:
 
         Peak, Consistency and Form all answer a question about an archer *now*,
         and an archive that keeps growing answers it less well every year.
-        Consistency is the clearest case: it is the mean of every score kept, so a
+        Consistency is the clearest case: it is a mean over every score kept, so a
         season shot four years ago went on dragging a current archer's number
-        down for as long as the archive held it. Peak took its best four
+        down for as long as the archive held it. Peak took its best scores
         from all of history, which could be a peak the archer has not been near
         since. Only Form was already time-bounded, and only by count.
 

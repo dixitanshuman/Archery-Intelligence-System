@@ -237,8 +237,9 @@ def _rule_versus_form(entry: EntryAnalysis) -> Insight | None:
 
 # A "form below peak" observation was removed from every report.
 #
-# Form is the mean of the athlete's latest four *prior* competitions and
-# Peak the mean of their best four *prior* competitions. Both are computed
+# Form is the mean of the athlete's best few *prior* scores of the last twelve
+# months (the latest four before v2) and Peak the mean of their best *prior*
+# scores (four for everyone before v2, now by age category). Both are computed
 # from history with this competition excluded, so comparing them to each other
 # describes only what the archer did before turning up - it says nothing about
 # the result being reported on, and in a competition report that is noise
@@ -623,8 +624,8 @@ def recommendations_for(entries: Sequence[EntryAnalysis]) -> list[Recommendation
             approaching_benchmark,
         ),
         # "Form below peak" was removed as a coaching group: on this squad it
-        # fires for most archers, because Peak is the mean of the best four
-        # rounds and Form the mean of the latest four, so any archer not currently
+        # fires for most archers, because Peak is the mean of the best rounds
+        # and Form the mean of recent ones, so any archer not currently
         # at their peak qualifies. It said nothing that separated anyone. The
         # measure itself is still reported per athlete, where the size of the gap
         # carries the meaning.

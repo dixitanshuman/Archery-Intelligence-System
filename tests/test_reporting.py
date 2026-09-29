@@ -463,6 +463,71 @@ def test_the_form_wording_follows_the_model(monkeypatch):
     assert form_rule_by_category() == "latest 4"
 
 
+def test_the_consistency_wording_follows_the_model(monkeypatch):
+    import analysis.scoring as scoring
+    from reporting.charts import (
+        consistency_caption,
+        consistency_rule,
+        consistency_rule_by_category,
+    )
+
+    trimmed = "the scores left after the highest and lowest 10% are dropped"
+    assert consistency_rule() == f"{trimmed}, and not reported below 4 scores"
+    assert consistency_rule(U18) == f"{trimmed}, and not reported below 3 scores"
+    assert consistency_rule_by_category() == (
+        f"{trimmed}, and not reported without enough scores: "
+        "4 for a senior and under-21, 3 for under-18"
+    )
+    assert consistency_caption(SENIOR_CATEGORY, 12) == (
+        "mean without the highest and lowest 10%, blank below 4"
+    )
+
+    monkeypatch.setattr(scoring, "current_model", lambda: scoring.V1)
+    assert consistency_rule() == "every score"  # v1: no trim, never absent
+    assert consistency_rule_by_category() == "every score"
+    assert consistency_caption(SENIOR_CATEGORY, 12) == "all 12 prior result(s)"
+
+
+def test_the_method_note_states_the_trim_and_the_form_window_under_v2(monkeypatch):
+    import analysis.scoring as scoring
+    from datetime import datetime
+    from types import SimpleNamespace
+
+    from reporting.render import _athlete_method
+
+    document = SimpleNamespace(display_name="d.pdf", page_count=1)
+    html = _athlete_method(document, datetime(2026, 9, 29))
+    assert "highest and lowest 10% are dropped" in html
+    assert "best 4 for a senior and under-21, 3 for under-18 of the last 12 months" in html
+    assert "and all of them" not in html
+
+    monkeypatch.setattr(scoring, "current_model", lambda: scoring.V1)
+    v1 = _athlete_method(document, datetime(2026, 9, 29))
+    assert "highest and lowest" not in v1
+    assert "every score" in v1 and "latest 4" in v1
+
+
+def test_an_absent_consistency_reads_as_a_dash_not_a_zero():
+    """Two prior scores: too few for Consistency, so it is blank everywhere."""
+    from reporting.charts import measures_chart
+    from reporting.render import _entry_section
+
+    entry = _analyse([(date(2026, 6, 1), 660.0), (date(2026, 5, 1), 650.0)])
+    assert entry.metrics.consistency is None and entry.metrics.consistency_points is None
+
+    html = _entry_section(entry)
+    assert (
+        '<div class="label">Consistency</div><div class="value">&ndash;</div>'
+        '<div class="sub">needs 4 scores</div>'
+    ) in html
+    assert "too few results to report" in html
+
+    # The bar is left out rather than drawn at zero; only the caption names it.
+    chart = measures_chart(entry)
+    assert chart.count("Consistency") == 1
+    assert "blank below 4" in chart
+
+
 def test_personal_best_is_detected_and_excludes_the_current_result():
     analysis = _analyse([(date(2026, 6, 1), 660.0)], current=670.0)
     assert analysis.personal_best == 660.0
