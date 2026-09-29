@@ -1000,7 +1000,13 @@ def _entry_section(entry: EntryAnalysis) -> str:
     tiles = [
         ("Current score", f"{entry.current_score:.0f}", f"{entry.rounds} round(s) averaged"),
         ("Peak", _num(metrics.peak if metrics else None), f"best {charts.rules_best(entry.category)}"),
-        ("Form", _num(metrics.form if metrics else None), charts.form_rule(entry.category)),
+        (
+            "Form",
+            _num(metrics.form if metrics else None),
+            charts.form_rule(entry.category)
+            if metrics is None or metrics.form is not None
+            else charts.form_absent_note(),
+        ),
         (
             "Consistency",
             _num(metrics.consistency if metrics else None),
@@ -1648,8 +1654,8 @@ def _closing_page(
     <p><strong>&ldquo;Best in last 2 years&rdquo; is not a career best.</strong> The
     project's datasets begin on {_e(f"{summary.record_from:%d %B %Y}" if summary.record_from else "the earliest competition held")}
     and run to {_e(f"{summary.record_to:%d %B %Y}" if summary.record_to else "the present")},
-    so every historical figure here &mdash; best on record, peak, career
-    average, trend &mdash; describes that window only. An archer competing before
+    so every historical figure here &mdash; best on record, peak,
+    Consistency score, trend &mdash; describes that window only. An archer competing before
     it has results this report cannot see.</p>
 
     <p><strong>Exclusions.</strong> This competition is removed from every

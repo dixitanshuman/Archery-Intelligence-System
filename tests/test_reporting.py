@@ -528,6 +528,37 @@ def test_an_absent_consistency_reads_as_a_dash_not_a_zero():
     assert "blank below 4" in chart
 
 
+def test_an_absent_form_says_why_on_its_tile():
+    """Nothing in the last twelve months: Form is blank and the tile says so."""
+    from reporting.render import _entry_section
+
+    old = [(date(2024, 6, 1), 660.0), (date(2024, 5, 1), 650.0),
+           (date(2024, 4, 1), 640.0), (date(2024, 3, 1), 630.0)]
+    entry = _analyse(old)
+    assert entry.metrics.form is None
+    html = _entry_section(entry)
+    assert (
+        '<div class="label">Form</div><div class="value">&ndash;</div>'
+        '<div class="sub">no result in 12 months</div>'
+    ) in html
+    assert ">best 4 of the last 12 months<" not in html
+
+
+def test_the_insight_text_names_the_measures_as_they_are_computed():
+    from reporting.insights import _rule_below_average, _rule_versus_form
+
+    entry = _analyse(_TEN_PRIOR, current=560.0)
+    text = " ".join(
+        f"{i.observation} {i.evidence}"
+        for i in (_rule_versus_form(entry), _rule_below_average(entry))
+        if i
+    )
+    assert "best 4 of the last 12 months" in text
+    assert "four most recent" not in text
+    assert "career average" not in text and "historical average" not in text
+    assert "Consistency score" in text
+
+
 def test_personal_best_is_detected_and_excludes_the_current_result():
     analysis = _analyse([(date(2026, 6, 1), 660.0)], current=670.0)
     assert analysis.personal_best == 660.0

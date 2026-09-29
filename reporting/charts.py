@@ -494,9 +494,23 @@ def _form_kind_and_window() -> tuple[str, str]:
     days = model.form_window_days
     if days is None:
         return model.form_selects, ""
+    return model.form_selects, f" of the last {_window_span(days)}"
+
+
+def _window_span(days: int) -> str:
+    """A window length as prose: 365 days is "12 months"."""
     months = round(days / 30.44)
-    span = f"{months} months" if abs(days - months * 30.44) < 6 else f"{days} days"
-    return model.form_selects, f" of the last {span}"
+    return f"{months} months" if abs(days - months * 30.44) < 6 else f"{days} days"
+
+
+def form_absent_note() -> str:
+    """Why Form is blank, for its tile: nothing inside the window, or no history."""
+    from analysis.scoring import current_model
+
+    days = current_model().form_window_days
+    if days is None:
+        return "no prior results"
+    return f"no result in {_window_span(days)}"
 
 
 def form_rule(category: str | None = None) -> str:
@@ -891,7 +905,7 @@ def distribution_chart(entry: EntryAnalysis) -> str:
         _legend(
             [
                 (_KEY_BAR, PALETTE.HISTORY, "Previous results in that score band"),
-                (_KEY_LINE, PALETTE.BENCHMARK, "Career mean"),
+                (_KEY_LINE, PALETTE.BENCHMARK, "Consistency score"),
                 (_KEY_LINE, PALETTE.CURRENT, "This competition"),
             ],
             plot_left,

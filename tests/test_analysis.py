@@ -823,14 +823,14 @@ class TestForm:
         assert self._form(scores, days, U18) == pytest.approx((690 + 680 + 670) / 3)
 
     def test_older_scores_are_excluded_before_the_best_are_chosen(self):
-        # The 700 is out of the window, so it must not become the form score.
-        scores = [640.0, 650.0, 700.0]
-        days = [
-            self.TODAY - timedelta(days=10),
-            self.TODAY - timedelta(days=20),
-            self.TODAY - timedelta(days=500),
-        ]
-        assert self._form(scores, days) == pytest.approx(645.0)
+        # Five scores are in the window, more than Form's four, so the order of
+        # the two steps matters: the out-of-window 700 must never be a candidate.
+        # Taking the best four first and filtering afterwards keeps 680, 670 and
+        # 660 and averages them to 670.0; filtering first gives 665.0.
+        scores = [640.0, 650.0, 660.0, 670.0, 680.0, 700.0]
+        offsets = [10, 20, 30, 40, 50, 500]
+        days = [self.TODAY - timedelta(days=d) for d in offsets]
+        assert self._form(scores, days) == pytest.approx((650 + 660 + 670 + 680) / 4)
 
     def test_nothing_in_the_window_is_none(self):
         days = [self.TODAY - timedelta(days=400), self.TODAY - timedelta(days=500)]
@@ -853,3 +853,12 @@ class TestForm:
             today=self.TODAY, model=V1,
         )
         assert metrics.form == pytest.approx((600 + 610 + 690 + 680) / 4)
+
+    def test_days_and_scores_of_different_lengths_are_refused(self):
+        from analysis.scoring import V2, compute_metrics
+
+        with pytest.raises(ValueError):
+            compute_metrics(
+                [650.0, 640.0], None, days_newest_first=[self.TODAY],
+                category=SENIOR_CATEGORY, today=self.TODAY, model=V2,
+            )

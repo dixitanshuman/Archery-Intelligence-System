@@ -225,8 +225,8 @@ def _rule_versus_form(entry: EntryAnalysis) -> Insight | None:
         ),
         evidence=(
             f"{_fmt(entry.current_score)} against a Form Score of "
-            f"{_fmt(comparison.reference)}, the mean of the athlete's four most "
-            "recent qualification results."
+            f"{_fmt(comparison.reference)}, the mean of the athlete's qualification "
+            f"results ({_form_rule(entry.category)})."
         ),
         reason=(
             "Form is the shortest-horizon measure in the model, so a gap against "
@@ -250,6 +250,13 @@ def _rule_versus_form(entry: EntryAnalysis) -> Insight | None:
 # "vs form" and "vs peak" both measure the current score against them.
 
 
+def _form_rule(category: str | None) -> str:
+    """Form's rule as the model states it (imported late: charts imports metrics)."""
+    from reporting import charts
+
+    return charts.form_rule(category)
+
+
 def _rule_below_average(entry: EntryAnalysis) -> Insight | None:
     comparison = entry.consistency_comparison
     if not comparison or not comparison.available:
@@ -260,9 +267,9 @@ def _rule_below_average(entry: EntryAnalysis) -> Insight | None:
     return Insight(
         code="below-average",
         tone=Tone.NEGATIVE,
-        observation="Result is significantly below the athlete's historical average.",
+        observation="Result is significantly below the athlete's Consistency score.",
         evidence=(
-            f"{_fmt(entry.current_score)} against a career average of "
+            f"{_fmt(entry.current_score)} against a Consistency score of "
             f"{_fmt(comparison.reference)} over {comparison.sample} competition(s): "
             f"{_signed(difference)} points."
         ),
@@ -463,7 +470,7 @@ def insights_for(entry: EntryAnalysis, limit: int = 6) -> list[Insight]:
                 evidence=(
                     f"{_fmt(entry.current_score)} is within "
                     f"{rules.MATERIAL_SCORE_DIFFERENCE:.0f} points of every reference "
-                    "measure: one-year average, form, and career average."
+                    "measure: one-year average, form, and Consistency score."
                 ),
                 reason=(
                     "No comparison cleared the materiality threshold, which is "
@@ -545,7 +552,7 @@ def recommendations_for(entries: Sequence[EntryAnalysis]) -> list[Recommendation
         if comparison and comparison.available:
             difference = comparison.difference or 0.0
             if difference <= -rules.STRONG_SCORE_DIFFERENCE:
-                return f"{_signed(difference)} points against career average {_fmt(comparison.reference)}"
+                return f"{_signed(difference)} points against Consistency score {_fmt(comparison.reference)}"
         if declining and entry.trend:
             return f"declining trend, {_signed(entry.trend.slope_per_year, 1)} points/year"
         return None

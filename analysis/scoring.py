@@ -376,6 +376,12 @@ def _form_scores(
     """
     if model.form_window_days is None or days_newest_first is None or today is None:
         return list(scores_newest_first)
+    if len(days_newest_first) != len(scores_newest_first):
+        # zip would quietly drop the tail and compute Form from a truncated list.
+        raise ValueError(
+            f"{len(scores_newest_first)} scores but {len(days_newest_first)} "
+            "competition days: Form's window needs one day per score"
+        )
     cutoff = today - timedelta(days=model.form_window_days)
     return [s for s, day in zip(scores_newest_first, days_newest_first) if day >= cutoff]
 

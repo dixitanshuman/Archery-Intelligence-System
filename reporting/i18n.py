@@ -91,7 +91,6 @@ PHRASES: Final[dict[str, str]] = {
     "Peak score": "최고 기량 점수",
     "Form": "폼",
     "Form score": "폼 점수",
-    "Career average": "통산 평균",
     "One-year average": "1년 평균",
     "Two-year average": "2년 평균",
     "Last season average": "지난 시즌 평균",
