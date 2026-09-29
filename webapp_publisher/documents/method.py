@@ -2,7 +2,7 @@
 
 The page's prose is written once in the browser; the numbers inside it come from
 here, so the explanation can never drift from the computation. The world lines
-are the Average anchors the score chart draws, one row per benchmark category.
+are the Consistency anchors the score chart draws, one row per benchmark category.
 """
 
 from __future__ import annotations

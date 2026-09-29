@@ -14,7 +14,7 @@ export function RatingBlock({ rating }: { rating: Rating | null }) {
       </div>
     );
   }
-  const parts: [string, RatingPart][] = [["Potential", rating.potential], ["Average", rating.average], ["Form", rating.form]];
+  const parts: [string, RatingPart][] = [["Peak", rating.peak], ["Consistency", rating.consistency], ["Form", rating.form]];
   return (
     <div className="rating">
       <div className="rl">Rating · Final Points{rating.provisional ? " · provisional" : ""}<Info id="rating" /></div>

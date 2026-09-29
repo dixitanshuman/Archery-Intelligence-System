@@ -19,7 +19,7 @@ the total, so the number is never a black box - a reader who disagrees with the
 weighting can see exactly what produced it and change the weights in one place.
 
 **Missing components are renormalised, never defaulted.** A first-time competitor
-has no form, no potential and no last season. Substituting a neutral 50 for each
+has no form, no peak and no last season. Substituting a neutral 50 for each
 would rate them as average on three of five components - an opinion the data does
 not support. Instead the available weights are rescaled to sum to one, and the
 report states how much of the model was actually used.
@@ -152,15 +152,15 @@ def rate_entry(entry: "EntryAnalysis") -> PerformanceRating:
             ),
         ),
         RatingComponent(
-            key="potential",
-            label="Against own potential",
-            value=_relative(current, metrics.potential if metrics else None),
-            weight=weights["potential"],
+            key="peak",
+            label="Against own peak",
+            value=_relative(current, metrics.peak if metrics else None),
+            weight=weights["peak"],
             explanation=(
-                f"{current:.0f} against a potential of {metrics.potential:.0f}, "
+                f"{current:.0f} against a peak of {metrics.peak:.0f}, "
                 "the mean of the athlete's best four rounds"
-                if metrics and metrics.potential is not None
-                else "no prior results, so no potential to compare against"
+                if metrics and metrics.peak is not None
+                else "no prior results, so no peak to compare against"
             ),
         ),
         RatingComponent(

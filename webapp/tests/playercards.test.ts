@@ -4,7 +4,7 @@ import type { PlayerCardRow } from "../src/types";
 
 function card(id: string, name: string, vbf = false): PlayerCardRow {
   return { id, name, state: null, age: null, vbf, photo: null, category: "RM70", label: "Recurve Men · 70 m", rating: 80,
-    overall: 80, tier: "silver", provisional: false, rank: null, potential: null, average: null, form: null, best: null, arrow: null, win: null };
+    overall: 80, tier: "silver", provisional: false, rank: null, peak: null, consistency: null, form: null, best: null, arrow: null, win: null };
 }
 
 const CARDS = [card("AAI-2416", "Bommadevara Dhiraj", true), card("AAI-0366", "Ujwal Bharat Olekar", true), card("AAI-9", "Dhiraj Kumar")];

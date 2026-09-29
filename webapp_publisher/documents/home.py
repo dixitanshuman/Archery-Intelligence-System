@@ -83,12 +83,12 @@ def risers(boards: list[tuple[str, str, dict]], ratings: dict) -> list[dict]:
             rating = ratings.get((row["id"], key))
             if not rating or rating["provisional"]:
                 continue
-            form, average = rating["form"]["points"], rating["average"]["points"]
-            if form is None or average is None:
+            form, consistency = rating["form"]["points"], rating["consistency"]["points"]
+            if form is None or consistency is None:
                 continue
             out.append({"id": row["id"], "name": row["name"], "category": key, "label": category_label(key),
-                        "rating": rating["final_points"], "form": form, "average": average,
-                        "rise": round(form - average, 1), "vbf": bool(row.get("vbf"))})
+                        "rating": rating["final_points"], "form": form, "consistency": consistency,
+                        "rise": round(form - consistency, 1), "vbf": bool(row.get("vbf"))})
     out.sort(key=lambda r: (-r["rise"], r["name"]))
     return out[:RISERS]
 

@@ -3,7 +3,7 @@
 One card per archer, in their main event: the rated category they shot most recently
 (a tie on the day keeps the rating order, as the squad page does). The big number is the
 VBF rating; the card's metal is the world level it reaches. Six stats, all already on
-the archer's page: the rating's Potential, Average and Form points, best score of the
+the archer's page: the rating's Peak, Consistency and Form points, best score of the
 last 12 months, qualification arrow average (12 months) and elimination win %.
 Read from the archer documents and the "all" leaderboards; nothing is recomputed.
 """
@@ -40,7 +40,7 @@ def _card(doc: dict, c: dict, ranks: dict[tuple[str, str], int]) -> dict:
         # The card's big number, whole as game cards show it: rounded down, so a card never overstates.
         "overall": int(rating["final_points"]),
         "rank": ranks.get((doc["aai_id"], c["key"])),
-        "potential": rating["potential"]["points"], "average": rating["average"]["points"], "form": rating["form"]["points"],
+        "peak": rating["peak"]["points"], "consistency": rating["consistency"]["points"], "form": rating["form"]["points"],
         "best": best["score"] if best else None, "arrow": arrow["value"] if arrow else None,
         "win": elim["win_pct"] if elim else None,
     }

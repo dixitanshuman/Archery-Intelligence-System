@@ -140,11 +140,11 @@ class PerformancePipeline:
     ) -> Sequence[AthleteScore]:
         """Only the last :data:`RECENT_YEARS` years, national and international.
 
-        Potential, Average and Form all answer a question about an archer *now*,
+        Peak, Consistency and Form all answer a question about an archer *now*,
         and an archive that keeps growing answers it less well every year.
-        Average is the clearest case: it is the mean of every score kept, so a
+        Consistency is the clearest case: it is the mean of every score kept, so a
         season shot four years ago went on dragging a current archer's number
-        down for as long as the archive held it. Potential took its best four
+        down for as long as the archive held it. Peak took its best four
         from all of history, which could be a peak the archer has not been near
         since. Only Form was already time-bounded, and only by count.
 
@@ -280,7 +280,7 @@ def _metrics_for(
 ) -> PerformanceMetrics:
     """Metrics using each measure's own benchmark row.
 
-    Potential, Average and Form each have their own anchors in the benchmark
+    Peak, Consistency and Form each have their own anchors in the benchmark
     table, so each is converted against its own row rather than a shared one.
     """
     values = [s.score for s in ordered]
@@ -289,11 +289,11 @@ def _metrics_for(
         return base
 
     return PerformanceMetrics(
-        potential=base.potential,
-        average=base.average,
+        peak=base.peak,
+        consistency=base.consistency,
         form=base.form,
-        potential_points=score_to_points(base.potential, rows["P"]) if "P" in rows else None,
-        average_points=score_to_points(base.average, rows["A"]) if "A" in rows else None,
+        peak_points=score_to_points(base.peak, rows["P"]) if "P" in rows else None,
+        consistency_points=score_to_points(base.consistency, rows["A"]) if "A" in rows else None,
         form_points=score_to_points(base.form, rows["F"]) if "F" in rows else None,
         competition_count=base.competition_count,
     )

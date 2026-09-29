@@ -1,6 +1,6 @@
 """What an archer's header needs beyond their results.
 
-World lines use the Average (A) anchors: the mean score that qualified 1st,
+World lines use the Consistency (A) anchors: the mean score that qualified 1st,
 3rd, 8th and 32nd at world events (spec: "Reference lines").
 """
 

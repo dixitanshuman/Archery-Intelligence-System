@@ -78,17 +78,17 @@ export function Home() {
         <section className="row1">
           <div className="card">
             <h3>Biggest risers<Info id="home" /></h3>
-            <p className="sub">Ranked archers whose Form points most exceed their Average points</p>
+            <p className="sub">Ranked archers whose Form points most exceed their Consistency points</p>
             <div className="table-wrap">
               <table aria-label="Biggest risers">
-                <thead><tr><th>Archer</th><th>Category</th><th className="n">Form pts</th><th className="n">Average pts</th><th className="n">Rise (pts)</th><th className="n">Rating</th></tr></thead>
+                <thead><tr><th>Archer</th><th>Category</th><th className="n">Form pts</th><th className="n">Consistency pts</th><th className="n">Rise (pts)</th><th className="n">Rating</th></tr></thead>
                 <tbody>
                   {data.risers.map((r) => (
                     <tr key={`${r.id}:${r.category}`}>
                       <td><Link to={`/archer/${r.id}?cat=${r.category}`}>{r.name}</Link>{r.vbf && <VbfMark />}</td>
                       <td className="muted">{r.label}</td>
                       <td className="n">{fmtScore(r.form)}</td>
-                      <td className="n">{fmtScore(r.average)}</td>
+                      <td className="n">{fmtScore(r.consistency)}</td>
                       <td className="n"><b>{fmtGap(r.rise)}</b></td>
                       <td className="n">{fmtScore(r.rating)}</td>
                     </tr>

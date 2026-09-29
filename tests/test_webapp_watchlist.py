@@ -9,8 +9,8 @@ from webapp_publisher.documents.watchlist import build_watchlist
 TODAY = date(2026, 9, 27)
 
 
-def cat(key, points, form, average, best=None, comps=5):
-    rating = None if points is None else {"final_points": points, "form": {"points": form}, "average": {"points": average}}
+def cat(key, points, form, consistency, best=None, comps=5):
+    rating = None if points is None else {"final_points": points, "form": {"points": form}, "consistency": {"points": consistency}}
     return {"key": key, "label": key, "rating": rating, "stats": {"all": {"best_all": best, "competitions": comps}}}
 
 

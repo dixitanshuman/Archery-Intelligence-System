@@ -12,10 +12,10 @@ def result(day, comp, cid, score=680.0, rank=3, finish=2, medal="Silver"):
             "single_distance": False, "first_distance": None, "below_floor": False}
 
 
-def cat(key, label, points, results, provisional=False, form=93.8, average=84.0):
+def cat(key, label, points, results, provisional=False, form=93.8, consistency=84.0):
     rating = None if points is None else {"final_points": points, "provisional": provisional,
-                                          "potential": {"score": 690.1, "points": 91.0},
-                                          "average": {"score": 671.4, "points": average},
+                                          "peak": {"score": 690.1, "points": 91.0},
+                                          "consistency": {"score": 671.4, "points": consistency},
                                           "form": {"score": 683.2, "points": form}}
     return {"key": key, "label": label, "rating": rating, "results": results}
 
@@ -100,7 +100,7 @@ def test_two_categories_shot_on_the_same_newest_day_keep_the_rating_order():
 
 
 def test_the_event_boards_list_every_member_rated_in_each_event_best_first():
-    ujwal = doc("U", "Ujwal", [cat("RM70", "Recurve Men · 70 m", 78.7, [result("2026-09-12", "3rd NTPC", "n:43")], form=80.0, average=76.0),
+    ujwal = doc("U", "Ujwal", [cat("RM70", "Recurve Men · 70 m", 78.7, [result("2026-09-12", "3rd NTPC", "n:43")], form=80.0, consistency=76.0),
                                cat("RM60", "Recurve Men · 60 m", 89.3, [result("2025-05-04", "Old", "n:1")])])
     events = build_squad([*DOCS, ujwal], BOARDS)["events"]
     assert [e["key"] for e in events] == ["RM70", "RM60", "RW70", "RW60", "CM50", "CW50"]

@@ -389,7 +389,7 @@ def _analyse(prior_scores, current=670.0, today=date(2026, 8, 6), rivals=()):
     )
 
 
-def test_potential_form_and_average_match_the_project_definitions():
+def test_peak_form_and_consistency_match_the_project_definitions():
     prior = [
         (date(2026, 6, 1), 660.0),
         (date(2026, 5, 1), 650.0),
@@ -399,9 +399,9 @@ def test_potential_form_and_average_match_the_project_definitions():
     ]
     analysis = _analyse(prior)
     metrics = analysis.metrics
-    assert metrics.potential == pytest.approx((660 + 650 + 640 + 630) / 4)
+    assert metrics.peak == pytest.approx((660 + 650 + 640 + 630) / 4)
     assert metrics.form == pytest.approx((660 + 650 + 640 + 630) / 4)
-    assert metrics.average == pytest.approx(640.0)
+    assert metrics.consistency == pytest.approx(640.0)
     assert metrics.competition_count == 5
 
 
@@ -452,7 +452,7 @@ def test_trend_is_not_claimed_on_too_few_competitions():
 
 
 def test_rating_renormalises_rather_than_defaulting_a_missing_component():
-    """A first-timer has no form, potential or season; they must not score 50 there.
+    """A first-timer has no form, peak or season; they must not score 50 there.
 
     Alone in the analysed field they also have no usable finishing position, so
     only the benchmark component survives - and the rating says so through
@@ -465,7 +465,7 @@ def test_rating_renormalises_rather_than_defaulting_a_missing_component():
     assert rating.coverage == pytest.approx(rules.RATING_WEIGHTS["benchmark"])
 
     unavailable = {c.key for c in rating.components if not c.available}
-    assert unavailable == {"potential", "form", "season", "rank"}
+    assert unavailable == {"peak", "form", "season", "rank"}
 
 
 def test_a_field_of_one_is_not_a_finishing_position():

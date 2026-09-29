@@ -87,11 +87,11 @@ export function MiniCard({ c, role }: { c: PlayerCardRow; role?: string }) {
 /** A player card in the style of a team-of-the-year card: the rating large, the frame its world level. */
 export function PlayerCard({ c, onRemove }: { c: PlayerCardRow; onRemove?: () => void }) {
   const stats: [string, string, string][] = [
-    [fmtScore(c.potential), "POT", "Potential points: their best 4 scores against the world benchmark"],
+    [fmtScore(c.peak), "PEK", "Peak points: their best scores against the world benchmark"],
     [fmtScore(c.best), "BST", "Best score, last 12 months"],
-    [fmtScore(c.average), "AVG", "Average points: all their scores in 2 years"],
+    [fmtScore(c.consistency), "CON", "Consistency points: a trimmed average of their scores"],
     [fmtArrow(c.arrow), "ARW", "Qualification arrow average, last 12 months"],
-    [fmtScore(c.form), "FRM", "Form points: their latest 4 scores"],
+    [fmtScore(c.form), "FRM", "Form points: their best recent scores"],
     [c.win !== null ? `${fmtPct(c.win)}%` : DASH, "WIN", "Elimination matches won"],
   ];
   return (

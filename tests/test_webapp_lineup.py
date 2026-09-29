@@ -6,8 +6,8 @@ from webapp_publisher.documents.lineup import MAX_TEAM, build_lineup
 
 
 def cat(key, points, day="2026-09-12"):
-    rating = None if points is None else {"final_points": points, "provisional": False, "potential": {"points": 90.0},
-                                          "average": {"points": 80.0}, "form": {"points": 85.0}}
+    rating = None if points is None else {"final_points": points, "provisional": False, "peak": {"points": 90.0},
+                                          "consistency": {"points": 80.0}, "form": {"points": 85.0}}
     return {"key": key, "label": f"{key} label", "rating": rating, "results": [{"day": day}],
             "stats": {"all": {"best_12m": None, "qual_arrow_avg": None, "elimination": None}}}
 

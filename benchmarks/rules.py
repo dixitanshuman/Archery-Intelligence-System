@@ -123,7 +123,7 @@ RANKS: Final[tuple[int, ...]] = (1, 3, 8, 32)
 #: and thirty-second.
 RANK_ANCHORS: Final[dict[int, int]] = {1: 100, 3: 90, 8: 75, 32: 50}
 
-#: Potential averages the best N scores; Form averages the latest N by date.
+#: Peak averages the best N scores; Form averages the latest N by date.
 BEST_N: Final[int] = 4
 LATEST_N: Final[int] = 4
 

@@ -13,7 +13,7 @@ Checks:
 2. every competition column is uniquely identified and ordered newest first;
 3. each athlete's competition cells match the raw data, including the rule that
    multi-round entries are averaged;
-4. Potential is the mean of the best four, Average of all, Form of the latest
+4. Peak is the mean of the best four, Consistency of all, Form of the latest
    four by competition date;
 5. Final Points is the equal-weight mean of the three point columns;
 6. benchmark points reproduce the interpolation from the benchmark file;
@@ -205,8 +205,8 @@ def main() -> int:
         rows = _sheet(path, "Sheet1")
         fixed = {
             "PlayerName", "AAI ID", "DOB", "Age", "Category", "Gender", "State/Unit",
-            "Event", "Compcount", "Final Points", "Potential Points", "Form Points",
-            "Average Points", "Average Score", "Potential Score", "Form Score",
+            "Event", "Compcount", "Final Points", "Peak Points", "Form Points",
+            "Consistency Points", "Consistency Score", "Peak Score", "Form Score",
         }
         headers = [h for h in (rows[0] if rows else {}) if h not in fixed and h]
 
@@ -241,8 +241,8 @@ def main() -> int:
             if not ordered:
                 continue
             want = {
-                "Potential Score": fmean(sorted(ordered, reverse=True)[:_BEST_N]),
-                "Average Score": fmean(ordered),
+                "Peak Score": fmean(sorted(ordered, reverse=True)[:_BEST_N]),
+                "Consistency Score": fmean(ordered),
                 "Form Score": fmean(ordered[:_LATEST_N]),
             }
             for column, expected in want.items():
@@ -257,15 +257,15 @@ def main() -> int:
                 label = None  # benchmarked against a distance-appropriate row instead
             if label and label in anchors:
                 for column, measure, value in (
-                    ("Potential Points", "P", want["Potential Score"]),
-                    ("Average Points", "A", want["Average Score"]),
+                    ("Peak Points", "P", want["Peak Score"]),
+                    ("Consistency Points", "A", want["Consistency Score"]),
                     ("Form Points", "F", want["Form Score"]),
                 ):
                     expected = _points(value, anchors[label][measure])
                     if abs(float(row[column]) - expected) > _TOLERANCE:
                         point_bad.append(f"{aai} {column}: {row[column]} vs {expected:.2f}")
 
-            trio = [row["Potential Points"], row["Form Points"], row["Average Points"]]
+            trio = [row["Peak Points"], row["Form Points"], row["Consistency Points"]]
             if all(v is not None for v in trio):
                 if abs(float(row["Final Points"]) - fmean(float(v) for v in trio)) > _TOLERANCE:
                     final_bad.append(f"{aai}: {row['Final Points']}")
@@ -275,7 +275,7 @@ def main() -> int:
 
         report.check(not cell_bad, "competition cells match the raw datasets",
                      f"{len(cell_bad)} athlete(s), e.g. {cell_bad[:3]}")
-        report.check(not metric_bad, "Potential / Average / Form use the right scores",
+        report.check(not metric_bad, "Peak / Consistency / Form use the right scores",
                      f"{len(metric_bad)}, e.g. {metric_bad[:2]}")
         report.check(not point_bad, "benchmark points reproduce the interpolation",
                      f"{len(point_bad)}, e.g. {point_bad[:2]}")

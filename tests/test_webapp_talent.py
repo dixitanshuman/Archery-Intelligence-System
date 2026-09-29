@@ -5,9 +5,9 @@ from __future__ import annotations
 from webapp_publisher.documents.talent import build_talent
 
 
-def cat(key, points, best, trend=None, form=80.0, average=70.0):
+def cat(key, points, best, trend=None, form=80.0, consistency=70.0):
     rating = None if points is None else {"final_points": points, "provisional": False, "benchmark": "Recurve Women(U-21)",
-                                          "form": {"points": form}, "average": {"points": average}}
+                                          "form": {"points": form}, "consistency": {"points": consistency}}
     return {"key": key, "label": key, "rating": rating,
             "stats": {"all": {"best_12m": {"score": best} if best is not None else None, "trend": {"per_year": trend}}}}
 

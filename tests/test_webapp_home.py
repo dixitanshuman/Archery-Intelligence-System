@@ -35,9 +35,9 @@ BOARDS = [
 ]
 
 
-def rating(points, form, average, provisional=False):
+def rating(points, form, consistency, provisional=False):
     return {"final_points": points, "form": {"score": None, "points": form},
-            "average": {"score": None, "points": average}, "provisional": provisional}
+            "consistency": {"score": None, "points": consistency}, "provisional": provisional}
 
 
 RATINGS = {("R1", "RM70"): rating(89.0, 95.0, 85.0), ("R2", "RM70"): rating(88.0, 90.0, 89.5),
@@ -65,11 +65,11 @@ def test_top_rated_is_the_first_five_ranked_of_each_all_board_in_category_order(
     assert top[0]["rows"][0] == {"rank": 1, "id": "R1", "name": "Archer 1", "state": "Delhi", "rating": 89.0, "vbf": False}
 
 
-def test_risers_are_ranked_archers_with_form_over_average_largest_first():
+def test_risers_are_ranked_archers_with_form_over_consistency_largest_first():
     risers = build_home(LATEST, [], BOARDS, RATINGS)["risers"]
     assert [(r["id"], r["rise"]) for r in risers] == [("R1", 10.0), ("C1", 10.0), ("R2", 0.5)]
     assert risers[1] == {"id": "C1", "name": "Cee One", "category": "CW50", "label": "Compound Women · 50 m",
-                         "rating": 95.0, "form": 99.0, "average": 89.0, "rise": 10.0, "vbf": False}
+                         "rating": 95.0, "form": 99.0, "consistency": 89.0, "rise": 10.0, "vbf": False}
 
 
 def test_no_latest_competition_means_no_podiums():

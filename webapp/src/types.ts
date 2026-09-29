@@ -1,8 +1,8 @@
 export interface RatingPart { score: number | null; points: number | null }
 export interface Rating {
   final_points: number | null;
-  potential: RatingPart;
-  average: RatingPart;
+  peak: RatingPart;
+  consistency: RatingPart;
   form: RatingPart;
   competitions: number;
   provisional: boolean;
@@ -167,7 +167,7 @@ export interface WatchList {
 export interface SquadEvent {
   key: string; label: string;
   rows: { id: string; name: string; rating: number | null; band: "world3" | "world8" | "world32" | "below" | "unrated";
-    provisional: boolean; rank: number | null; form: number | null; average: number | null; rise: number | null }[];
+    provisional: boolean; rank: number | null; form: number | null; consistency: number | null; rise: number | null }[];
 }
 export interface SquadDoc {
   members: SquadMember[];
@@ -184,7 +184,7 @@ export interface HomeDoc {
   latest: { competition: string; day: string; type: string | null;
     events: { category: string; label: string; podium: { medal: string; id: string | null; name: string; vbf?: boolean }[] }[] } | null;
   top: { key: string; label: string; rows: { rank: number; id: string; name: string; state: string | null; rating: number; vbf?: boolean }[] }[];
-  risers: { id: string; name: string; category: string; label: string; rating: number; form: number; average: number; rise: number; vbf?: boolean }[];
+  risers: { id: string; name: string; category: string; label: string; rating: number; form: number; consistency: number; rise: number; vbf?: boolean }[];
 }
 /** Talent ID: every rated archer under 21 in each category they are rated in. */
 export type TalentFlag = "world" | "top_for_age" | "rising";
@@ -203,7 +203,7 @@ export interface TalentDoc {
 export interface PlayerCardRow {
   id: string; name: string; state: string | null; age: number | null; vbf: boolean; photo: string | null;
   category: string; label: string; rating: number; overall: number; tier: "gold" | "silver" | "bronze" | "iron"; provisional: boolean;
-  rank: number | null; potential: number | null; average: number | null; form: number | null;
+  rank: number | null; peak: number | null; consistency: number | null; form: number | null;
   best: number | null; arrow: number | null; win: number | null;
 }
 export interface CardsDoc { cards: PlayerCardRow[]; tiers: { from: number; tier: string }[] }

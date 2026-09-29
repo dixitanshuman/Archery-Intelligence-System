@@ -7,7 +7,7 @@ an under-18 against U18, so 75 means world youth #8 level at that age group. On 
 * **Top for age** - their best score of the last 12 months placed among every archer of
   the same age (whole years, today) with one in the same category. Needs 5 peers.
 * **Rising** - the trend, points a year (Theil-Sen, the site's own), and form against
-  their own average (Form points minus Average points).
+  their own level (Form points minus Consistency points).
 
 Flags are published so the page only reads them.
 """
@@ -70,8 +70,8 @@ def build_talent(archer_docs: list[dict]) -> dict:
             # Their place among the same-age archers: 1 + those with a better best score.
             age_rank = 1 + sum(p > best for p in peers) if placed else None
             trend = (stats.get("trend") or {}).get("per_year")
-            form, average = rating["form"]["points"], rating["average"]["points"]
-            rise = round(form - average, 1) if form is not None and average is not None else None
+            form, consistency = rating["form"]["points"], rating["consistency"]["points"]
+            rise = round(form - consistency, 1) if form is not None and consistency is not None else None
             flags = [f for f, on in (("world", rating["final_points"] >= WORLD_LEVEL),
                                      ("top_for_age", pct is not None and pct >= TOP_FOR_AGE),
                                      ("rising", trend is not None and trend >= RISING_PER_YEAR)) if on]

@@ -6,8 +6,8 @@ from webapp_publisher.documents.cards import build_cards, tier
 
 
 def cat(key, points, day, best=681.0, arrow=9.46, win=62.5):
-    rating = None if points is None else {"final_points": points, "provisional": False, "potential": {"points": 91.0},
-                                          "average": {"points": 84.0}, "form": {"points": 88.0}}
+    rating = None if points is None else {"final_points": points, "provisional": False, "peak": {"points": 91.0},
+                                          "consistency": {"points": 84.0}, "form": {"points": 88.0}}
     return {"key": key, "label": key, "rating": rating, "results": [{"day": day}],
             "stats": {"all": {"best_12m": {"score": best}, "qual_arrow_avg": {"value": arrow},
                               "elimination": {"win_pct": win}}}}
@@ -25,7 +25,7 @@ def test_a_card_is_the_main_event_most_recently_shot_among_the_rated():
     card = build_cards([ujwal], BOARDS)["cards"][0]
     assert (card["category"], card["rating"], card["overall"], card["tier"], card["rank"], card["vbf"]) == (
         "RM70", 78.7, 78, "silver", 17, True)
-    assert (card["potential"], card["average"], card["form"], card["best"], card["arrow"], card["win"]) == (
+    assert (card["peak"], card["consistency"], card["form"], card["best"], card["arrow"], card["win"]) == (
         91.0, 84.0, 88.0, 681.0, 9.46, 62.5)
 
 

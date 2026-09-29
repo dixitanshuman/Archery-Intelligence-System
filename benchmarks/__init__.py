@@ -10,7 +10,7 @@ The module is deliberately split by responsibility::
     rounds.py       is this qualification a standard 720 round?
     discovery.py    which competitions satisfy the rules
     extraction.py   qualification standings -> the four wanted ranks
-    statistics.py   Potential / Average / Form
+    statistics.py   Peak / Consistency / Form
     workbook.py     the two output workbooks
     pipeline.py     wires the above together
 

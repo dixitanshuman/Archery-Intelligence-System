@@ -26,8 +26,8 @@ def capture(today: date = AS_AT) -> list[dict]:
             "id": aai_id,
             "cat": key,
             "final": value["final_points"],
-            "peak": value["potential"]["points"],
-            "consistency": value["average"]["points"],
+            "peak": value["peak"]["points"],
+            "consistency": value["consistency"]["points"],
             "form": value["form"]["points"],
         }
         for (aai_id, key), value in ratings.items()

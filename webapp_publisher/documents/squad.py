@@ -38,16 +38,16 @@ def _points(rating: dict | None, measure: str) -> float | None:
 
 def _event_row(doc: dict, category: dict, ranks: dict[tuple[str, str], int]) -> dict:
     rating = category["rating"]
-    form, average = _points(rating, "form"), _points(rating, "average")
+    form, consistency = _points(rating, "form"), _points(rating, "consistency")
     return {
         "id": doc["aai_id"], "name": doc["name"],
         "rating": rating["final_points"] if rating else None,
         "band": band(rating["final_points"] if rating else None),
         "provisional": bool(rating and rating["provisional"]),
         "rank": ranks.get((doc["aai_id"], category["key"])),
-        "form": form, "average": average,
-        # Form points over Average points: shooting above or below their own two-year level now.
-        "rise": round(form - average, 1) if form is not None and average is not None else None,
+        "form": form, "consistency": consistency,
+        # Form points over Consistency points: shooting above or below their own two-year level now.
+        "rise": round(form - consistency, 1) if form is not None and consistency is not None else None,
     }
 
 

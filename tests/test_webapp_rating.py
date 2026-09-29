@@ -9,8 +9,8 @@ from webapp_publisher.rating import MIN_COMPETITIONS_RANKED, ratings_from_pipeli
 
 
 def athlete(aai_id, gender, count, points=(88.714, 80.49, 93.81)):
-    metrics = PerformanceMetrics(potential=691.0, average=678.26, form=683.25,
-                                 potential_points=points[0], average_points=points[1],
+    metrics = PerformanceMetrics(peak=691.0, consistency=678.26, form=683.25,
+                                 peak_points=points[0], consistency_points=points[1],
                                  form_points=points[2], competition_count=count)
     return AthleteRow(aai_id=aai_id, name="X", profile=None, dob=None, age=25,
                       category="21 or above", gender=gender, state="", event="Recurve",
@@ -26,7 +26,7 @@ def test_ratings_are_keyed_by_archer_and_category():
     ratings = ratings_from_pipeline(output)
     dhiraj = ratings[("AAI-2416", "RM70")]
     assert dhiraj["final_points"] == 87.7
-    assert dhiraj["potential"] == {"score": 691.0, "points": 88.7}
+    assert dhiraj["peak"] == {"score": 691.0, "points": 88.7}
     assert dhiraj["form"] == {"score": 683.2, "points": 93.8}
     assert dhiraj["competitions"] == 23 and dhiraj["provisional"] is False
     assert dhiraj["benchmark"] == "Recurve Men(21 or above)"

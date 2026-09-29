@@ -264,7 +264,7 @@ def rounds_table(segment: Segment, limit: int = 12,
 
 
 def points_table(segment: Segment) -> str:
-    """Potential, Average, Form and Final, national beside international.
+    """Peak, Consistency, Form and Final, national beside international.
 
     Transposed deliberately. The question these pages exist to answer is how
     an archer's domestic standard compares with their international one, and
@@ -331,8 +331,8 @@ def points_table(segment: Segment) -> str:
             <th class="pt-int">International</th></tr></thead>
           <tbody>
             {count_row()}
-            {measure_row("Potential", "potential")}
-            {measure_row("Average", "average")}
+            {measure_row("Peak", "peak")}
+            {measure_row("Consistency", "consistency")}
             {measure_row("Form", "form")}
             {final_row()}
           </tbody>
@@ -429,9 +429,9 @@ _METHOD = """
     <div class="method-h">How these numbers are made</div>
     <div class="method-cols">
       <div>
-        <b>Potential, Average, Form</b> are the federation's three measures.
-        Potential is the mean of the best four rounds, Form the mean of the
-        latest four, Average the mean of all of them. Below four rounds each
+        <b>Peak, Consistency, Form</b> are the federation's three measures.
+        Peak is the mean of the best four rounds, Form the mean of the
+        latest four, Consistency the mean of all of them. Below four rounds each
         falls back to every round available.
       </div>
       <div>

@@ -4,7 +4,7 @@
     python build_vbf_performance.py --status     # report, write nothing
 
 Writes ``Results/VBF Performance Report.xlsx``: every squad member scored
-Potential, Average, Form and Final out of 100 against the benchmark anchors for
+Peak, Consistency, Form and Final out of 100 against the benchmark anchors for
 their exact category, national and international kept apart, one sheet for the
 squad and one for each distance.
 
@@ -56,9 +56,9 @@ COLUMNS = (
     ("Player", 26), ("AAI ID", 12), ("State", 16), ("Gender", 9), ("Age", 6),
     ("Bow", 10), ("Section", 12), ("Distance", 9), ("Benchmark table", 9),
     ("Archive", 13), ("Comps", 7), ("Rounds", 7), ("Span", 11),
-    ("Best", 7), ("Potential", 10), ("Average", 10), ("Form", 9),
+    ("Best", 7), ("Peak", 10), ("Consistency", 12), ("Form", 9),
     ("Final", 8),
-    ("Potential score", 15), ("Average score", 14), ("Form score", 12),
+    ("Peak score", 15), ("Consistency score", 17), ("Form score", 12),
     ("Level estimate", 14), ("World top 10%", 13), ("Gap to top 10%", 14),
     ("Bracket win %", 13), ("Arrow average", 13), ("Classification", 24),
 )
@@ -93,9 +93,9 @@ def _rows_for(dossier: Dossier, segment: Segment) -> list[list]:
             segment.category_code,
             block.archive.title(), block.competitions, block.rounds, span,
             block.best,
-            _round(block.potential.points), _round(block.average.points),
+            _round(block.peak.points), _round(block.consistency.points),
             _round(block.form.points), _round(block.final_points),
-            _round(block.potential.score, 1), _round(block.average.score, 1),
+            _round(block.peak.score, 1), _round(block.consistency.score, 1),
             _round(block.form.score, 1),
             _round(level, 1), _round(segment.world_top, 1), gap,
             _round(segment.stats.win_rate), _round(segment.stats.arrow_average, 2),
@@ -171,7 +171,7 @@ def _benchmark_sheet(workbook: Workbook) -> None:
                row["measure"])
         grouped.setdefault(key, {})[int(row["anchor"])] = float(row["score"])
 
-    names = {"P": "Potential", "A": "Average", "F": "Form"}
+    names = {"P": "Peak", "A": "Consistency", "F": "Form"}
     for offset, (key, scores) in enumerate(grouped.items(), start=2):
         label, code, distance, measure = key
         values = [label, code, f"{distance} m", names.get(measure, measure)]

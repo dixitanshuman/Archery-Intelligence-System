@@ -69,8 +69,8 @@ export function Method() {
               counted scores of the last {c.rating_years} years, national and international together:
             </p>
             <ul>
-              <li><b>Potential</b>: the mean of their best {c.best_n} scores.</li>
-              <li><b>Average</b>: the mean of all of them.</li>
+              <li><b>Peak</b>: the mean of their best {c.best_n} scores.</li>
+              <li><b>Consistency</b>: the mean of all of them.</li>
               <li><b>Form</b>: the mean of their latest {c.latest_n} scores.</li>
             </ul>
             <p>
@@ -85,7 +85,7 @@ export function Method() {
           <Section id="points" target={target} where="the three bars and the world level line under the rating">
             <p>
               Each benchmark row has four anchors: the scores that qualified <b>1st, 3rd, 8th and 32nd</b> at world events earn
-              <b> 100, 90, 75 and 50</b> points. Potential, Average and Form each have their own anchors.
+              <b> 100, 90, 75 and 50</b> points. Peak, Consistency and Form each have their own anchors.
             </p>
             <ul>
               <li>Between two anchors, points rise in a straight line. This is monotone and anyone can check it with a ruler.</li>
@@ -180,7 +180,7 @@ export function Method() {
             <p>
               Each dot is one counted score: filled for national results, a ring for international ones. The solid line is{" "}
               <See id="recent-average">Form</See>, the mean of the latest {c.recent_n}. The dashed lines are the world qualifying
-              scores for the archer's benchmark row: the Average scores that qualified 1st, 3rd, 8th and 32nd at world events.
+              scores for the archer's benchmark row: the Consistency scores that qualified 1st, 3rd, 8th and 32nd at world events.
             </p>
             {data.anchors.length > 0 && (
               <div className="table-wrap">
@@ -428,8 +428,8 @@ export function Method() {
               (#32), iron below.
             </p>
             <p>
-              The six stats come from the archer's page, across every competition type: POT, AVG and FRM are the rating's
-              Potential, Average and Form points; BST their best score of the last 12 months; ARW their qualification arrow
+              The six stats come from the archer's page, across every competition type: PEK, CON and FRM are the rating's
+              Peak, Consistency and Form points; BST their best score of the last 12 months; ARW their qualification arrow
               average over 12 months; WIN the share of elimination matches they won. Cards open with the VBF squad; search to add
               any archer, and each card opens their page.
             </p>
@@ -450,7 +450,7 @@ export function Method() {
               </li>
               <li><b>Top rated</b>: the top {c.home_top} ranked archers in each category.</li>
               <li>
-                <b>Biggest risers</b>: up to {c.home_risers} ranked archers whose rating Form points most exceed their Average points.
+                <b>Biggest risers</b>: up to {c.home_risers} ranked archers whose rating Form points most exceed their Consistency points.
                 These are archers shooting above their own two-year level right now.
               </li>
             </ul>
@@ -481,13 +481,13 @@ export function Method() {
           <Section id="watch" target={target} where="the top of the Squad page">
             <p>What a coach should look at first, across the squad's six events. It is rebuilt every time new results are published.</p>
             <ul>
-              <li><b>▼ Dipping</b>: the rating's Form points {fmtGap(c.watch_dip)} or lower against its Average points: shooting
+              <li><b>▼ Dipping</b>: the rating's Form points {fmtGap(c.watch_dip)} or lower against its Consistency points: shooting
                 below their own two-year level right now.</li>
               <li><b>⏸ Absent</b>: no competition of any kind for {c.watch_inactive_days} days or more.</li>
               <li><b>★ Personal best</b>: their best score ever, set in the last {c.watch_pb_days} days, once they have
                 {" "}{c.watch_pb_min} or more competitions behind it.</li>
               <li><b>◎ Within reach</b>: a rating up to {c.watch_near} points short of the next world level (50, 75 or 90).</li>
-              <li><b>▲ In form</b>: Form points {fmtGap(c.watch_in_form)} or more against their Average points.</li>
+              <li><b>▲ In form</b>: Form points {fmtGap(c.watch_in_form)} or more against their Consistency points.</li>
             </ul>
           </Section>
           <Section id="talent" target={target} where="Talent ID">
@@ -503,7 +503,7 @@ export function Method() {
                 years) with one in the same event: "3rd of 40 aged 16". Needs {c.talent_min_peers} such archers. <b>Top for age</b> is
                 the top {c.talent_top_share}% of them.
               </li>
-              <li><b>Rising</b>: a <See id="trend">trend</See> of {c.talent_rising} or more points a year. Form is the rating's Form points against its Average points.</li>
+              <li><b>Rising</b>: a <See id="trend">trend</See> of {c.talent_rising} or more points a year. Form is the rating's Form points against its Consistency points.</li>
               <li>The talent map places each archer by age and rating; the world level lines are at 50, 75 and 90.</li>
             </ul>
           </Section>

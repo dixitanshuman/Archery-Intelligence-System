@@ -389,7 +389,7 @@ def timeline_chart(entry: EntryAnalysis) -> str:
 
 
 # ---------------------------------------------------------------------------
-# 2. Current vs Potential vs Form vs Average
+# 2. Current vs Peak vs Form vs Consistency
 # ---------------------------------------------------------------------------
 
 
@@ -401,9 +401,9 @@ def measures_chart(entry: EntryAnalysis) -> str:
 
     bars: list[tuple[str, float | None, str]] = [
         ("Current", entry.current_score, PALETTE.CURRENT),
-        ("Potential", metrics.potential, PALETTE.HISTORY),
+        ("Peak", metrics.peak, PALETTE.HISTORY),
         ("Form", metrics.form, PALETTE.HISTORY),
-        ("Average", metrics.average, PALETTE.HISTORY),
+        ("Consistency", metrics.consistency, PALETTE.HISTORY),
     ]
     present = [(label, value, colour) for label, value, colour in bars if value is not None]
     if not present:
@@ -458,8 +458,8 @@ def measures_chart(entry: EntryAnalysis) -> str:
         _text(
             plot_left,
             height - 6,
-            f"Potential = best {rules_best()} · Form = latest {rules_latest()} · "
-            f"Average = all {entry.competition_count} prior result(s)",
+            f"Peak = best {rules_best()} · Form = latest {rules_latest()} · "
+            f"Consistency = all {entry.competition_count} prior result(s)",
             size=8.6,
             fill=PALETTE.MUTED,
         )
@@ -721,14 +721,14 @@ def distribution_chart(entry: EntryAnalysis) -> str:
 
     consistency = entry.consistency
     metrics = entry.metrics
-    if metrics and metrics.average is not None:
-        x = _scale(metrics.average, low, high, plot_left, plot_right)
+    if metrics and metrics.consistency is not None:
+        x = _scale(metrics.consistency, low, high, plot_left, plot_right)
         parts.append(
             f'<line x1="{x:.1f}" y1="{axis_y - 74}" x2="{x:.1f}" y2="{axis_y + 6}" '
             f'stroke="{PALETTE.BENCHMARK}" stroke-width="2"/>'
         )
         parts.append(
-            _text(x, axis_y - 80, f"mean {metrics.average:.0f}", size=9, fill=PALETTE.SECONDARY, anchor="middle")
+            _text(x, axis_y - 80, f"mean {metrics.consistency:.0f}", size=9, fill=PALETTE.SECONDARY, anchor="middle")
         )
 
     x = _scale(entry.current_score, low, high, plot_left, plot_right)

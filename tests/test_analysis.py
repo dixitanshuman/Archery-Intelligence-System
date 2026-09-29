@@ -141,26 +141,26 @@ def test_a_measure_with_too_few_anchors_is_skipped_not_fatal():
 # ---------------------------------------------------------------------------
 
 
-def test_potential_average_and_form_use_the_right_scores():
+def test_peak_consistency_and_form_use_the_right_scores():
     # Newest first.
     scores = [640.0, 700.0, 650.0, 660.0, 690.0, 680.0]
     metrics = compute_metrics(scores, None)
 
-    assert metrics.potential == pytest.approx((700 + 690 + 680 + 660) / 4)
-    assert metrics.average == pytest.approx(sum(scores) / 6)
+    assert metrics.peak == pytest.approx((700 + 690 + 680 + 660) / 4)
+    assert metrics.consistency == pytest.approx(sum(scores) / 6)
     assert metrics.form == pytest.approx((640 + 700 + 650 + 660) / 4)
     assert metrics.competition_count == 6
 
 
 def test_fewer_than_four_competitions_uses_every_score():
     metrics = compute_metrics([600.0, 700.0], None)
-    assert metrics.potential == metrics.average == metrics.form == pytest.approx(650.0)
+    assert metrics.peak == metrics.consistency == metrics.form == pytest.approx(650.0)
 
 
 def test_final_points_is_the_equal_weight_mean():
     metrics = compute_metrics([680.0], _row_map())
     assert metrics.final_points == pytest.approx(
-        (metrics.potential_points + metrics.average_points + metrics.form_points) / 3
+        (metrics.peak_points + metrics.consistency_points + metrics.form_points) / 3
     )
 
 
@@ -171,7 +171,7 @@ def _row_map():
 def test_no_scores_yields_no_metrics():
     metrics = compute_metrics([], _row())
     assert metrics.competition_count == 0
-    assert metrics.potential is None and metrics.final_points is None
+    assert metrics.peak is None and metrics.final_points is None
 
 
 # ---------------------------------------------------------------------------
@@ -450,7 +450,7 @@ def test_competition_header_carries_name_level_and_date():
 
 
 class TestRecentYearsWindow:
-    """Potential, Average and Form describe an archer now, not ever.
+    """Peak, Consistency and Form describe an archer now, not ever.
 
     The cut is applied once, to the merged scores, so all three measures are
     computed over the same competitions and cannot disagree about which count.

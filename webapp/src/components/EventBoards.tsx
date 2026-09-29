@@ -35,7 +35,7 @@ function Board({ event }: { event: SquadEvent }) {
                 </span>
                 <strong className="ev-val">{fmtScore(r.rating)}</strong>
                 <span className={`ev-form ${r.rise === null ? "" : r.rise > 0 ? "up" : r.rise < 0 ? "down" : "flat"}`}
-                  title="Form points against their own two-year Average points">
+                  title="Form points against their own two-year Consistency points">
                   {r.rise === null ? "" : `${r.rise > 0 ? "▲" : r.rise < 0 ? "▼" : "▬"} ${fmtGap(r.rise)}`}
                 </span>
               </li>

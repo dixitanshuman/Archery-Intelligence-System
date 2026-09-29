@@ -421,7 +421,7 @@ def _titlecase(name: str) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Benchmark points: Potential, Average, Form and Final, each out of 100
+# Benchmark points: Peak, Consistency, Form and Final, each out of 100
 # ---------------------------------------------------------------------------
 #
 # These are the federation's own tables - `benchmark_anchors`, keyed by a
@@ -429,7 +429,7 @@ def _titlecase(name: str) -> str:
 # and senior recurve, 50 m for every compound category). Each measure has its
 # own anchor set, because the score that is worth 100 as a *best-four average*
 # is not the score worth 100 as a *career average*. Scoring all three against
-# one measure's anchors would flatter Form and punish Average.
+# one measure's anchors would flatter Form and punish Consistency.
 
 from analysis.scoring import (BenchmarkRow, MEASURES, score_to_points)
 
@@ -453,8 +453,8 @@ class ArchiveBlock:
     rounds: int = 0
     competitions: int = 0
     best: int | None = None
-    potential: Measured = field(default_factory=Measured)
-    average: Measured = field(default_factory=Measured)
+    peak: Measured = field(default_factory=Measured)
+    consistency: Measured = field(default_factory=Measured)
     form: Measured = field(default_factory=Measured)
     final_points: float | None = None
     first: date | None = None
@@ -494,10 +494,10 @@ def _category_codes() -> dict[tuple[str, str, str], str]:
 def _measure(scores_newest_first: list[float], code: str | None,
              rows: dict[str, BenchmarkRow]) -> tuple[Measured, Measured, Measured,
                                                      float | None]:
-    """Potential, Average, Form and their equal-weight Final.
+    """Peak, Consistency, Form and their equal-weight Final.
 
-    Potential is the mean of the best four, Form the mean of the latest four,
-    Average the mean of all - the project's own definitions, not new ones. With
+    Peak is the mean of the best four, Form the mean of the latest four,
+    Consistency the mean of all - the project's own definitions, not new ones. With
     fewer than four rounds each falls back to every round available, so a new
     archer gets real numbers rather than blanks.
     """
@@ -536,7 +536,7 @@ def _block(archive: str, rounds: list[Round], code: str | None,
     block.first = min(r.day for r in own)
     block.last = max(r.day for r in own)
     p, a, f, final = _measure([float(r.total) for r in ordered], code, rows)
-    block.potential, block.average, block.form, block.final_points = p, a, f, final
+    block.peak, block.consistency, block.form, block.final_points = p, a, f, final
     return block
 
 
@@ -552,5 +552,5 @@ def _block_all(rounds: list[Round], code: str | None,
     block.best = max(r.total for r in rounds)
     block.first, block.last = ordered[-1].day, ordered[0].day
     p, a, f, final = _measure([float(r.total) for r in ordered], code, rows)
-    block.potential, block.average, block.form, block.final_points = p, a, f, final
+    block.peak, block.consistency, block.form, block.final_points = p, a, f, final
     return block

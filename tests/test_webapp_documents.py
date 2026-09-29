@@ -25,8 +25,8 @@ def rnd(day, score, category="RM70", filters=("all", "national", "nrt"), **kw):
 
 PERSON = Person(aai_id="AAI-2416", name="Bommadevara Dhiraj", state="Delhi", gender="Male",
                 date_of_birth=date(2001, 9, 3), provisional=False)
-RATING = {"final_points": 87.7, "potential": {"score": 691.0, "points": 88.7},
-          "average": {"score": 678.3, "points": 80.5}, "form": {"score": 683.2, "points": 93.8},
+RATING = {"final_points": 87.7, "peak": {"score": 691.0, "points": 88.7},
+          "consistency": {"score": 678.3, "points": 80.5}, "form": {"score": 683.2, "points": 93.8},
           "competitions": 23, "provisional": False, "benchmark": "Recurve Men(21 or above)"}
 
 

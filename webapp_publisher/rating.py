@@ -57,8 +57,8 @@ def ratings_from_pipeline(output: PipelineOutput) -> dict[tuple[str, str], dict]
             m = row.metrics
             out[(row.aai_id, key)] = {
                 "final_points": _r(m.final_points),
-                "potential": {"score": _r(m.potential), "points": _r(m.potential_points)},
-                "average": {"score": _r(m.average), "points": _r(m.average_points)},
+                "peak": {"score": _r(m.peak), "points": _r(m.peak_points)},
+                "consistency": {"score": _r(m.consistency), "points": _r(m.consistency_points)},
                 "form": {"score": _r(m.form), "points": _r(m.form_points)},
                 "competitions": m.competition_count,
                 "provisional": m.competition_count < MIN_COMPETITIONS_RANKED,

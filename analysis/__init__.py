@@ -11,7 +11,7 @@ Split by responsibility::
     merge.py        national + international -> one history per athlete
     profiles.py     player profile lookup, by AAI id then by name
     categories.py   age category, distance split, benchmark row selection
-    scoring.py      Potential / Average / Form, and score -> points
+    scoring.py      Peak / Consistency / Form, and score -> points
     workbook.py     the output workbooks
     pipeline.py     wires the above together
 

@@ -879,7 +879,7 @@ def _squad_table(entries: Sequence[EntryAnalysis]) -> str:
     for entry in ordered:
         comparison = entry.one_year_comparison
         season = entry.last_season_comparison
-        potential = entry.potential_comparison
+        peak = entry.peak_comparison
         form = entry.form_comparison
         ranking = entry.ranking.current if entry.ranking else None
         benchmark = entry.benchmark
@@ -893,7 +893,7 @@ def _squad_table(entries: Sequence[EntryAnalysis]) -> str:
             f"<td class='num'>{_e(ranking.describe()) if ranking else '&ndash;'}</td>"
             f"<td class='num'>{_cell_delta(comparison)}</td>"
             f"<td class='num'>{_cell_delta(season)}</td>"
-            f"<td class='num'>{_cell_delta(potential)}</td>"
+            f"<td class='num'>{_cell_delta(peak)}</td>"
             f"<td class='num'>{_cell_delta(form)}</td>"
             f"<td class='num'>{_num(entry.personal_best)}</td>"
             f"<td class='num'>{_num(benchmark.current_points if benchmark else None, 1)}</td>"
@@ -928,7 +928,7 @@ def _team_analysis(
     One row per entry, best-rated first; an archer who shot more than one age
     section appears once per section. <strong>Rating</strong> /100 blends the score
     against the world benchmark (35%), the finishing position (25%), and the result
-    against the archer's own potential (15%), form (15%) and last season (10%).
+    against the archer's own peak (15%), form (15%) and last season (10%).
     <strong>Rank</strong> is the qualification placing within that event, section
     and gender across the entire field, not just the squad &mdash; the rank the
     result sheet printed, or, where it printed none, the position on total score;
@@ -987,9 +987,9 @@ def _entry_section(entry: EntryAnalysis) -> str:
 
     tiles = [
         ("Current score", f"{entry.current_score:.0f}", f"{entry.rounds} round(s) averaged"),
-        ("Potential", _num(metrics.potential if metrics else None), f"best {charts.rules_best()}"),
+        ("Peak", _num(metrics.peak if metrics else None), f"best {charts.rules_best()}"),
         ("Form", _num(metrics.form if metrics else None), f"latest {charts.rules_latest()}"),
-        ("Average", _num(metrics.average if metrics else None), f"{entry.competition_count} comps"),
+        ("Consistency", _num(metrics.consistency if metrics else None), f"{entry.competition_count} comps"),
         (
             "Best in last 2 years",
             _num(entry.personal_best),
@@ -1020,9 +1020,9 @@ def _entry_section(entry: EntryAnalysis) -> str:
                 else "Last season average",
                 entry.last_season_comparison,
             ),
-            _comparison_row("Potential score", entry.potential_comparison),
+            _comparison_row("Peak score", entry.peak_comparison),
             _comparison_row("Form score", entry.form_comparison),
-            _comparison_row("Career average", entry.average_comparison),
+            _comparison_row("Career average", entry.consistency_comparison),
             _comparison_row("Best in last 2 years", entry.personal_best_comparison),
         ]
     )
@@ -1137,7 +1137,7 @@ def _entry_section(entry: EntryAnalysis) -> str:
   </figcaption></figure>
 
   <figure>{charts.measures_chart(entry)}<figcaption>
-    This score against the athlete's Potential, Form and Average.
+    This score against the athlete's Peak, Form and Consistency.
   </figcaption></figure>
 
   <figure>{charts.benchmark_chart(entry)}<figcaption>
@@ -1249,7 +1249,7 @@ def _card(entry: EntryAnalysis) -> str:
     ranking = entry.ranking.current if entry.ranking else None
     comparison = entry.one_year_comparison
     season = entry.last_season_comparison
-    potential = entry.potential_comparison
+    peak = entry.peak_comparison
     form = entry.form_comparison
     rating = entry.rating
 
@@ -1286,7 +1286,7 @@ def _card(entry: EntryAnalysis) -> str:
     <span>Rank <b>{_e(ranking.describe()) if ranking else '&ndash;'}</b></span>
     <span>vs 1yr {_cell_delta(comparison)}</span>
     <span>vs season {_cell_delta(season)}</span>
-    <span>vs potential {_cell_delta(potential)}</span>
+    <span>vs peak {_cell_delta(peak)}</span>
     <span>vs form {_cell_delta(form)}</span>
     <span>2yr best <b>{_num(entry.personal_best)}</b></span>
     <span>Bench <b>{_num(benchmark.current_points if benchmark else None, 1)}</b></span>
@@ -1452,9 +1452,9 @@ def _appendix(
       <tr><td class="strong">One-year average</td><td>Mean of every score shot over the same distance in the {rules.ONE_YEAR_DAYS} days before this competition, excluding it.</td></tr>
       <tr><td class="strong">Two-year average</td><td>The same over {rules.TWO_YEAR_DAYS} days.</td></tr>
       <tr><td class="strong">Season average</td><td>Mean within an archery season, which runs 1 April to 31 March.</td></tr>
-      <tr><td class="strong">Potential score</td><td>Mean of the athlete's best {charts.rules_best()} prior scores at this distance.</td></tr>
+      <tr><td class="strong">Peak score</td><td>Mean of the athlete's best {charts.rules_best()} prior scores at this distance.</td></tr>
       <tr><td class="strong">Form score</td><td>Mean of the latest {charts.rules_latest()} prior scores by competition date.</td></tr>
-      <tr><td class="strong">Average score</td><td>Mean of every prior score at this distance.</td></tr>
+      <tr><td class="strong">Consistency score</td><td>Mean of every prior score at this distance.</td></tr>
       <tr><td class="strong">Personal best</td><td>Highest prior score at this distance.</td></tr>
       <tr><td class="strong">Rank</td><td>Position on total score out of 720 within the same event, age section and gender, over the entire field. Equal scores share a position, marked &ldquo;=&rdquo;.</td></tr>
       <tr><td class="strong">Trend</td><td>Ordinary least squares fit of score against date. Reported as improving or declining only when the slope exceeds {rules.TREND_SLOPE_POINTS_PER_YEAR:.0f} points per year <em>and</em> the correlation reaches {rules.TREND_MIN_CORRELATION:.2f}, over at least {rules.TREND_MIN_COMPETITIONS} competitions.</td></tr>
@@ -1587,9 +1587,9 @@ def _closing_page(
     <p><strong>Rating (out of 100).</strong> A weighted blend of five components:
     the score on the world benchmark scale (35%), the finishing position as a
     percentile of the field (25%), and the result against the athlete's own
-    potential (15%), form (15%) and last season's average (10%). Where a
+    peak (15%), form (15%) and last season's average (10%). Where a
     component cannot be computed &mdash; a first-time competitor has no form or
-    potential &mdash; the remaining weights are rescaled rather than filled with a
+    peak &mdash; the remaining weights are rescaled rather than filled with a
     neutral value, and the entry is noted as partially rated.</p>
 
     <p><strong>Scores.</strong> Qualification totals out of 720. Where a
@@ -1608,7 +1608,7 @@ def _closing_page(
     break a tie are not published, equal scores then share a position, marked
     &ldquo;=&rdquo;.</p>
 
-    <p><strong>Potential / Form / Average.</strong> Mean of the best
+    <p><strong>Peak / Form / Consistency.</strong> Mean of the best
     {charts.rules_best()} prior scores, the latest {charts.rules_latest()} by
     date, and all of them. Identical to the definitions in the project's
     performance workbooks, so the two reconcile.</p>
@@ -1629,7 +1629,7 @@ def _closing_page(
     <p><strong>&ldquo;Best in last 2 years&rdquo; is not a career best.</strong> The
     project's datasets begin on {_e(f"{summary.record_from:%d %B %Y}" if summary.record_from else "the earliest competition held")}
     and run to {_e(f"{summary.record_to:%d %B %Y}" if summary.record_to else "the present")},
-    so every historical figure here &mdash; best on record, potential, career
+    so every historical figure here &mdash; best on record, peak, career
     average, trend &mdash; describes that window only. An archer competing before
     it has results this report cannot see.</p>
 
@@ -1754,7 +1754,7 @@ def _athlete_method(document: CompetitionDocument, generated: datetime) -> str:
 <div class="method" style="margin-top:5mm; border-top:1px solid var(--rule); padding-top:3mm">
   <p><strong>Rating (out of 100).</strong> A weighted blend of the score against the
   world benchmark (35%), the finishing position as a percentile of the field (25%),
-  and the result against the athlete's own potential (15%), form (15%) and last
+  and the result against the athlete's own peak (15%), form (15%) and last
   season's average (10%). Missing components rescale the remaining weights rather
   than being filled with a neutral value.</p>
 
@@ -1768,7 +1768,7 @@ def _athlete_method(document: CompetitionDocument, generated: datetime) -> str:
   position, marked &ldquo;=&rdquo;; the source documents do not publish the 10 and X
   counts that break ties.</p>
 
-  <p><strong>Potential / Form / Average.</strong> Mean of the best
+  <p><strong>Peak / Form / Consistency.</strong> Mean of the best
   {charts.rules_best()} prior scores, the latest {charts.rules_latest()} by date,
   and all of them &mdash; the same definitions the project's performance workbooks
   use. Seasons run 1 April to 31 March.</p>

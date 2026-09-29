@@ -2,10 +2,10 @@
 
 Metrics
 -------
-``Potential`` mean of the best four scores, ``Average`` mean of all of them,
-``Form`` mean of the latest four by competition date. With fewer than four
-competitions each falls back to every score available, so a new athlete gets
-real numbers rather than blanks.
+``Peak`` mean of the best scores, ``Consistency`` a trimmed mean of them all,
+``Form`` mean of the best scores inside a recent window. How many scores each
+takes, and how wide the window is, come from the selected
+:class:`RatingModel` rather than from constants here.
 
 The scoring model
 -----------------
@@ -78,15 +78,15 @@ __all__ = [
     "MEASURES",
 ]
 
-#: Potential averages the best N, Form the latest N.
+#: Peak averages the best N, Form the latest N.
 BEST_N = 4
 LATEST_N = 4
 
 #: How far back the performance workbooks look, in years, for national and
-#: international results alike. Potential, Average and Form all describe an
-#: archer now: Average is the mean of everything kept, so without a bound a
+#: international results alike. Peak, Consistency and Form all describe an
+#: archer now: Consistency is the mean of everything kept, so without a bound a
 #: season shot years ago goes on pulling a current number down for as long as
-#: the archive holds it, and Potential can report a peak the archer has not
+#: the archive holds it, and Peak can report a high the archer has not
 #: been near since. Set by the operator, 2026-09-02.
 #:
 #: This bounds the *archers'* scores only. The benchmark table they are scored
@@ -95,10 +95,13 @@ LATEST_N = 4
 #: the standard a rank is worth should mean the same thing from year to year.
 RECENT_YEARS = 2
 
-#: Measure code -> readable name, in the order the output columns use.
+#: Measure code -> readable name, in the order the output columns use. The codes
+#: are a storage contract - the benchmark workbook's columns and the Postgres
+#: enum both use them - so only the names changed when Potential became Peak and
+#: Average became Consistency.
 MEASURES: tuple[tuple[str, str], ...] = (
-    ("P", "Potential"),
-    ("A", "Average"),
+    ("P", "Peak"),
+    ("A", "Consistency"),
     ("F", "Form"),
 )
 
@@ -193,11 +196,11 @@ def score_to_points(score: float | None, row: BenchmarkRow) -> float | None:
 class PerformanceMetrics:
     """One athlete's three scores and the points they earn."""
 
-    potential: float | None
-    average: float | None
+    peak: float | None
+    consistency: float | None
     form: float | None
-    potential_points: float | None
-    average_points: float | None
+    peak_points: float | None
+    consistency_points: float | None
     form_points: float | None
     competition_count: int
 
@@ -210,7 +213,7 @@ class PerformanceMetrics:
         """
         available = [
             p
-            for p in (self.potential_points, self.average_points, self.form_points)
+            for p in (self.peak_points, self.consistency_points, self.form_points)
             if p is not None
         ]
         return fmean(available) if available else None
@@ -230,16 +233,16 @@ def compute_metrics(
     best = sorted(scores_newest_first, reverse=True)[:BEST_N]
     latest = list(scores_newest_first)[:LATEST_N]
 
-    potential = fmean(best)
-    average = fmean(scores_newest_first)
+    peak = fmean(best)
+    consistency = fmean(scores_newest_first)
     form = fmean(latest)
 
     return PerformanceMetrics(
-        potential=potential,
-        average=average,
+        peak=peak,
+        consistency=consistency,
         form=form,
-        potential_points=score_to_points(potential, row) if row else None,
-        average_points=score_to_points(average, row) if row else None,
+        peak_points=score_to_points(peak, row) if row else None,
+        consistency_points=score_to_points(consistency, row) if row else None,
         form_points=score_to_points(form, row) if row else None,
         competition_count=len(scores_newest_first),
     )
@@ -250,7 +253,7 @@ def load_benchmark_rows(
 ) -> dict[str, BenchmarkRow]:
     """Read the benchmark workbook into one :class:`BenchmarkRow` per category.
 
-    Column names encode the anchor, e.g. ``P(75)`` is the Potential score worth
+    Column names encode the anchor, e.g. ``P(75)`` is the Peak score worth
     75 points. Parsing them rather than hard-coding the four positions means a
     change to the anchor set flows through without an edit here - which is what
     happened in 2026 when 95 was retired for 75 and the rank behind it moved

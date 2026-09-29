@@ -1,12 +1,12 @@
-"""Potential, Average and Form, per category and per rank.
+"""Peak, Consistency and Form, per category and per rank.
 
 Three numbers are computed from the scores collected at one finishing position
 in one category:
 
-``Potential (P)``
+``Peak (P)``
     the mean of the best :data:`~benchmarks.rules.BEST_N` scores - what the
     position is worth when the field is at its strongest.
-``Average (A)``
+``Consistency (A)``
     the mean of every collected score.
 ``Form (F)``
     the mean of the most recent :data:`~benchmarks.rules.LATEST_N` scores by
@@ -34,8 +34,8 @@ __all__ = ["Benchmark", "CategoryBenchmarks", "compute_benchmarks", "MEASURES"]
 
 #: Measure code -> the workbook's column prefix and a readable name.
 MEASURES: tuple[tuple[str, str], ...] = (
-    ("P", "Potential"),
-    ("A", "Average"),
+    ("P", "Peak"),
+    ("A", "Consistency"),
     ("F", "Form"),
 )
 
@@ -58,7 +58,7 @@ class Benchmark:
     sample_size: int
     #: Scores behind the numbers, newest competition first.
     scores: tuple[int, ...] = ()
-    #: True when fewer scores were available than the Potential/Form window
+    #: True when fewer scores were available than the Peak/Form window
     #: wants, so those two measures were taken over a smaller sample.
     short_sample: bool = False
 
@@ -79,7 +79,7 @@ class CategoryBenchmarks:
 
 
 def _benchmark_for(category_code: str, rank: int, records: Sequence[ScoreRecord]) -> Benchmark:
-    """Reduce one rank's collected scores to Potential, Average and Form."""
+    """Reduce one rank's collected scores to Peak, Consistency and Form."""
     anchor = RANK_ANCHORS[rank]
     if not records:
         logger.warning("No scores collected for %s rank %d", category_code, rank)
@@ -96,7 +96,7 @@ def _benchmark_for(category_code: str, rank: int, records: Sequence[ScoreRecord]
 
     if short:
         logger.info(
-            "%s rank %d has only %d score(s); Potential and Form use all of them",
+            "%s rank %d has only %d score(s); Peak and Form use all of them",
             category_code,
             rank,
             len(scores),

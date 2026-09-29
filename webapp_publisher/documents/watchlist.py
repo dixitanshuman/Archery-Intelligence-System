@@ -4,7 +4,7 @@ Read from the squad's archer documents, in the six squad events only; nothing is
 recomputed. Two lists:
 
 * **Needs attention** - form well below their own average (the rating's Form points
-  against its Average points), and anyone who has not competed for a long while.
+  against its Consistency points), and anyone who has not competed for a long while.
 * **Good news** - a personal best in the last weeks, a rating just short of the next
   world level, and form well above their average.
 """
@@ -15,7 +15,7 @@ from datetime import date
 
 from webapp_publisher.documents.squad import SQUAD_EVENTS
 
-#: Form points this far below (or above) their Average points is a dip (or a run of form).
+#: Form points this far below (or above) their Consistency points is a dip (or a run of form).
 DIP = -5.0
 IN_FORM = 5.0
 #: No competition in this many days.
@@ -49,8 +49,8 @@ def build_watchlist(archer_docs: list[dict], today: date) -> dict:
             rating = c["rating"]
             if rating and rating["final_points"] is not None:
                 points = rating["final_points"]
-                form, average = rating["form"]["points"], rating["average"]["points"]
-                rise = round(form - average, 1) if form is not None and average is not None else None
+                form, consistency = rating["form"]["points"], rating["consistency"]["points"]
+                rise = round(form - consistency, 1) if form is not None and consistency is not None else None
                 if rise is not None and rise <= DIP:
                     attention.append({**_base(d, c), "kind": "dipping", "rise": rise, "rating": points})
                 elif rise is not None and rise >= IN_FORM:
