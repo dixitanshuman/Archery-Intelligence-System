@@ -1120,3 +1120,68 @@ class TestDossierRating:
         monkeypatch.setenv("DOCEX_RATING_MODEL", "v1")
         v1 = method_page(Brand())
         assert "equal-weight" in v1 and "35%" not in v1
+
+
+class TestWorkbookColumns:
+    """The performance workbook: the columns, and what an absent measure looks like."""
+
+    TODAY = date(2026, 9, 29)
+
+    def _athlete(self, aai_id: str, scores: list[float]):
+        from analysis.pipeline import AthleteRow
+        from analysis.scoring import V2
+
+        days = [self.TODAY - timedelta(days=30 * i) for i in range(len(scores))]
+        metrics = compute_metrics(
+            scores, _row(), days_newest_first=days, category=SENIOR_CATEGORY,
+            today=self.TODAY, model=V2)
+        return AthleteRow(
+            aai_id=aai_id, name=aai_id, profile=None, dob=None, age=None,
+            category=SENIOR_CATEGORY, gender="Male", state="", event="Recurve",
+            metrics=metrics, benchmark_label=None, scores_by_competition={},
+        )
+
+    def _sheet(self, tmp_path, *athletes):
+        from openpyxl import load_workbook
+        from analysis.pipeline import WorkbookData
+        from analysis.workbook import write_workbook
+
+        path = tmp_path / "out.xlsx"
+        write_workbook(WorkbookData(DISTANCE_GROUPS[0], [], list(athletes)), path)
+        sheet = load_workbook(path).worksheets[0]
+        headers = [c.value for c in sheet[1]]
+        return headers, [dict(zip(headers, (c.value for c in row))) for row in sheet.iter_rows(min_row=2)]
+
+    def test_an_absent_consistency_is_written_blank_not_zero(self, tmp_path):
+        """A blank says "not measured"; a zero says "measured, and terrible"."""
+        short = self._athlete("AAI-SHORT", [660.0, 650.0])
+        full = self._athlete(
+            "AAI-FULL", [700.0, 690.0, 680.0, 670.0, 660.0, 650.0, 640.0, 630.0, 500.0])
+        assert short.metrics.consistency is None, "two scores is below the minimum"
+        assert full.metrics.consistency is not None
+
+        _, rows = self._sheet(tmp_path, short, full)
+        by_id = {r["AAI ID"]: r for r in rows}
+
+        # Blank, and specifically not the zero that would read as a terrible round.
+        assert by_id["AAI-SHORT"]["Consistency Score"] is None
+        assert by_id["AAI-SHORT"]["Consistency Points"] is None
+        # Blank is for the absent measure only: the athlete who has one gets a number,
+        # and the athlete without one keeps the rating the other measures earn.
+        # Three different numbers, so a column written from the wrong measure shows.
+        assert by_id["AAI-FULL"]["Peak Score"] == 665          # best 8 of 9
+        assert by_id["AAI-FULL"]["Consistency Score"] == 647   # all 9, nothing trimmed
+        assert by_id["AAI-FULL"]["Form Score"] == 685          # best 4 in the window
+        assert by_id["AAI-FULL"]["Consistency Points"] is not None
+        assert by_id["AAI-SHORT"]["Peak Score"] is not None
+        assert by_id["AAI-SHORT"]["Final Points"] is not None
+
+    def test_the_columns_are_the_v2_names_in_order(self, tmp_path):
+        from analysis.workbook import PLAYER_COLUMNS
+
+        headers, _ = self._sheet(tmp_path, self._athlete("AAI-1", [680.0]))
+        assert list(PLAYER_COLUMNS[-7:]) == [
+            "Final Points", "Peak Points", "Form Points", "Consistency Points",
+            "Consistency Score", "Peak Score", "Form Score"]
+        assert headers[: len(PLAYER_COLUMNS)] == list(PLAYER_COLUMNS)
+        assert not {"Potential", "Average"} & {h for h in headers if h}

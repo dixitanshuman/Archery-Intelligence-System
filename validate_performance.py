@@ -1,32 +1,54 @@
 """Check the generated performance workbooks against the raw datasets.
 
     python validate_performance.py
+    python validate_performance.py --as-of 2026-09-29     # a workbook built on that day
 
-Independent of :mod:`analysis` on purpose. It re-reads the national and
-international masters, rebuilds each athlete's history with plain dictionaries,
-and compares that against what the workbooks say. Sharing the pipeline's code
-would only prove the code agrees with itself.
+Independent of the scoring code on purpose. It re-reads the national master and
+the international results, rebuilds each athlete's history with plain
+dictionaries, and compares that against what the workbooks say. Sharing the
+scoring code would only prove the code agrees with itself, so the rating rules
+are restated below as data (the ``_PEAK_N`` family of constants) and have to be
+kept in step with :data:`analysis.scoring.V2` by hand - which is the point: a
+change to the model that forgets this file fails the validator.
 
 Checks:
 
 1. every athlete appears exactly once per workbook;
 2. every competition column is uniquely identified and ordered newest first;
 3. each athlete's competition cells match the raw data, including the rule that
-   multi-round entries are averaged;
-4. Peak is the mean of the best four, Consistency of all, Form of the latest
-   four by competition date;
-5. Final Points is the equal-weight mean of the three point columns;
-6. benchmark points reproduce the interpolation from the benchmark file;
+   multi-round entries are averaged and that only the last two years are kept;
+4. the category follows World Archery's calendar-year rule from the date of
+   birth, and the scores are computed by that category's rule:
+
+   * Peak is the mean of the best N scores - 8 for a senior, 6 at U-21, 4 at
+     U-18;
+   * Consistency is a trimmed mean, dropping 10% from each end of the sorted
+     scores, and is *blank* unless 4 scores survive (3 at U-18);
+   * Form is the mean of the best N scores in the last 365 days - 4 for a
+     senior and at U-21, 3 at U-18 - and is *blank* when the window is empty;
+
+   an absent measure must be an empty cell, never a zero;
+5. Final Points is the weighted blend of the point columns that exist (Peak
+   0.35, Consistency 0.25, Form 0.40), renormalised over the ones present, and
+   is blank only when none is;
+6. benchmark points reproduce the interpolation from the benchmark file, capped
+   at 100 above the world #1 anchor and reaching zero 50 points of score below
+   the #32 anchor;
 7. the benchmark category chosen is supported by the workbook's distance.
+
+The validator checks the workbooks of the v2 rating model. A workbook built
+with ``DOCEX_RATING_MODEL=v1`` will fail it, which is correct: it was built to
+a different rule.
 
 Exit code 0 means every check passed.
 """
 
 from __future__ import annotations
 
+import argparse
 import sys
 from collections import defaultdict
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from statistics import fmean
 from typing import Any
@@ -36,15 +58,30 @@ from openpyxl import load_workbook
 from analysis.categories import DISTANCE_GROUPS
 from analysis.sources import (
     EXCLUDED_NAMES_FILE,
+    SOURCE_SPECS,
     load_excluded_names,
     read_sheet,
     resolve_sources,
 )
 from config import Settings
+from rita_reporter.history import international_rows
 
 _RULE = "=" * 78
 _TOLERANCE = 0.02
-_BEST_N = _LATEST_N = 4
+
+# The rating model, restated on purpose (see the module docstring). Keyed by the
+# category text the workbook prints. An athlete with no category is rated as a
+# senior, which is what the scoring code does.
+_U18, _U21, _SENIOR = "U-18", "U-21", "21 or above"
+_PEAK_N = {_U18: 4, _U21: 6, _SENIOR: 8}
+_FORM_N = {_U18: 3, _U21: 4, _SENIOR: 4}
+_CONSISTENCY_MIN_KEPT = {_U18: 3, _U21: 4, _SENIOR: 4}
+_TRIM = 0.10                    # dropped from each end of the sorted scores
+_FORM_WINDOW = timedelta(days=365)
+_WEIGHTS = {"Peak": 0.35, "Consistency": 0.25, "Form": 0.40}
+_ZERO_BELOW_BOTTOM = 50.0       # points of score under the #32 anchor that earn 0
+_RECENT_YEARS = 2               # the workbooks analyse this many years back
+_MIN_SCORE = 400.0
 
 
 class Report:
@@ -79,7 +116,16 @@ def _day(value: Any) -> date | None:
     return None
 
 
-def _raw_history(national, international, min_score: float, excluded: frozenset[str]) -> dict:
+def _cutoff(today: date, years: int) -> date:
+    """The earliest competition day the workbooks keep, *years* back from *today*."""
+    try:
+        return date(today.year - years, today.month, today.day)
+    except ValueError:                      # 29 February
+        return date(today.year - years, today.month, today.day - 1)
+
+
+def _raw_history(national, international, min_score: float, excluded: frozenset[str],
+                 since: date) -> dict:
     """(aai, distance) -> {(name, day, level): averaged score}, built from scratch.
 
     Exactly repeated rows are collapsed. Some source documents publish round one
@@ -104,6 +150,8 @@ def _raw_history(national, international, min_score: float, excluded: frozenset[
                 continue
             if not aai or day is None or level not in {"Senior", "Junior", "Sub Junior"}:
                 continue
+            if day < since:
+                continue                    # outside the analysed window
             if " ".join(_clean(row.get("Name")).split()).casefold() in excluded:
                 continue  # a state or club heading read as a name
             if distance not in {"70m", "60m", "50m"}:
@@ -147,17 +195,45 @@ def _benchmark_anchors(rows) -> dict:
 
 
 def _points(score: float, anchors: list) -> float:
-    """Piecewise-linear, capped above, straight to the origin below."""
+    """Piecewise-linear, capped above, reaching zero 50 points below the lowest anchor."""
     top_score, top_points = anchors[-1]
     if score >= top_score:
         return top_points
     bottom_score, bottom_points = anchors[0]
     if score < bottom_score:
-        return 0.0 if score <= 0 else bottom_points * score / bottom_score
+        floor = bottom_score - _ZERO_BELOW_BOTTOM
+        if score <= max(floor, 0):
+            return 0.0
+        return bottom_points * (score - floor) / (bottom_score - floor)
     for (ls, lp), (hs, hp) in zip(anchors, anchors[1:]):
         if ls <= score <= hs:
             return lp + (score - ls) * (hp - lp) / (hs - ls)
     return top_points
+
+
+def _expected_scores(scores: list[float], days: list[date], category: str | None,
+                     today: date) -> dict[str, float | None]:
+    """Peak, Consistency and Form for one athlete, or ``None`` where a measure is absent.
+
+    *scores* and *days* are parallel. Restated from the rating rules rather than
+    imported, so that it is a second opinion.
+    """
+    category = category if category in _PEAK_N else _SENIOR
+    peak = fmean(sorted(scores, reverse=True)[: _PEAK_N[category]])
+
+    cut = int(len(scores) * _TRIM)
+    kept = sorted(scores)[cut: len(scores) - cut]
+    consistency = fmean(kept) if len(kept) >= _CONSISTENCY_MIN_KEPT[category] else None
+
+    window = [s for s, d in zip(scores, days) if d >= today - _FORM_WINDOW]
+    form = fmean(sorted(window, reverse=True)[: _FORM_N[category]]) if window else None
+    return {"Peak": peak, "Consistency": consistency, "Form": form}
+
+
+def _category_for(dob: date, today: date) -> str:
+    """World Archery's calendar-year rule: U-18 to the year of the 17th birthday, U-21 to the 20th."""
+    reached = today.year - dob.year
+    return _U18 if reached <= 17 else _U21 if reached <= 20 else _SENIOR
 
 
 def _sheet(path: Path, name: str) -> list[dict]:
@@ -179,20 +255,29 @@ def _header_key(header: str) -> tuple:
     return " ".join(name.split()).casefold(), datetime.strptime(day_text, "%d %b %Y").date(), level
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Check the performance workbooks against the raw data")
+    parser.add_argument("--as-of", help="the run date the workbooks were built on (ISO); default today")
+    args = parser.parse_args(argv)
+    today = date.fromisoformat(args.as_of) if args.as_of else date.today()
+
     settings = Settings.from_env()
     results = settings.paths.master_excel_path.parent
-    sources = resolve_sources((results, settings.paths.project_root))
+    # International results live in Postgres now; only these two are files.
+    wanted = tuple(spec for spec in SOURCE_SPECS if spec.key in ("national", "benchmarks"))
+    sources = resolve_sources((results, settings.paths.project_root), wanted)
 
     national = read_sheet(sources["national"])
-    international = read_sheet(sources["international"])
+    international = international_rows()
     anchors = _benchmark_anchors(read_sheet(sources["benchmarks"]))
     excluded = load_excluded_names(settings.paths.project_root / EXCLUDED_NAMES_FILE)
-    history = _raw_history(national, international, 400.0, excluded)
+    history = _raw_history(national, international, _MIN_SCORE, excluded,
+                           _cutoff(today, _RECENT_YEARS))
 
     report = Report()
     print(_RULE)
     print("VALIDATING PERFORMANCE ANALYSIS WORKBOOKS")
+    print(f"as at {today:%d %B %Y}")
     print(_RULE)
 
     for group in DISTANCE_GROUPS:
@@ -220,7 +305,7 @@ def main() -> int:
         report.check(days == sorted(days, reverse=True),
                      "competition columns run newest to oldest")
 
-        cell_bad, metric_bad, point_bad, cat_bad, final_bad = [], [], [], [], []
+        cell_bad, metric_bad, point_bad, cat_bad, final_bad, band_bad = [], [], [], [], [], []
         for row in rows:
             aai = row["AAI ID"]
             raw = history.get((aai, group.distance), {})
@@ -237,49 +322,75 @@ def main() -> int:
                 cell_bad.append(aai)
                 continue
 
-            ordered = [raw[k] for k in sorted(raw, key=lambda k: (k[1], k[0], k[2]), reverse=True)]
-            if not ordered:
+            ordered_keys = sorted(raw, key=lambda k: (k[1], k[0], k[2]), reverse=True)
+            if not ordered_keys:
                 continue
-            want = {
-                "Peak Score": fmean(sorted(ordered, reverse=True)[:_BEST_N]),
-                "Consistency Score": fmean(ordered),
-                "Form Score": fmean(ordered[:_LATEST_N]),
-            }
-            for column, expected in want.items():
-                if abs(float(row[column]) - round(expected)) > 0.51:
+            scores = [raw[k] for k in ordered_keys]
+
+            dob = _day(row.get("DOB"))
+            if dob is not None and row["Category"] != _category_for(dob, today):
+                band_bad.append(f"{aai}: {row['Category']} for born {dob}")
+
+            want = _expected_scores(scores, [k[1] for k in ordered_keys], row["Category"], today)
+            for measure, expected in want.items():
+                column = f"{measure} Score"
+                if expected is None:
+                    # Absent means an empty cell. A 0 here would read as a terrible round.
+                    if row[column] is not None:
+                        metric_bad.append(f"{aai} {column}: {row[column]!r} but the measure is absent")
+                elif row[column] is None:
+                    metric_bad.append(f"{aai} {column}: blank but expected {expected:.2f}")
+                elif abs(float(row[column]) - round(expected)) > 0.51:
                     metric_bad.append(f"{aai} {column}: {row[column]} vs {expected:.2f}")
 
-            if int(row["Compcount"]) != len(ordered):
-                metric_bad.append(f"{aai} Compcount {row['Compcount']} vs {len(ordered)}")
+            if int(row["Compcount"]) != len(scores):
+                metric_bad.append(f"{aai} Compcount {row['Compcount']} vs {len(scores)}")
 
             label = f"{group.event} {row['Gender']}({row['Category']})"
-            if row["Category"] not in group.supported_categories:
+            if not row["Category"] or not row["Gender"]:
+                label = None  # no category or gender, so no benchmark row and no points
+            elif row["Category"] not in group.supported_categories:
                 label = None  # benchmarked against a distance-appropriate row instead
-            if label and label in anchors:
-                for column, measure, value in (
-                    ("Peak Points", "P", want["Peak Score"]),
-                    ("Consistency Points", "A", want["Consistency Score"]),
-                    ("Form Points", "F", want["Form Score"]),
-                ):
-                    expected = _points(value, anchors[label][measure])
-                    if abs(float(row[column]) - expected) > _TOLERANCE:
+            point_columns = (
+                ("Peak Points", "P", "Peak"),
+                ("Consistency Points", "A", "Consistency"),
+                ("Form Points", "F", "Form"),
+            )
+            for column, code, measure in point_columns:
+                if want[measure] is None and row[column] is not None:
+                    point_bad.append(f"{aai} {column}: {row[column]!r} but the measure is absent")
+                elif want[measure] is not None and label in anchors and anchors[label].get(code):
+                    expected = _points(want[measure], anchors[label][code])
+                    if row[column] is None or abs(float(row[column]) - expected) > _TOLERANCE:
                         point_bad.append(f"{aai} {column}: {row[column]} vs {expected:.2f}")
 
-            trio = [row["Peak Points"], row["Form Points"], row["Consistency Points"]]
-            if all(v is not None for v in trio):
-                if abs(float(row["Final Points"]) - fmean(float(v) for v in trio)) > _TOLERANCE:
-                    final_bad.append(f"{aai}: {row['Final Points']}")
+            # Final Points is the weighted blend of the point columns that exist.
+            present = {
+                measure: float(row[column])
+                for column, _, measure in point_columns
+                if row[column] is not None
+            }
+            if not present:
+                if row["Final Points"] is not None:
+                    final_bad.append(f"{aai}: {row['Final Points']!r} with no point column")
+            else:
+                weight = sum(_WEIGHTS[m] for m in present)
+                blend = sum(v * _WEIGHTS[m] for m, v in present.items()) / weight
+                if row["Final Points"] is None or abs(float(row["Final Points"]) - blend) > _TOLERANCE:
+                    final_bad.append(f"{aai}: {row['Final Points']} vs {blend:.2f}")
 
             if row["Category"] and row["Category"] not in group.supported_categories:
                 cat_bad.append(aai)
 
         report.check(not cell_bad, "competition cells match the raw datasets",
                      f"{len(cell_bad)} athlete(s), e.g. {cell_bad[:3]}")
-        report.check(not metric_bad, "Peak / Consistency / Form use the right scores",
+        report.check(not band_bad, "category follows the calendar-year rule from the date of birth",
+                     f"{len(band_bad)}, e.g. {band_bad[:2]}")
+        report.check(not metric_bad, "Peak / Consistency / Form use the right scores, absent ones blank",
                      f"{len(metric_bad)}, e.g. {metric_bad[:2]}")
         report.check(not point_bad, "benchmark points reproduce the interpolation",
                      f"{len(point_bad)}, e.g. {point_bad[:2]}")
-        report.check(not final_bad, "Final Points is the mean of the three point columns",
+        report.check(not final_bad, "Final Points is the weighted blend of the point columns that exist",
                      f"{len(final_bad)}, e.g. {final_bad[:2]}")
         if cat_bad:
             # Age is current, but competitions are historical: an archer who
