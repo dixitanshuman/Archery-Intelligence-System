@@ -518,3 +518,51 @@ class TestRecentYearsWindow:
                                    today=date(2024, 2, 29))
         kept = pipe._recent([self._score(date(2023, 6, 1))], PipelineOutput())
         assert len(kept) == 1
+
+
+class TestRatingModel:
+    """Every tunable number lives on one object, so the change is revertible."""
+
+    def test_v1_reproduces_todays_constants(self):
+        from analysis.scoring import V1
+        assert V1.peak_for(SENIOR_CATEGORY) == 4
+        assert V1.peak_for(U18) == 4
+        assert V1.form_for(SENIOR_CATEGORY) == 4
+        assert V1.form_window_days is None
+        assert V1.form_selects == "latest"
+        assert V1.trim_fraction == 0.0
+        assert V1.zero_below_bottom is None
+        assert all(w == pytest.approx(1 / 3) for w in V1.weights.values())
+        assert set(V1.weights) == {"peak", "consistency", "form"}
+
+    def test_v2_carries_the_new_rules(self):
+        from analysis.scoring import V2
+        assert (V2.peak_for(SENIOR_CATEGORY), V2.peak_for(U21), V2.peak_for(U18)) == (8, 6, 4)
+        assert (V2.form_for(SENIOR_CATEGORY), V2.form_for(U21), V2.form_for(U18)) == (4, 4, 3)
+        assert V2.form_window_days == 365
+        assert V2.form_selects == "best"
+        assert V2.trim_fraction == pytest.approx(0.10)
+        assert (V2.min_kept_for(SENIOR_CATEGORY), V2.min_kept_for(U18)) == (4, 3)
+        assert V2.zero_below_bottom == 50
+        assert V2.weights == {"peak": 0.35, "consistency": 0.25, "form": 0.40}
+
+    def test_an_unknown_category_takes_the_senior_numbers(self):
+        from analysis.scoring import V2
+        assert V2.peak_for(None) == V2.peak_for(SENIOR_CATEGORY)
+        assert V2.min_kept_for("Nonsense") == V2.min_kept_for(SENIOR_CATEGORY)
+
+    def test_weights_must_sum_to_one(self):
+        from analysis.scoring import RatingModel, V2
+        from dataclasses import replace
+        with pytest.raises(ValueError, match="sum to 1"):
+            replace(V2, weights={"peak": 0.5, "consistency": 0.5, "form": 0.5})
+
+    def test_the_selected_model_defaults_to_v2(self, monkeypatch):
+        from analysis.scoring import current_model
+        monkeypatch.delenv("DOCEX_RATING_MODEL", raising=False)
+        assert current_model().key == "v2"
+
+    def test_the_model_can_be_switched_back(self, monkeypatch):
+        from analysis.scoring import current_model
+        monkeypatch.setenv("DOCEX_RATING_MODEL", "v1")
+        assert current_model().key == "v1"

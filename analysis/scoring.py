@@ -61,8 +61,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from statistics import fmean
-from typing import Iterable, Sequence
+from types import MappingProxyType
+from typing import Iterable, Mapping, Sequence
 
+from analysis.categories import SENIOR_CATEGORY, U18, U21
 from utils.logger import get_logger
 
 logger = get_logger(__name__)
@@ -76,6 +78,12 @@ __all__ = [
     "LATEST_N",
     "RECENT_YEARS",
     "MEASURES",
+    "RatingModel",
+    "V1",
+    "V2",
+    "MODELS",
+    "current_model",
+    "TAIL_FLOOR_BELOW",
 ]
 
 #: Peak averages the best N, Form the latest N.
@@ -109,7 +117,101 @@ MEASURES: tuple[tuple[str, str], ...] = (
 #: How points behave below the lowest anchor. See the module docstring.
 TAIL_TO_ZERO = "to-zero"
 TAIL_EXTEND = "extend"
-TAIL_MODELS = (TAIL_TO_ZERO, TAIL_EXTEND)
+TAIL_FLOOR_BELOW = "floor-below"
+TAIL_MODELS = (TAIL_TO_ZERO, TAIL_EXTEND, TAIL_FLOOR_BELOW)
+
+
+def _frozen(mapping: dict) -> Mapping:
+    return MappingProxyType(dict(mapping))
+
+
+@dataclass(frozen=True, slots=True)
+class RatingModel:
+    """Every number the rating model can be tuned by, in one place.
+
+    Held as data rather than as module constants so that the whole model can be
+    swapped - which is what makes the 2026-09-29 revision revertible without a
+    code change, and what lets the two be run side by side.
+    """
+
+    key: str
+    peak_n: Mapping[str, int]
+    form_n: Mapping[str, int]
+    #: None means no time window: Form is a count only, as it was before v2.
+    form_window_days: int | None
+    #: "best" takes the highest scores in the window, "latest" the most recent.
+    form_selects: str
+    #: Fraction dropped from each end of the sorted scores. 0.0 disables it.
+    trim_fraction: float
+    consistency_min_kept: Mapping[str, int]
+    tail: str
+    #: Points of score below the lowest anchor at which points reach zero.
+    zero_below_bottom: float | None
+    weights: Mapping[str, float]
+
+    def __post_init__(self) -> None:
+        total = sum(self.weights.values())
+        if abs(total - 1.0) > 1e-9:
+            raise ValueError(f"{self.key} weights must sum to 1, got {total}")
+        if self.form_selects not in ("best", "latest"):
+            raise ValueError(f"{self.key} form_selects must be 'best' or 'latest'")
+        if self.tail not in TAIL_MODELS:
+            raise ValueError(f"{self.key} tail must be one of {TAIL_MODELS}")
+
+    def peak_for(self, category: str | None) -> int:
+        return self.peak_n.get(category or "", self.peak_n[SENIOR_CATEGORY])
+
+    def form_for(self, category: str | None) -> int:
+        return self.form_n.get(category or "", self.form_n[SENIOR_CATEGORY])
+
+    def min_kept_for(self, category: str | None) -> int:
+        return self.consistency_min_kept.get(
+            category or "", self.consistency_min_kept[SENIOR_CATEGORY]
+        )
+
+
+_EQUAL = _frozen({"peak": 1 / 3, "consistency": 1 / 3, "form": 1 / 3})
+
+#: The model in force until 2026-09-29. Kept so the revision can be reverted.
+V1 = RatingModel(
+    key="v1",
+    peak_n=_frozen({U18: 4, U21: 4, SENIOR_CATEGORY: 4}),
+    form_n=_frozen({U18: 4, U21: 4, SENIOR_CATEGORY: 4}),
+    form_window_days=None,
+    form_selects="latest",
+    trim_fraction=0.0,
+    consistency_min_kept=_frozen({U18: 1, U21: 1, SENIOR_CATEGORY: 1}),
+    tail=TAIL_TO_ZERO,
+    zero_below_bottom=None,
+    weights=_EQUAL,
+)
+
+#: The model the operator approved on 2026-09-29. See the design spec.
+V2 = RatingModel(
+    key="v2",
+    peak_n=_frozen({U18: 4, U21: 6, SENIOR_CATEGORY: 8}),
+    form_n=_frozen({U18: 3, U21: 4, SENIOR_CATEGORY: 4}),
+    form_window_days=365,
+    form_selects="best",
+    trim_fraction=0.10,
+    consistency_min_kept=_frozen({U18: 3, U21: 4, SENIOR_CATEGORY: 4}),
+    tail=TAIL_FLOOR_BELOW,
+    zero_below_bottom=50,
+    weights=_frozen({"peak": 0.35, "consistency": 0.25, "form": 0.40}),
+)
+
+MODELS: dict[str, RatingModel] = {V1.key: V1, V2.key: V2}
+
+
+def current_model() -> RatingModel:
+    """The model the configuration selects, ``V2`` unless told otherwise."""
+    from config import Settings
+
+    key = Settings.from_env().rating.model_key
+    try:
+        return MODELS[key]
+    except KeyError:
+        raise ValueError(f"Unknown rating model {key!r}; expected one of {sorted(MODELS)}") from None
 
 
 @dataclass(frozen=True, slots=True)

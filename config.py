@@ -309,6 +309,18 @@ class LoggingConfig:
 
 
 @dataclass(frozen=True, slots=True)
+class RatingConfig:
+    """Which rating model the analysis uses.
+
+    ``v2`` is the model approved on 2026-09-29; ``v1`` is the one before it,
+    kept so the revision can be reverted without a code change. See
+    `analysis.scoring.MODELS`.
+    """
+
+    model_key: str = "v2"
+
+
+@dataclass(frozen=True, slots=True)
 class BehaviourConfig:
     """Pipeline-level policy switches."""
 
@@ -364,6 +376,7 @@ class Settings:
     excel: ExcelConfig = field(default_factory=ExcelConfig)
     logging: LoggingConfig = field(default_factory=LoggingConfig)
     behaviour: BehaviourConfig = field(default_factory=BehaviourConfig)
+    rating: RatingConfig = field(default_factory=RatingConfig)
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -425,12 +438,14 @@ class Settings:
             dry_run=_env_bool("DRY_RUN", base.behaviour.dry_run),
         )
         logging_cfg = replace(base.logging, level=_env_str("LOG_LEVEL", base.logging.level))
+        rating = RatingConfig(model_key=_env_str("RATING_MODEL", base.rating.model_key))
 
         return replace(
             base,
             paths=paths,
             extraction=extraction,
             behaviour=behaviour,
+            rating=rating,
             logging=logging_cfg,
         )
 
