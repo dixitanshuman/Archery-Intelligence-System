@@ -387,7 +387,9 @@ def load_squad_dossiers() -> list[Dossier]:
                     (profile.bow_style, profile.gender,
                      _AGE_BAND.get(age_level, "")))
                 own_rounds = rebuilt.rounds
-                category = _rating_category(dob, dossier.age, age_level, today)
+                national, international, combined = _segment_blocks(
+                    own_rounds, code, bench, dob=dob, roster_age=dossier.age,
+                    age_level=age_level, today=today)
                 dossier.segments.append(Segment(
                     bow_style=profile.bow_style, age_level=age_level,
                     distance_m=profile.distance_m, profile=rebuilt,
@@ -396,12 +398,8 @@ def load_squad_dossiers() -> list[Dossier]:
                     world_top=stats_field.quantile(0.90, "international"),
                     world_median=stats_field.quantile(0.50, "international"),
                     category_code=code or "",
-                    national=_block("national", own_rounds, code, bench,
-                                    category=category, today=today),
-                    international=_block("international", own_rounds, code, bench,
-                                         category=category, today=today),
-                    combined=_block_all(own_rounds, code, bench,
-                                        category=category, today=today),
+                    national=national, international=international,
+                    combined=combined,
                 ))
 
         dossier.segments.sort(
@@ -514,6 +512,22 @@ def _rating_category(dob: date | None, roster_age: int | None, age_level: str,
     if age is None:
         age = roster_age
     return age_category(age, age_level)
+
+
+def _segment_blocks(rounds: list[Round], code: str | None,
+                    rows: dict[str, BenchmarkRow], *, dob: date | None,
+                    roster_age: int | None, age_level: str,
+                    today: date) -> tuple[ArchiveBlock, ArchiveBlock, ArchiveBlock]:
+    """The national, international and combined blocks for one segment.
+
+    Split out of ``load_squad_dossiers`` so the step that carries the archer's
+    own category into the rating can be driven without a database: this is the
+    one place the category reaches ``compute_metrics``.
+    """
+    category = _rating_category(dob, roster_age, age_level, today)
+    return (_block("national", rounds, code, rows, category=category, today=today),
+            _block("international", rounds, code, rows, category=category, today=today),
+            _block_all(rounds, code, rows, category=category, today=today))
 
 
 def _metrics(scores_newest_first: list[float], days_newest_first: list[date],

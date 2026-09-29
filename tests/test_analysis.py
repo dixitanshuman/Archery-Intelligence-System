@@ -1030,6 +1030,24 @@ class TestDossierRating:
         # ...and the section is used only when nothing else is known.
         assert data._rating_category(None, None, "Junior", self.TODAY) == U21
 
+    def test_a_segment_is_rated_with_the_archers_own_category_counts(self):
+        import vbf_dossier.data as data
+
+        # Ten national rounds, best first by score. An archer born in 2007 is 19
+        # on TODAY, so an under-21: Peak takes the best SIX, not a senior's eight.
+        scores = [690, 680, 670, 660, 650, 640, 630, 620, 610, 600]
+        rounds = self._rounds(scores)
+
+        def peak(dob):
+            national, _, _ = data._segment_blocks(
+                rounds, self.CODE, self._bench(), dob=dob, roster_age=None,
+                age_level="Junior", today=self.TODAY)
+            return national.peak.score
+
+        assert peak(date(2007, 3, 1)) == pytest.approx(sum(scores[:6]) / 6)   # 665.0
+        assert peak(date(2000, 3, 1)) == pytest.approx(sum(scores[:8]) / 8)   # 655.0
+        assert peak(date(2012, 3, 1)) == pytest.approx(sum(scores[:4]) / 4)   # 675.0
+
     def test_an_absent_measure_renders_as_a_dash_not_a_zero(self):
         import vbf_dossier.data as data
         from vbf_dossier.render import points_table
