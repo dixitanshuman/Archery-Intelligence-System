@@ -922,3 +922,137 @@ class TestForm:
                 [650.0, 640.0], None, days_newest_first=[self.TODAY],
                 category=SENIOR_CATEGORY, today=self.TODAY, model=V2,
             )
+
+
+class TestDossierRating:
+    """The VBF dossier rates an archer with the same computation as everything else."""
+
+    TODAY = date(2026, 9, 29)
+    CODE = "RM"
+
+    @pytest.fixture(autouse=True)
+    def _v2(self, monkeypatch):
+        monkeypatch.setenv("DOCEX_RATING_MODEL", "v2")
+
+    def _bench(self):
+        from analysis.scoring import resolve_tail
+
+        tail, zero_below = resolve_tail()
+        return {
+            f"{self.CODE}|{m}": BenchmarkRow.from_mapping(f"{self.CODE}|{m}", ANCHORS, tail, zero_below)
+            for m in "PAF"
+        }
+
+    def _rounds(self, scores, spacing_days=30, archive="national"):
+        """Rounds newest first, *spacing_days* apart, the newest a week ago."""
+        from archery_intel.analytics.metrics import Round
+
+        return [
+            Round(day=self.TODAY - timedelta(days=7 + i * spacing_days), total=int(s),
+                  archive=archive, competition=f"C{i}", competition_class="National")
+            for i, s in enumerate(scores)
+        ]
+
+    def test_it_agrees_with_the_pipeline_on_the_same_scores(self):
+        from types import SimpleNamespace as NS
+
+        import vbf_dossier.data as data
+        from analysis.pipeline import _metrics_for
+
+        # Ten senior scores, the older half outside Form's twelve-month window.
+        scores = [640, 690, 650, 680, 660, 670, 655, 685, 645, 675]
+        rounds = self._rounds(scores, spacing_days=60)
+        bench = self._bench()
+
+        mine = data._metrics(
+            [float(r.total) for r in rounds], [r.day for r in rounds],
+            self.CODE, bench, category=SENIOR_CATEGORY, today=self.TODAY)
+        theirs = _metrics_for(
+            [NS(score=float(r.total), competition=NS(day=r.day)) for r in rounds],
+            {m: bench[f"{self.CODE}|{m}"] for m in "PAF"},
+            category=SENIOR_CATEGORY, today=self.TODAY)
+
+        assert mine.final_points == pytest.approx(theirs.final_points)
+        assert mine.coverage == pytest.approx(theirs.coverage) == pytest.approx(1.0)
+        for name in ("peak_points", "consistency_points", "form_points"):
+            assert getattr(mine, name) == pytest.approx(getattr(theirs, name))
+        # And it is v2's arithmetic, not the dossier's old best-four: a senior's
+        # Peak is the mean of the best EIGHT.
+        assert mine.peak == pytest.approx(sum(sorted(scores, reverse=True)[:8]) / 8)
+
+    def test_peak_counts_the_athletes_own_category(self):
+        import vbf_dossier.data as data
+
+        rounds = self._rounds([690, 680, 670, 660, 650, 640, 630, 620, 610, 600])
+        bench = self._bench()
+        senior, _, _, _ = data._measure(rounds, self.CODE, bench, category=SENIOR_CATEGORY, today=self.TODAY)
+        under18, _, _, _ = data._measure(rounds, self.CODE, bench, category=U18, today=self.TODAY)
+        assert senior.score == pytest.approx((690 + 680 + 670 + 660 + 650 + 640 + 630 + 620) / 8)
+        assert under18.score == pytest.approx((690 + 680 + 670 + 660) / 4)
+
+    def test_an_absent_consistency_is_none_and_final_renormalises_over_the_rest(self):
+        import vbf_dossier.data as data
+
+        peak, consistency, form, final = data._measure(
+            self._rounds([690, 680, 670]), self.CODE, self._bench(),
+            category=SENIOR_CATEGORY, today=self.TODAY)
+        # Three scores: below a senior's Consistency minimum of four kept.
+        assert consistency.score is None and consistency.points is None
+        assert peak.points is not None and form.points is not None
+        assert final == pytest.approx((peak.points * 0.35 + form.points * 0.40) / 0.75)
+        # Not the weights left unscaled, which would treat the absence as a 0.
+        assert final != pytest.approx((peak.points * 0.35 + form.points * 0.40))
+        assert final != pytest.approx((peak.points + form.points) / 3)
+
+    def test_form_ignores_rounds_outside_the_window(self):
+        import vbf_dossier.data as data
+
+        old = self._rounds([690, 680, 670, 660, 650, 640], spacing_days=100)
+        # Push every round beyond twelve months.
+        from dataclasses import replace
+        old = [replace(r, day=r.day - timedelta(days=400)) for r in old]
+        peak, consistency, form, final = data._measure(
+            old, self.CODE, self._bench(), category=SENIOR_CATEGORY, today=self.TODAY)
+        assert form.score is None and form.points is None
+        assert peak.points is not None and consistency.points is not None
+        assert final == pytest.approx(
+            (peak.points * 0.35 + consistency.points * 0.25) / 0.60)
+
+    def test_the_category_is_the_athletes_own_not_the_section_shot(self):
+        import vbf_dossier.data as data
+
+        # 26 years old, and this section is Sub Junior: still a senior.
+        assert data._rating_category(date(2000, 1, 1), 16, "Sub Junior", self.TODAY) == SENIOR_CATEGORY
+        # A date of birth beats the roster's age...
+        assert data._rating_category(date(2010, 1, 1), 30, "Senior", self.TODAY) == U18
+        # ...the roster's age beats the section...
+        assert data._rating_category(None, 19, "Senior", self.TODAY) == U21
+        # ...and the section is used only when nothing else is known.
+        assert data._rating_category(None, None, "Junior", self.TODAY) == U21
+
+    def test_an_absent_measure_renders_as_a_dash_not_a_zero(self):
+        import vbf_dossier.data as data
+        from vbf_dossier.render import points_table
+        from types import SimpleNamespace as NS
+
+        block = data._block(
+            "national", self._rounds([690, 680, 670]), self.CODE, self._bench(),
+            category=SENIOR_CATEGORY, today=self.TODAY)
+        assert block.consistency.points is None
+        segment = NS(national=block, international=data.ArchiveBlock(archive="international"),
+                     category_code=self.CODE, distance_m=70)
+        html = points_table(segment)
+        row = next(r for r in html.split("<tr") if "Consistency" in r)
+        assert "&mdash;" in row and "<b>0</b>" not in row
+
+    def test_the_method_page_describes_the_model_in_force(self, monkeypatch):
+        from reporting.branding import Brand
+        from vbf_dossier.render import method_page
+
+        v2 = method_page(Brand())
+        assert "{FINAL_RULE}" not in v2 and "{PEAK_RULE}" not in v2
+        assert "Form 40%, Peak 35%, Consistency 25%" in v2
+        assert "equal-weight" not in v2
+        monkeypatch.setenv("DOCEX_RATING_MODEL", "v1")
+        v1 = method_page(Brand())
+        assert "equal-weight" in v1 and "35%" not in v1

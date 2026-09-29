@@ -16,7 +16,9 @@ from __future__ import annotations
 from datetime import date
 from html import escape
 
+from analysis.scoring import current_model
 from reporting.branding import Brand
+from reporting.charts import consistency_rule_by_category, form_rule_by_category, rule_by_category
 from vbf_dossier.data import Dossier, Segment
 
 __all__ = ["build_document"]
@@ -424,22 +426,23 @@ def _page_header(dossier: Dossier, part: str) -> str:
     </header>"""
 
 
-_METHOD = """
+_METHOD_TEMPLATE = """
   <div class="method">
     <div class="method-h">How these numbers are made</div>
     <div class="method-cols">
       <div>
         <b>Peak, Consistency, Form</b> are the federation's three measures.
-        Peak is the mean of the best four rounds, Form the mean of the
-        latest four, Consistency the mean of all of them. Below four rounds each
-        falls back to every round available.
+        Peak is the mean of the archer's best rounds ({PEAK_RULE}),
+        Consistency the mean of {CONSISTENCY_RULE}, and Form the mean of the
+        {FORM_RULE}. A measure the record is too short to support is left
+        blank, not estimated.
       </div>
       <div>
         <b>Out of 100</b> comes from the benchmark table for this exact
         category, which is what fixes the distance &mdash; 60 m for U-18
         recurve, 70 m for U-21 and senior recurve, 50 m for compound. Each
-        measure is scored against its own anchors, and <b>Final</b> is their
-        equal-weight mean. Final is coloured by band:
+        measure is scored against its own anchors, and <b>Final</b> is {FINAL_RULE}
+        Final is coloured by band:
         <b style="color:{BAND_GOOD}">above 75</b>,
         <b style="color:{BAND_FAIR}">50 to 75</b>,
         <b style="color:{BAND_POOR}">below 50</b>.
@@ -469,6 +472,26 @@ _METHOD = """
     </div>
   </div>""".replace("{BAND_GOOD}", BAND_GOOD).replace(
     "{BAND_FAIR}", BAND_FAIR).replace("{BAND_POOR}", BAND_POOR)
+
+
+def _final_rule() -> str:
+    """How Final is blended, worded from the selected model's own weights."""
+    weights = current_model().weights
+    if len({round(w, 9) for w in weights.values()}) == 1:
+        return "their equal-weight mean."
+    ranked = sorted(weights.items(), key=lambda kv: -kv[1])
+    parts = ", ".join(f"{name.capitalize()} {weight * 100:.0f}%" for name, weight in ranked)
+    return (f"their weighted blend ({parts}). A blank measure is left out and "
+            "the others reweighted to fill its share; it is never scored as zero.")
+
+
+def _method() -> str:
+    """The method box, its measure definitions read from the model in force."""
+    return (_METHOD_TEMPLATE
+            .replace("{PEAK_RULE}", rule_by_category("peak"))
+            .replace("{CONSISTENCY_RULE}", consistency_rule_by_category())
+            .replace("{FORM_RULE}", form_rule_by_category())
+            .replace("{FINAL_RULE}", _final_rule()))
 
 
 def dossier_pages(dossier: Dossier, brand: Brand) -> str:
@@ -582,7 +605,7 @@ def method_page(brand: Brand) -> str:
           it does not claim</div></div>
       <div class="ph-prov"><span class="ph-part">Method</span></div>
     </header>
-    {_METHOD}
+    {_method()}
     <div class="method-tail">
       <p><b>Each athlete has two pages.</b> The first is where they stand: the
       qualification curve over time, the benchmark points, and the
