@@ -341,6 +341,26 @@ class PerformanceMetrics:
         return fmean(available) if available else None
 
 
+def _trimmed(
+    scores: Sequence[float], model: RatingModel, category: str | None
+) -> float | None:
+    """The mean of *scores* with the extremes removed, or ``None`` if too few remain.
+
+    The trim is a fraction of the sample taken from each end of the *sorted*
+    scores, so it removes an archer's best and worst rounds rather than their
+    newest and oldest. Below the category's minimum the measure is reported
+    absent rather than computed from a handful of rounds: a "consistency" drawn
+    from three results describes nothing, and a number that describes nothing is
+    worse than a blank in a document used for selection.
+    """
+    n = len(scores)
+    cut = int(n * model.trim_fraction)
+    kept = sorted(scores)[cut : n - cut]
+    if len(kept) < model.min_kept_for(category):
+        return None
+    return fmean(kept)
+
+
 def compute_metrics(
     scores_newest_first: Sequence[float],
     row: BenchmarkRow | None = None,
@@ -370,7 +390,7 @@ def compute_metrics(
     latest = list(scores_newest_first)[: model.form_for(category)]
 
     peak = fmean(best)
-    consistency = fmean(scores_newest_first)
+    consistency = _trimmed(scores_newest_first, model, category)
     form = fmean(latest)
 
     return PerformanceMetrics(

@@ -7,7 +7,7 @@ two spellings are one athlete.
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 
@@ -155,12 +155,18 @@ def test_peak_consistency_and_form_use_the_right_scores():
 
 
 def test_fewer_than_four_competitions_uses_every_score():
-    metrics = compute_metrics([600.0, 700.0], None)
+    from analysis.scoring import V1
+
+    # Pinned to v1: v2 reports Consistency as absent below four scores.
+    metrics = compute_metrics([600.0, 700.0], None, model=V1)
     assert metrics.peak == metrics.consistency == metrics.form == pytest.approx(650.0)
 
 
 def test_final_points_is_the_equal_weight_mean():
-    metrics = compute_metrics([680.0], _row_map())
+    from analysis.scoring import V1
+
+    # Pinned to v1: v2 has no Consistency for a single score and weights unequally.
+    metrics = compute_metrics([680.0], _row_map(), model=V1)
     assert metrics.final_points == pytest.approx(
         (metrics.peak_points + metrics.consistency_points + metrics.form_points) / 3
     )
@@ -720,3 +726,61 @@ def test_peak_n_follows_the_athletes_own_category_not_the_benchmark_row():
     benched = compute_metrics(ten, None, category=benchmark_category(U18, group_70m), model=V2).peak
     assert own == pytest.approx(sum([690, 680, 670, 660]) / 4)
     assert own != pytest.approx(benched)
+
+
+class TestConsistency:
+    """A trimmed mean, and nothing at all when too little survives the trim."""
+
+    @staticmethod
+    def _consistency(scores, category=SENIOR_CATEGORY):
+        from analysis.scoring import V2, compute_metrics
+
+        return compute_metrics(scores, None, category=category, model=V2).consistency
+
+    def test_nothing_is_trimmed_below_ten_scores(self):
+        nine = [600.0 + 10 * i for i in range(9)]
+        assert self._consistency(nine) == pytest.approx(sum(nine) / 9)
+
+    def test_ten_scores_lose_one_from_each_end(self):
+        ten = [600.0 + 10 * i for i in range(10)]  # 600..690
+        assert self._consistency(ten) == pytest.approx(sum(ten[1:-1]) / 8)
+
+    def test_twenty_scores_lose_two_from_each_end(self):
+        twenty = [600.0 + i for i in range(20)]
+        assert self._consistency(twenty) == pytest.approx(sum(sorted(twenty)[2:-2]) / 16)
+
+    def test_the_trim_takes_the_extremes_not_the_ends_of_the_list(self):
+        # The extremes sit in the middle of the newest-first list, so a trim of
+        # the list's own ends (newest and oldest) would drop 640 and 647 and keep
+        # both outliers - a wildly different answer.
+        scores = [640.0, 641.0, 700.0, 642.0, 643.0, 644.0, 500.0, 645.0, 646.0, 647.0]
+        assert self._consistency(scores) == pytest.approx(
+            sum([640, 641, 642, 643, 644, 645, 646, 647]) / 8
+        )
+
+    def test_a_senior_with_three_scores_has_none(self):
+        assert self._consistency([660.0, 650.0, 640.0]) is None
+
+    def test_a_senior_with_four_scores_has_one(self):
+        assert self._consistency([660.0, 650.0, 640.0, 630.0]) == pytest.approx(645.0)
+
+    def test_an_under_18_with_three_scores_has_one(self):
+        assert self._consistency([660.0, 650.0, 640.0], U18) == pytest.approx(650.0)
+
+    def test_an_under_18_with_two_scores_has_none(self):
+        assert self._consistency([660.0, 650.0], U18) is None
+
+    def test_absent_consistency_earns_no_points(self):
+        from analysis.scoring import V2, TAIL_FLOOR_BELOW, BenchmarkRow, compute_metrics
+
+        row = BenchmarkRow.from_mapping("R", ANCHORS, TAIL_FLOOR_BELOW, zero_below=50)
+        metrics = compute_metrics([660.0], row, category=SENIOR_CATEGORY, model=V2)
+        assert metrics.consistency is None and metrics.consistency_points is None
+
+    def test_v1_keeps_the_plain_mean_of_everything(self):
+        from analysis.scoring import V1, compute_metrics
+
+        ten = [600.0 + 10 * i for i in range(10)]
+        assert compute_metrics(ten, None, category=SENIOR_CATEGORY, model=V1).consistency == (
+            pytest.approx(sum(ten) / 10)
+        )
