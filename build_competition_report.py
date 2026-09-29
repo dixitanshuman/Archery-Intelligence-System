@@ -27,7 +27,7 @@ import time
 from datetime import date
 from pathlib import Path
 
-from analysis.scoring import TAIL_MODELS, TAIL_TO_ZERO, load_benchmark_rows
+from analysis.scoring import TAIL_MODELS, load_benchmark_rows
 from analysis.sources import (
     CONFIRMED_ALIASES_FILE,
     EXCLUDED_NAMES_FILE,
@@ -122,8 +122,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--tail-model",
         choices=TAIL_MODELS,
-        default=TAIL_TO_ZERO,
-        help="how benchmark points behave below the 50 anchor (default to-zero)",
+        default=None,
+        help=(
+            "how benchmark points behave below the 50 anchor (default: the selected "
+            "rating model's own tail)"
+        ),
     )
     parser.add_argument(
         "--as-of", help="compute ages as at this ISO date instead of today"

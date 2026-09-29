@@ -566,3 +566,70 @@ class TestRatingModel:
         from analysis.scoring import current_model
         monkeypatch.setenv("DOCEX_RATING_MODEL", "v1")
         assert current_model().key == "v1"
+
+
+class TestZeroFloor:
+    """Below the world #32 score points fall to zero over a fixed 50-point span."""
+
+    @staticmethod
+    def _floored():
+        from analysis.scoring import TAIL_FLOOR_BELOW, BenchmarkRow
+        return BenchmarkRow.from_mapping(
+            "Recurve Men(21 or above)", ANCHORS, TAIL_FLOOR_BELOW, zero_below=50
+        )
+
+    def test_the_anchor_itself_is_unchanged(self):
+        assert score_to_points(671.0, self._floored()) == pytest.approx(50.0)
+
+    def test_fifty_below_the_anchor_is_zero(self):
+        assert score_to_points(621.0, self._floored()) == pytest.approx(0.0)
+
+    def test_further_below_stays_zero(self):
+        assert score_to_points(500.0, self._floored()) == pytest.approx(0.0)
+        assert score_to_points(0.0, self._floored()) == pytest.approx(0.0)
+
+    def test_the_midpoint_earns_half(self):
+        assert score_to_points(646.0, self._floored()) == pytest.approx(25.0)
+
+    def test_just_above_the_floor_is_above_zero(self):
+        assert score_to_points(622.0, self._floored()) > 0.0
+
+    def test_above_the_anchor_is_untouched(self):
+        floored = self._floored()
+        for score in (680.0, 691.75, 699.0, 710.0):
+            assert score_to_points(score, floored) == pytest.approx(
+                score_to_points(score, _row())
+            )
+
+    def test_a_floor_below_zero_falls_back_to_the_straight_line(self):
+        from analysis.scoring import TAIL_FLOOR_BELOW, BenchmarkRow
+        row = BenchmarkRow.from_mapping(
+            "Silly", {100: 40.0, 50: 30.0}, TAIL_FLOOR_BELOW, zero_below=50
+        )
+        # 30 - 50 is negative, so the floor is meaningless; the to-zero line stands.
+        assert score_to_points(15.0, row) == pytest.approx(25.0)
+
+
+def test_the_selected_model_supplies_the_tail_to_the_loader(monkeypatch):
+    """The floor is worthless if every caller keeps hard-coding to-zero."""
+    monkeypatch.setenv("DOCEX_RATING_MODEL", "v2")
+    from analysis.scoring import TAIL_FLOOR_BELOW, load_benchmark_rows
+
+    rows = load_benchmark_rows([{"Benchmark": "Recurve Men(21 or above)",
+                                 "A(100)": 699.0, "A(90)": 691.75,
+                                 "A(75)": 680.0, "A(50)": 671.0}])
+    row = rows["Recurve Men(21 or above)|A"]
+    assert row.tail == TAIL_FLOOR_BELOW and row.zero_below == 50
+    assert score_to_points(621.0, row) == pytest.approx(0.0)
+
+
+def test_an_explicit_floor_tail_gets_a_span_even_under_a_model_without_one(monkeypatch):
+    """--tail-model floor-below under v1 must not silently behave as to-zero."""
+    monkeypatch.setenv("DOCEX_RATING_MODEL", "v1")
+    from analysis.scoring import TAIL_FLOOR_BELOW, load_benchmark_rows
+
+    rows = load_benchmark_rows(
+        [{"Benchmark": "Recurve Men(21 or above)", "A(100)": 699.0, "A(50)": 671.0}],
+        tail=TAIL_FLOOR_BELOW,
+    )
+    assert rows["Recurve Men(21 or above)|A"].zero_below == 50

@@ -23,7 +23,9 @@ def _load() -> list[dict]:
     return json.loads(GOLDEN.read_text(encoding="utf-8"))
 
 
-def test_v1_reproduces_the_recorded_ratings():
+@pytest.mark.slow
+def test_v1_reproduces_the_recorded_ratings(monkeypatch):
+    monkeypatch.setenv("DOCEX_RATING_MODEL", "v1")
     from scripts.capture_rating_golden import capture
 
     assert capture() == _load()

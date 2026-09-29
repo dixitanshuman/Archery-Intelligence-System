@@ -13,7 +13,7 @@ from datetime import date
 
 from analysis.pipeline import PerformancePipeline, PipelineOutput
 from analysis.profiles import ProfileIndex
-from analysis.scoring import TAIL_TO_ZERO, load_benchmark_rows
+from analysis.scoring import load_benchmark_rows
 from analysis.sources import (CONFIRMED_ALIASES_FILE, EXCLUDED_NAMES_FILE, SOURCE_SPECS,
                               load_confirmed_aliases, load_excluded_names, read_sheet,
                               resolve_sources)
@@ -34,7 +34,7 @@ def run_pipeline(today: date) -> PipelineOutput:
     root = settings.paths.project_root
     pipeline = PerformancePipeline(
         profiles=ProfileIndex(read_sheet(sources["profiles"])),
-        benchmarks=load_benchmark_rows(read_sheet(sources["benchmarks"]), tail=TAIL_TO_ZERO),
+        benchmarks=load_benchmark_rows(read_sheet(sources["benchmarks"])),
         today=today,
         excluded_names=load_excluded_names(root / EXCLUDED_NAMES_FILE),
         confirmed_aliases=load_confirmed_aliases(root / CONFIRMED_ALIASES_FILE),

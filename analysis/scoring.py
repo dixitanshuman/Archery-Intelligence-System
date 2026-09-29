@@ -37,10 +37,17 @@ Outside the anchors:
 *Above the 100 anchor* points are capped at 100, as specified.
 
 *Below the 50 anchor* the brief asks for points to "continue decreasing smoothly
-toward 0", which admits two readings. Both are implemented and selectable,
+toward 0", which admits several readings. All three are implemented and selectable,
 because on this data they give very different answers:
 
-``to-zero`` (default)
+``floor-below`` (default since 2026-09-29)
+    points reach zero 50 points of score below the 50 anchor, and rise in a
+    straight line from there to the anchor. Chosen by the operator over
+    ``to-zero``: a score fifty below a world top-32 round is not a rating of
+    thirty-something, it is nothing. On the current data this puts 19% of
+    athletes on exactly zero and leaves 50% spread across the 0-50 band, so
+    the sub-benchmark field stays ranked where it is meaningful to rank it.
+``to-zero``
     a straight line from the 50 anchor down to (0 score, 0 points). Points reach
     zero only at a zero score, so the whole sub-benchmark field stays ranked.
 ``extend``
@@ -226,10 +233,17 @@ class BenchmarkRow:
     #: (score, points) ascending by score.
     anchors: tuple[tuple[float, float], ...]
     tail: str = TAIL_TO_ZERO
+    #: Points of score below the lowest anchor at which points reach zero. Only
+    #: meaningful when *tail* is ``floor-below``.
+    zero_below: float | None = None
 
     @classmethod
     def from_mapping(
-        cls, label: str, points_to_score: dict[float, float], tail: str = TAIL_TO_ZERO
+        cls,
+        label: str,
+        points_to_score: dict[float, float],
+        tail: str = TAIL_TO_ZERO,
+        zero_below: float | None = None,
     ) -> "BenchmarkRow":
         if tail not in TAIL_MODELS:
             raise ValueError(f"Unknown tail model {tail!r}; expected one of {TAIL_MODELS}")
@@ -243,7 +257,7 @@ class BenchmarkRow:
                 f"{label} anchors are not monotone: a higher score must never earn fewer points "
                 f"({anchors})"
             )
-        return cls(label, anchors, tail)
+        return cls(label, anchors, tail, zero_below)
 
     @property
     def top(self) -> tuple[float, float]:
@@ -270,6 +284,15 @@ def score_to_points(score: float | None, row: BenchmarkRow) -> float | None:
     if score < bottom_score:
         if score <= 0:
             return 0.0
+        if row.tail == TAIL_FLOOR_BELOW and row.zero_below:
+            floor = bottom_score - row.zero_below
+            # A floor at or below zero cannot describe a span, which only a
+            # malformed anchor row produces; the straight line to the origin
+            # still ranks the field, so fall back to it rather than raising.
+            if floor > 0:
+                if score <= floor:
+                    return 0.0
+                return bottom_points * (score - floor) / (bottom_score - floor)
         if row.tail == TAIL_EXTEND:
             # Continue the lowest segment's gradient downward, floored at zero.
             next_score, next_points = row.anchors[1]
@@ -351,9 +374,18 @@ def compute_metrics(
 
 
 def load_benchmark_rows(
-    rows: Iterable[dict], *, tail: str = TAIL_TO_ZERO
+    rows: Iterable[dict],
+    *,
+    tail: str | None = None,
+    zero_below: float | None = None,
+    model: RatingModel | None = None,
 ) -> dict[str, BenchmarkRow]:
     """Read the benchmark workbook into one :class:`BenchmarkRow` per category.
+
+    *tail* and *zero_below* default to the selected model's, so a caller that
+    does not care about the shape of the curve below the lowest anchor gets the
+    configured one rather than a hard-coded default that silently outlives the
+    model it belonged to.
 
     Column names encode the anchor, e.g. ``P(75)`` is the Peak score worth
     75 points. Parsing them rather than hard-coding the four positions means a
@@ -361,6 +393,13 @@ def load_benchmark_rows(
     happened in 2026 when 95 was retired for 75 and the rank behind it moved
     from second place to eighth.
     """
+    model = model or current_model()
+    tail = tail if tail is not None else model.tail
+    zero_below = zero_below if zero_below is not None else model.zero_below_bottom
+    if tail == TAIL_FLOOR_BELOW and zero_below is None:
+        # ``--tail-model floor-below`` under a model with no span of its own
+        # (v1): without one the tail would silently behave as to-zero.
+        zero_below = V2.zero_below_bottom
     measures = {code for code, _ in MEASURES}
     out: dict[str, BenchmarkRow] = {}
 
@@ -387,7 +426,7 @@ def load_benchmark_rows(
                 continue
             try:
                 out[f"{label}|{code}"] = BenchmarkRow.from_mapping(
-                    f"{label} {code}", anchors, tail
+                    f"{label} {code}", anchors, tail, zero_below
                 )
             except ValueError as exc:
                 # One unusable row must not take the whole run down. The athletes
