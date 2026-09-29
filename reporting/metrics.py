@@ -407,7 +407,13 @@ def analyse_entry(
         )
 
     rows = _benchmark_rows(benchmarks, label)
-    analysis.metrics = _metrics(scores_newest_first, rows)
+    analysis.metrics = _metrics(
+        scores_newest_first,
+        rows,
+        days_newest_first=[s.competition.day for s in ordered],
+        category=category,
+        today=today,
+    )
     analysis.benchmark = _benchmark(entry.score, label, rows)
 
     _fill_windows(analysis, ordered, day)
@@ -448,14 +454,25 @@ def _benchmark_rows(
 
 
 def _metrics(
-    scores_newest_first: Sequence[float], rows: dict[str, BenchmarkRow]
+    scores_newest_first: Sequence[float],
+    rows: dict[str, BenchmarkRow],
+    *,
+    days_newest_first: Sequence[date],
+    category: str | None,
+    today: date,
 ) -> PerformanceMetrics:
     """Peak/Consistency/Form, each converted on its own anchors.
 
     Identical in construction to ``analysis.pipeline._metrics_for`` so the report
     and the performance workbooks cannot disagree.
     """
-    base = compute_metrics(scores_newest_first, None)
+    base = compute_metrics(
+        scores_newest_first,
+        None,
+        days_newest_first=days_newest_first,
+        category=category,
+        today=today,
+    )
     if not rows:
         return base
     return PerformanceMetrics(

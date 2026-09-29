@@ -142,9 +142,11 @@ def test_a_measure_with_too_few_anchors_is_skipped_not_fatal():
 
 
 def test_peak_consistency_and_form_use_the_right_scores():
-    # Newest first.
+    from analysis.scoring import V1
+
+    # Newest first. Pinned to v1, where every category takes four.
     scores = [640.0, 700.0, 650.0, 660.0, 690.0, 680.0]
-    metrics = compute_metrics(scores, None)
+    metrics = compute_metrics(scores, None, model=V1)
 
     assert metrics.peak == pytest.approx((700 + 690 + 680 + 660) / 4)
     assert metrics.consistency == pytest.approx(sum(scores) / 6)
@@ -659,3 +661,62 @@ class TestDossierBenchmarkRows:
         row = self._rows(monkeypatch, "v1")
         assert row.tail == TAIL_TO_ZERO and row.zero_below is None
         assert score_to_points(621.0, row) > 0.0
+
+
+class TestPeakN:
+    """How many of an archer's best scores Peak averages depends on their category."""
+
+    #: Ten distinct scores, newest first, so a best-N is unambiguous.
+    TEN = [600.0, 610.0, 620.0, 630.0, 640.0, 650.0, 660.0, 670.0, 680.0, 690.0]
+
+    def _peak(self, category):
+        from analysis.scoring import V2
+
+        return compute_metrics(self.TEN, None, category=category, model=V2).peak
+
+    def test_a_senior_averages_their_best_eight(self):
+        assert self._peak(SENIOR_CATEGORY) == pytest.approx(
+            sum([690, 680, 670, 660, 650, 640, 630, 620]) / 8
+        )
+
+    def test_an_under_21_averages_their_best_six(self):
+        assert self._peak(U21) == pytest.approx(sum([690, 680, 670, 660, 650, 640]) / 6)
+
+    def test_an_under_18_averages_their_best_four(self):
+        assert self._peak(U18) == pytest.approx(sum([690, 680, 670, 660]) / 4)
+
+    def test_no_category_is_treated_as_senior(self):
+        assert self._peak(None) == self._peak(SENIOR_CATEGORY)
+
+    def test_fewer_scores_than_n_uses_all_of_them(self):
+        from analysis.scoring import V2
+
+        metrics = compute_metrics([660.0, 640.0], None, category=SENIOR_CATEGORY, model=V2)
+        assert metrics.peak == pytest.approx(650.0)
+
+    def test_v1_still_takes_the_best_four_for_everyone(self):
+        from analysis.scoring import V1
+
+        for category in (U18, U21, SENIOR_CATEGORY):
+            assert compute_metrics(self.TEN, None, category=category, model=V1).peak == (
+                pytest.approx(sum([690, 680, 670, 660]) / 4)
+            )
+
+
+def test_peak_n_follows_the_athletes_own_category_not_the_benchmark_row():
+    """A U-18 archer at 70m is benchmarked as U-21 but still takes the best four.
+
+    The benchmark category is the one thing that must not steer Peak's N, so the
+    test fixes the two apart and checks the athlete's own category wins.
+    """
+    from analysis.categories import DISTANCE_GROUPS, benchmark_category
+    from analysis.scoring import V2
+
+    group_70m = next(g for g in DISTANCE_GROUPS if g.distance == "70m")
+    assert benchmark_category(U18, group_70m) != U18  # the premise: they differ
+
+    ten = TestPeakN.TEN
+    own = compute_metrics(ten, None, category=U18, model=V2).peak
+    benched = compute_metrics(ten, None, category=benchmark_category(U18, group_70m), model=V2).peak
+    assert own == pytest.approx(sum([690, 680, 670, 660]) / 4)
+    assert own != pytest.approx(benched)

@@ -399,7 +399,8 @@ def test_peak_form_and_consistency_match_the_project_definitions():
     ]
     analysis = _analyse(prior)
     metrics = analysis.metrics
-    assert metrics.peak == pytest.approx((660 + 650 + 640 + 630) / 4)
+    # A senior's Peak takes up to their best eight; five scores means all five.
+    assert metrics.peak == pytest.approx((660 + 650 + 640 + 630 + 620) / 5)
     assert metrics.form == pytest.approx((660 + 650 + 640 + 630) / 4)
     assert metrics.consistency == pytest.approx(640.0)
     assert metrics.competition_count == 5

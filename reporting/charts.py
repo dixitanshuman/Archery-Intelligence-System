@@ -467,16 +467,18 @@ def measures_chart(entry: EntryAnalysis) -> str:
     return _svg("".join(parts), height=height + 12)
 
 
-def rules_best() -> int:
-    from analysis.scoring import BEST_N
+def rules_best(category: str | None = None) -> int:
+    """How many of the best scores Peak averages, for *category* (senior if none)."""
+    from analysis.scoring import current_model
 
-    return BEST_N
+    return current_model().peak_for(category)
 
 
-def rules_latest() -> int:
-    from analysis.scoring import LATEST_N
+def rules_latest(category: str | None = None) -> int:
+    """How many of the latest scores Form averages, for *category* (senior if none)."""
+    from analysis.scoring import current_model
 
-    return LATEST_N
+    return current_model().form_for(category)
 
 
 # ---------------------------------------------------------------------------

@@ -245,7 +245,7 @@ class PerformancePipeline:
             output.missing_benchmarks.append(label)
             notes.append(f"no benchmark row named {label!r}")
 
-        metrics = _metrics_for(ordered, row)
+        metrics = _metrics_for(ordered, row, category=category, today=self._today)
 
         return AthleteRow(
             aai_id=aai_id,
@@ -276,7 +276,11 @@ class PerformancePipeline:
 
 
 def _metrics_for(
-    ordered: Sequence[AthleteScore], rows: dict[str, BenchmarkRow] | None
+    ordered: Sequence[AthleteScore],
+    rows: dict[str, BenchmarkRow] | None,
+    *,
+    category: str | None,
+    today: date,
 ) -> PerformanceMetrics:
     """Metrics using each measure's own benchmark row.
 
@@ -284,7 +288,8 @@ def _metrics_for(
     table, so each is converted against its own row rather than a shared one.
     """
     values = [s.score for s in ordered]
-    base = compute_metrics(values, None)
+    days = [s.competition.day for s in ordered]
+    base = compute_metrics(values, None, days_newest_first=days, category=category, today=today)
     if not rows:
         return base
 

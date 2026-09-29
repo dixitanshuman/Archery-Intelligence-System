@@ -68,6 +68,7 @@ anchor; the benefit is that the bottom of the field remains ranked at all.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import date
 from statistics import fmean
 from types import MappingProxyType
 from typing import Iterable, Mapping, Sequence
@@ -82,8 +83,6 @@ __all__ = [
     "PerformanceMetrics",
     "score_to_points",
     "compute_metrics",
-    "BEST_N",
-    "LATEST_N",
     "RECENT_YEARS",
     "MEASURES",
     "RatingModel",
@@ -94,10 +93,6 @@ __all__ = [
     "TAIL_FLOOR_BELOW",
     "resolve_tail",
 ]
-
-#: Peak averages the best N, Form the latest N.
-BEST_N = 4
-LATEST_N = 4
 
 #: How far back the performance workbooks look, in years, for national and
 #: international results alike. Peak, Consistency and Form all describe an
@@ -347,18 +342,32 @@ class PerformanceMetrics:
 
 
 def compute_metrics(
-    scores_newest_first: Sequence[float], row: BenchmarkRow | None
+    scores_newest_first: Sequence[float],
+    row: BenchmarkRow | None = None,
+    *,
+    days_newest_first: Sequence[date] | None = None,
+    category: str | None = None,
+    today: date | None = None,
+    model: RatingModel | None = None,
 ) -> PerformanceMetrics:
     """Metrics for one athlete, given their scores ordered newest competition first.
 
     *row* may be ``None`` when no benchmark category could be determined; the
     scores are still reported and only the points are left blank.
+
+    *days_newest_first* carries each score's competition day, in the same order,
+    and is what Form's window is measured against. Without it Form falls back to
+    a count, as it did before v2.
+
+    *category* is the athlete's own age category, which decides how many scores
+    each measure takes. An athlete without one is treated as a senior.
     """
+    model = model or current_model()
     if not scores_newest_first:
         return PerformanceMetrics(None, None, None, None, None, None, 0)
 
-    best = sorted(scores_newest_first, reverse=True)[:BEST_N]
-    latest = list(scores_newest_first)[:LATEST_N]
+    best = sorted(scores_newest_first, reverse=True)[: model.peak_for(category)]
+    latest = list(scores_newest_first)[: model.form_for(category)]
 
     peak = fmean(best)
     consistency = fmean(scores_newest_first)

@@ -7,7 +7,8 @@ are the Consistency anchors the score chart draws, one row per benchmark categor
 
 from __future__ import annotations
 
-from analysis.scoring import BEST_N, LATEST_N, RECENT_YEARS
+from analysis.categories import SENIOR_CATEGORY
+from analysis.scoring import RECENT_YEARS, current_model
 from webapp_publisher import conditions, facts, stats
 from webapp_publisher.context import WorldLines
 from webapp_publisher.documents import home, talent, watchlist
@@ -16,9 +17,10 @@ from webapp_publisher.standing import BIN
 
 
 def constants() -> dict[str, int | float]:
+    model = current_model()
     return {
         # the rating
-        "best_n": BEST_N, "latest_n": LATEST_N, "rating_years": RECENT_YEARS,
+        "best_n": model.peak_for(SENIOR_CATEGORY), "latest_n": model.form_for(SENIOR_CATEGORY), "rating_years": RECENT_YEARS,
         "min_competitions_ranked": MIN_COMPETITIONS_RANKED,
         # which scores count
         "floor": facts.FLOOR, "averaged_rounds": len(facts.AVERAGED_ROUNDS), "qual_arrows": stats.QUAL_ARROWS,
