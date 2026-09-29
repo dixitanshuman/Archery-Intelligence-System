@@ -1008,8 +1008,9 @@ admits several readings. All three are implemented and selectable with `--tail-m
 The 50 anchor is a world top-32 score. Under `extend`, the gradient — about 3 rating
 points per point of score — runs out within 20–30 points of the anchor, tying a large
 fraction of the domestic field at zero and destroying ranking. `to-zero` keeps everyone
-ranked but hands a score fifty below a world top-32 round a rating of thirty-something,
-which the operator judged to be nothing rather than a modest achievement. `floor-below`
+ranked but hands a score fifty below a world top-32 round a rating of about 46 (46.3 for
+Recurve Men, whose 50 anchor is 671; the figure varies a little by category because the
+anchor does), which the operator judged to be nothing rather than a modest achievement. `floor-below`
 keeps the sub-benchmark field ranked where it is meaningful to rank it and lets scores
 far below the benchmark fall to zero. Above the 100 anchor points are capped at 100.
 

@@ -44,7 +44,9 @@ because on this data they give very different answers:
     points reach zero 50 points of score below the 50 anchor, and rise in a
     straight line from there to the anchor. Chosen by the operator over
     ``to-zero``: a score fifty below a world top-32 round is not a rating of
-    thirty-something, it is nothing. On the current data this puts 19% of
+    about 46, it is nothing. (Under ``to-zero`` that score earns
+    50 * (anchor - 50) / anchor points: 46.3 against Recurve Men's 671, and
+    a little different in each category because the anchor is.) On the current data this puts 19% of
     athletes on exactly zero and leaves 50% spread across the 0-50 band, so
     the sub-benchmark field stays ranked where it is meaningful to rank it.
 ``to-zero``

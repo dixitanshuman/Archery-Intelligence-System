@@ -1173,6 +1173,11 @@ class TestWorkbookColumns:
         assert by_id["AAI-FULL"]["Consistency Score"] == 647   # all 9, nothing trimmed
         assert by_id["AAI-FULL"]["Form Score"] == 685          # best 4 in the window
         assert by_id["AAI-FULL"]["Consistency Points"] is not None
+        # The points columns are told apart by value too: Peak 665 is under the 671
+        # anchor (50 * 665 / 671 = 49.55), Form 685 is inside the 50-90 segment
+        # (50 + 14 * 40 / 20.75 = 76.99), so a swap of the two columns fails.
+        assert by_id["AAI-FULL"]["Peak Points"] == pytest.approx(49.55, abs=0.01)
+        assert by_id["AAI-FULL"]["Form Points"] == pytest.approx(76.99, abs=0.01)
         assert by_id["AAI-SHORT"]["Peak Score"] is not None
         assert by_id["AAI-SHORT"]["Final Points"] is not None
 
