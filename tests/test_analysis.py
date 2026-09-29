@@ -456,15 +456,57 @@ def test_an_empty_query_matches_nothing():
 # ---------------------------------------------------------------------------
 
 
-def test_age_category_follows_current_age():
-    assert age_category(17) == U18
-    assert age_category(20) == U21
-    assert age_category(21) == SENIOR_CATEGORY
+class TestAgeCategory:
+    """World Archery's rule: the category is fixed for a calendar year."""
+
+    TODAY = date(2026, 9, 29)
+
+    def test_an_archer_turning_21_this_year_is_already_senior(self):
+        # Born 15 Nov 2005: still 20 today, Senior since 1 January.
+        assert age_category(date(2005, 11, 15), self.TODAY) == SENIOR_CATEGORY
+
+    def test_an_archer_turning_21_next_year_is_still_under_21(self):
+        assert age_category(date(2006, 11, 15), self.TODAY) == U21
+
+    def test_an_archer_turning_18_this_year_is_under_21_not_under_18(self):
+        assert age_category(date(2008, 12, 31), self.TODAY) == U21
+
+    def test_an_archer_turning_17_this_year_is_under_18(self):
+        assert age_category(date(2009, 1, 1), self.TODAY) == U18
+
+    def test_a_31_december_birthday_promotes_with_everyone_else(self):
+        born = date(2005, 12, 31)
+        assert age_category(born, date(2025, 12, 31)) == U21
+        assert age_category(born, date(2026, 1, 1)) == SENIOR_CATEGORY
+
+    def test_a_1_january_birthday_promotes_on_the_same_day(self):
+        born = date(2006, 1, 1)
+        assert age_category(born, date(2025, 12, 31)) == U21
+        assert age_category(born, date(2026, 1, 1)) == U21
+        assert age_category(born, date(2027, 1, 1)) == SENIOR_CATEGORY
+
+    def test_the_displayed_age_is_untouched(self):
+        # The category promotes on 1 January; the age does not.
+        assert compute_age(date(2005, 11, 15), self.TODAY) == 20
 
 
-def test_age_falls_back_to_the_level_competed_at():
-    assert age_category(None, "Sub Junior") == U18
-    assert age_category(None, None) is None
+class TestAgeCategoryWithoutADateOfBirth:
+    """The level entered is a ceiling, because playing up is legal."""
+
+    TODAY = date(2026, 9, 29)
+
+    def test_a_sub_junior_entry_means_under_18(self):
+        assert age_category(None, self.TODAY, "Sub Junior") == U18
+
+    def test_a_junior_entry_means_under_21(self):
+        assert age_category(None, self.TODAY, "Junior") == U21
+
+    def test_a_senior_entry_means_nothing(self):
+        # Any archer may enter Senior, so the entry carries no information.
+        assert age_category(None, self.TODAY, "Senior") is None
+
+    def test_no_level_at_all_means_nothing(self):
+        assert age_category(None, self.TODAY, None) is None
 
 
 def test_compute_age_counts_completed_years():
@@ -1027,6 +1069,10 @@ class TestDossierRating:
         assert data._rating_category(date(2010, 1, 1), 30, "Senior", self.TODAY) == U18
         # ...the roster's age beats the section...
         assert data._rating_category(None, 19, "Senior", self.TODAY) == U21
+        # ...and a late-year birthday is already a senior, though still 20.
+        assert data._rating_category(date(2005, 11, 15), None, "Junior", self.TODAY) == SENIOR_CATEGORY
+        # A Senior entry alone proves nothing about the age, so there is no category.
+        assert data._rating_category(None, None, "Senior", self.TODAY) is None
         # ...and the section is used only when nothing else is known.
         assert data._rating_category(None, None, "Junior", self.TODAY) == U21
 

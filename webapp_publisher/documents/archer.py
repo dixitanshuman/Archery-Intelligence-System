@@ -121,7 +121,7 @@ def build_archer_document(person: Person, rounds: Sequence[Round], matches: Sequ
         "gender": person.gender,
         "date_of_birth": person.date_of_birth.isoformat() if person.date_of_birth else None,
         "age": age,
-        "age_category": AGE_LABELS.get(age_category(age)) if age is not None else None,
+        "age_category": AGE_LABELS.get(age_category(person.date_of_birth, today) or ""),
         "provisional_id": person.provisional,
         "vbf": vbf,
         "world_rank": world_rank,

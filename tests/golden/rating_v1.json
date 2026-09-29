@@ -114,10 +114,10 @@
  {
   "id": "AAI-0081",
   "cat": "CW50",
-  "final": 50.3,
-  "peak": 50.6,
-  "consistency": 50.6,
-  "form": 49.8
+  "final": 47.7,
+  "peak": 47.6,
+  "consistency": 47.9,
+  "form": 47.7
  },
  {
   "id": "AAI-0098",
@@ -194,10 +194,10 @@
  {
   "id": "AAI-010085",
   "cat": "RM70",
-  "final": 52.9,
-  "peak": 49.5,
-  "consistency": 54.4,
-  "form": 54.9
+  "final": null,
+  "peak": null,
+  "consistency": null,
+  "form": null
  },
  {
   "id": "AAI-010087",
@@ -458,10 +458,10 @@
  {
   "id": "AAI-010311",
   "cat": "CW50",
-  "final": 78.9,
-  "peak": 78.6,
-  "consistency": 76.4,
-  "form": 81.6
+  "final": 67.1,
+  "peak": 69.4,
+  "consistency": 65.6,
+  "form": 66.2
  },
  {
   "id": "AAI-010315",
@@ -1058,10 +1058,10 @@
  {
   "id": "AAI-010934",
   "cat": "CM50",
-  "final": 66.6,
-  "peak": 67.5,
-  "consistency": 64.7,
-  "form": 67.5
+  "final": 49.2,
+  "peak": 49.1,
+  "consistency": 49.2,
+  "form": 49.3
  },
  {
   "id": "AAI-010954",
@@ -1410,10 +1410,10 @@
  {
   "id": "AAI-011289",
   "cat": "CW50",
-  "final": 65.0,
-  "peak": 62.8,
-  "consistency": 63.2,
-  "form": 69.1
+  "final": 49.6,
+  "peak": 49.7,
+  "consistency": 49.3,
+  "form": 49.7
  },
  {
   "id": "AAI-011292",
@@ -1522,10 +1522,10 @@
  {
   "id": "AAI-011369",
   "cat": "CW50",
-  "final": 85.0,
-  "peak": 92.5,
-  "consistency": 83.0,
-  "form": 79.4
+  "final": 73.3,
+  "peak": 85.0,
+  "consistency": 71.0,
+  "form": 63.9
  },
  {
   "id": "AAI-011373",
@@ -1826,10 +1826,10 @@
  {
   "id": "AAI-011529",
   "cat": "CM50",
-  "final": 66.9,
-  "peak": 70.2,
-  "consistency": 66.9,
-  "form": 63.6
+  "final": 56.5,
+  "peak": 60.8,
+  "consistency": 57.5,
+  "form": 51.1
  },
  {
   "id": "AAI-011531",
@@ -1882,10 +1882,10 @@
  {
   "id": "AAI-011540",
   "cat": "CM50",
-  "final": 49.5,
-  "peak": 49.8,
-  "consistency": 49.5,
-  "form": 49.2
+  "final": 47.9,
+  "peak": 48.0,
+  "consistency": 48.0,
+  "form": 47.6
  },
  {
   "id": "AAI-011542",
@@ -2578,10 +2578,10 @@
  {
   "id": "AAI-011996",
   "cat": "RM70",
-  "final": 46.3,
-  "peak": 46.2,
-  "consistency": 46.4,
-  "form": 46.4
+  "final": 44.2,
+  "peak": 43.8,
+  "consistency": 44.4,
+  "form": 44.4
  },
  {
   "id": "AAI-011999",
@@ -2642,10 +2642,10 @@
  {
   "id": "AAI-012022",
   "cat": "RW70",
-  "final": 44.1,
-  "peak": 43.8,
-  "consistency": 44.1,
-  "form": 44.4
+  "final": 41.4,
+  "peak": 40.8,
+  "consistency": 41.6,
+  "form": 41.9
  },
  {
   "id": "AAI-012023",
@@ -2690,10 +2690,10 @@
  {
   "id": "AAI-012037",
   "cat": "CW50",
-  "final": 72.6,
-  "peak": 71.1,
-  "consistency": 72.4,
-  "form": 74.2
+  "final": 59.1,
+  "peak": 60.4,
+  "consistency": 59.3,
+  "form": 57.6
  },
  {
   "id": "AAI-012044",
@@ -3770,10 +3770,10 @@
  {
   "id": "AAI-012909",
   "cat": "RM70",
-  "final": 56.5,
-  "peak": 70.6,
-  "consistency": 49.3,
-  "form": 49.6
+  "final": 47.8,
+  "peak": 48.6,
+  "consistency": 47.2,
+  "form": 47.6
  },
  {
   "id": "AAI-012910",
@@ -4298,10 +4298,10 @@
  {
   "id": "AAI-013380",
   "cat": "CW50",
-  "final": 50.0,
-  "peak": 49.8,
-  "consistency": 50.5,
-  "form": 49.8
+  "final": 47.6,
+  "peak": 47.4,
+  "consistency": 47.9,
+  "form": 47.7
  },
  {
   "id": "AAI-013382",
@@ -4410,10 +4410,10 @@
  {
   "id": "AAI-013415",
   "cat": "CW50",
-  "final": 49.9,
-  "peak": 48.6,
-  "consistency": 49.8,
-  "form": 51.5
+  "final": 46.8,
+  "peak": 46.8,
+  "consistency": 47.0,
+  "form": 46.8
  },
  {
   "id": "AAI-013423",
@@ -5018,10 +5018,10 @@
  {
   "id": "AAI-013730",
   "cat": "CM50",
-  "final": 49.9,
-  "peak": 49.9,
-  "consistency": 49.9,
-  "form": 49.9
+  "final": 49.2,
+  "peak": 49.2,
+  "consistency": 49.3,
+  "form": 49.2
  },
  {
   "id": "AAI-013733",
@@ -5074,10 +5074,10 @@
  {
   "id": "AAI-013804",
   "cat": "CM50",
-  "final": 55.8,
-  "peak": 55.5,
-  "consistency": 56.0,
-  "form": 56.0
+  "final": 49.7,
+  "peak": 49.6,
+  "consistency": 49.7,
+  "form": 49.6
  },
  {
   "id": "AAI-013817",
@@ -5338,10 +5338,10 @@
  {
   "id": "AAI-014050",
   "cat": "CW50",
-  "final": 47.7,
-  "peak": 46.8,
-  "consistency": 47.9,
-  "form": 48.4
+  "final": 45.1,
+  "peak": 45.0,
+  "consistency": 45.2,
+  "form": 45.0
  },
  {
   "id": "AAI-014054",
@@ -6186,10 +6186,10 @@
  {
   "id": "AAI-014629",
   "cat": "CW50",
-  "final": 71.0,
-  "peak": 71.3,
-  "consistency": 65.4,
-  "form": 76.2
+  "final": 56.9,
+  "peak": 60.6,
+  "consistency": 49.6,
+  "form": 60.6
  },
  {
   "id": "AAI-014649",
@@ -6322,10 +6322,10 @@
  {
   "id": "AAI-014734",
   "cat": "CM50",
-  "final": 60.5,
-  "peak": 66.7,
-  "consistency": 52.7,
-  "form": 62.0
+  "final": 52.0,
+  "peak": 56.4,
+  "consistency": 49.5,
+  "form": 50.0
  },
  {
   "id": "AAI-014735",
@@ -6938,10 +6938,10 @@
  {
   "id": "AAI-015667",
   "cat": "RW70",
-  "final": 39.7,
-  "peak": 39.4,
-  "consistency": 39.7,
-  "form": 40.0
+  "final": 37.3,
+  "peak": 36.8,
+  "consistency": 37.5,
+  "form": 37.7
  },
  {
   "id": "AAI-0157",
@@ -7114,10 +7114,10 @@
  {
   "id": "AAI-016087",
   "cat": "CW50",
-  "final": 48.8,
-  "peak": 48.8,
-  "consistency": 49.0,
-  "form": 48.8
+  "final": 46.6,
+  "peak": 46.4,
+  "consistency": 46.9,
+  "form": 46.7
  },
  {
   "id": "AAI-0161",
@@ -7306,10 +7306,10 @@
  {
   "id": "AAI-016335",
   "cat": "RM70",
-  "final": 46.3,
-  "peak": 45.8,
-  "consistency": 46.5,
-  "form": 46.5
+  "final": null,
+  "peak": null,
+  "consistency": null,
+  "form": null
  },
  {
   "id": "AAI-016355",
@@ -7482,10 +7482,10 @@
  {
   "id": "AAI-016837",
   "cat": "CW50",
-  "final": 59.3,
-  "peak": 54.5,
-  "consistency": 60.6,
-  "form": 62.8
+  "final": 48.7,
+  "peak": 48.7,
+  "consistency": 48.9,
+  "form": 48.7
  },
  {
   "id": "AAI-016890",
@@ -7618,10 +7618,10 @@
  {
   "id": "AAI-017121",
   "cat": "CW50",
-  "final": 44.8,
-  "peak": 44.0,
-  "consistency": 45.0,
-  "form": 45.4
+  "final": 42.3,
+  "peak": 42.3,
+  "consistency": 42.5,
+  "form": 42.3
  },
  {
   "id": "AAI-017123",
@@ -7794,10 +7794,10 @@
  {
   "id": "AAI-017238",
   "cat": "CM50",
-  "final": 48.7,
-  "peak": 48.7,
-  "consistency": 48.7,
-  "form": 48.7
+  "final": 48.0,
+  "peak": 48.0,
+  "consistency": 48.1,
+  "form": 48.0
  },
  {
   "id": "AAI-017239",
@@ -8322,10 +8322,10 @@
  {
   "id": "AAI-017753",
   "cat": "CM50",
-  "final": 44.7,
-  "peak": 44.7,
-  "consistency": 44.7,
-  "form": 44.7
+  "final": 44.0,
+  "peak": 44.0,
+  "consistency": 44.1,
+  "form": 44.0
  },
  {
   "id": "AAI-017758",
@@ -8370,10 +8370,10 @@
  {
   "id": "AAI-017837",
   "cat": "CW50",
-  "final": 53.6,
-  "peak": 49.6,
-  "consistency": 54.3,
-  "form": 56.9
+  "final": 47.7,
+  "peak": 47.7,
+  "consistency": 47.9,
+  "form": 47.7
  },
  {
   "id": "AAI-017847",
@@ -8602,10 +8602,10 @@
  {
   "id": "AAI-018190",
   "cat": "CM50",
-  "final": 52.8,
-  "peak": 52.6,
-  "consistency": 52.8,
-  "form": 52.8
+  "final": 49.5,
+  "peak": 49.4,
+  "consistency": 49.5,
+  "form": 49.4
  },
  {
   "id": "AAI-018199",
@@ -9122,10 +9122,10 @@
  {
   "id": "AAI-018692",
   "cat": "RW70",
-  "final": 41.6,
-  "peak": 41.3,
-  "consistency": 41.6,
-  "form": 41.9
+  "final": 39.1,
+  "peak": 38.5,
+  "consistency": 39.3,
+  "form": 39.5
  },
  {
   "id": "AAI-018727",
@@ -9218,10 +9218,10 @@
  {
   "id": "AAI-018857",
   "cat": "CM50",
-  "final": 49.5,
-  "peak": 49.3,
-  "consistency": 49.7,
-  "form": 49.4
+  "final": null,
+  "peak": null,
+  "consistency": null,
+  "form": null
  },
  {
   "id": "AAI-018876",
@@ -9306,10 +9306,10 @@
  {
   "id": "AAI-019077",
   "cat": "CW50",
-  "final": 46.2,
-  "peak": 45.9,
-  "consistency": 46.4,
-  "form": 46.2
+  "final": null,
+  "peak": null,
+  "consistency": null,
+  "form": null
  },
  {
   "id": "AAI-019097",
@@ -10090,10 +10090,10 @@
  {
   "id": "AAI-0467",
   "cat": "CM50",
-  "final": 64.3,
-  "peak": 68.0,
-  "consistency": 61.4,
-  "form": 63.4
+  "final": 49.1,
+  "peak": 49.2,
+  "consistency": 49.0,
+  "form": 49.1
  },
  {
   "id": "AAI-0472",
@@ -10290,10 +10290,10 @@
  {
   "id": "AAI-0661",
   "cat": "RM70",
-  "final": 52.1,
-  "peak": 57.0,
-  "consistency": 49.5,
-  "form": 49.8
+  "final": 47.6,
+  "peak": 47.8,
+  "consistency": 47.4,
+  "form": 47.7
  },
  {
   "id": "AAI-0674",
@@ -10354,10 +10354,10 @@
  {
   "id": "AAI-0774",
   "cat": "CW50",
-  "final": 72.0,
-  "peak": 72.2,
-  "consistency": 70.7,
-  "form": 73.2
+  "final": 57.8,
+  "peak": 62.1,
+  "consistency": 56.0,
+  "form": 55.3
  },
  {
   "id": "AAI-0784",
@@ -10578,10 +10578,10 @@
  {
   "id": "AAI-0995",
   "cat": "RW70",
-  "final": 77.7,
-  "peak": 87.0,
-  "consistency": 67.0,
-  "form": 79.1
+  "final": 50.2,
+  "peak": 49.5,
+  "consistency": 48.9,
+  "form": 52.1
  },
  {
   "id": "AAI-1015",
@@ -10866,10 +10866,10 @@
  {
   "id": "AAI-1277",
   "cat": "RM70",
-  "final": 58.8,
-  "peak": 70.0,
-  "consistency": 54.2,
-  "form": 52.3
+  "final": 48.3,
+  "peak": 48.6,
+  "consistency": 48.2,
+  "form": 48.1
  },
  {
   "id": "AAI-1278",
@@ -11002,10 +11002,10 @@
  {
   "id": "AAI-1375",
   "cat": "RW70",
-  "final": 65.9,
-  "peak": 71.4,
-  "consistency": 57.1,
-  "form": 69.3
+  "final": 48.6,
+  "peak": 48.5,
+  "consistency": 47.9,
+  "form": 49.3
  },
  {
   "id": "AAI-1386",
@@ -11618,10 +11618,10 @@
  {
   "id": "AAI-1925",
   "cat": "RW70",
-  "final": 78.5,
-  "peak": 89.2,
-  "consistency": 74.4,
-  "form": 72.0
+  "final": 49.6,
+  "peak": 49.6,
+  "consistency": 49.6,
+  "form": 49.6
  },
  {
   "id": "AAI-1933",
@@ -11650,10 +11650,10 @@
  {
   "id": "AAI-1957",
   "cat": "RM70",
-  "final": 65.4,
-  "peak": 64.1,
-  "consistency": 65.9,
-  "form": 66.0
+  "final": 48.7,
+  "peak": 48.2,
+  "consistency": 48.9,
+  "form": 49.0
  },
  {
   "id": "AAI-1971",
@@ -12106,10 +12106,10 @@
  {
   "id": "AAI-2432",
   "cat": "CM50",
-  "final": 48.4,
-  "peak": 48.4,
-  "consistency": 48.5,
-  "form": 48.4
+  "final": 46.9,
+  "peak": 46.7,
+  "consistency": 47.1,
+  "form": 46.9
  },
  {
   "id": "AAI-2440",
@@ -12346,10 +12346,10 @@
  {
   "id": "AAI-2689",
   "cat": "CM50",
-  "final": 59.5,
-  "peak": 64.4,
-  "consistency": 59.4,
-  "form": 54.7
+  "final": 51.0,
+  "peak": 53.6,
+  "consistency": 49.9,
+  "form": 49.5
  },
  {
   "id": "AAI-2690",
@@ -12818,10 +12818,10 @@
  {
   "id": "AAI-2954",
   "cat": "RW70",
-  "final": 47.5,
-  "peak": 47.1,
-  "consistency": 47.5,
-  "form": 47.8
+  "final": 44.6,
+  "peak": 43.9,
+  "consistency": 44.8,
+  "form": 45.1
  },
  {
   "id": "AAI-2962",
@@ -13050,10 +13050,10 @@
  {
   "id": "AAI-3136",
   "cat": "CM50",
-  "final": 67.9,
-  "peak": 71.4,
-  "consistency": 69.4,
-  "form": 62.9
+  "final": 49.3,
+  "peak": 49.3,
+  "consistency": 49.4,
+  "form": 49.0
  },
  {
   "id": "AAI-3146",
@@ -13626,10 +13626,10 @@
  {
   "id": "AAI-3514",
   "cat": "CM50",
-  "final": 88.7,
-  "peak": 100.0,
-  "consistency": 91.2,
-  "form": 75.0
+  "final": 51.2,
+  "peak": 52.2,
+  "consistency": 51.7,
+  "form": 49.6
  },
  {
   "id": "AAI-3518",
@@ -13698,10 +13698,10 @@
  {
   "id": "AAI-3549",
   "cat": "CW50",
-  "final": 71.7,
-  "peak": 72.6,
-  "consistency": 69.0,
-  "form": 73.4
+  "final": 57.1,
+  "peak": 62.9,
+  "consistency": 52.5,
+  "form": 55.8
  },
  {
   "id": "AAI-3550",
@@ -13714,10 +13714,10 @@
  {
   "id": "AAI-3556",
   "cat": "CW50",
-  "final": 60.5,
-  "peak": 68.4,
-  "consistency": 59.9,
-  "form": 53.3
+  "final": 48.5,
+  "peak": 48.9,
+  "consistency": 48.6,
+  "form": 48.1
  },
  {
   "id": "AAI-3559",
@@ -14138,10 +14138,10 @@
  {
   "id": "AAI-3881",
   "cat": "CM50",
-  "final": 72.8,
-  "peak": 79.3,
-  "consistency": 72.5,
-  "form": 66.8
+  "final": 62.8,
+  "peak": 69.6,
+  "consistency": 64.0,
+  "form": 54.6
  },
  {
   "id": "AAI-3882",
@@ -14234,10 +14234,10 @@
  {
   "id": "AAI-3917",
   "cat": "RW70",
-  "final": 62.5,
-  "peak": 59.9,
-  "consistency": 62.8,
-  "form": 64.7
+  "final": 48.3,
+  "peak": 47.5,
+  "consistency": 48.5,
+  "form": 48.8
  },
  {
   "id": "AAI-3921",
@@ -14442,10 +14442,10 @@
  {
   "id": "AAI-4068",
   "cat": "RM70",
-  "final": 48.4,
-  "peak": 48.3,
-  "consistency": 48.4,
-  "form": 48.4
+  "final": 46.1,
+  "peak": 45.7,
+  "consistency": 46.3,
+  "form": 46.4
  },
  {
   "id": "AAI-4072",
@@ -14714,10 +14714,10 @@
  {
   "id": "AAI-4247",
   "cat": "CW50",
-  "final": 66.2,
-  "peak": 66.4,
-  "consistency": 66.4,
-  "form": 65.8
+  "final": 48.9,
+  "peak": 48.7,
+  "consistency": 49.1,
+  "form": 49.0
  },
  {
   "id": "AAI-4268",
@@ -14786,10 +14786,10 @@
  {
   "id": "AAI-4357",
   "cat": "RM70",
-  "final": 55.3,
-  "peak": 54.1,
-  "consistency": 55.9,
-  "form": 56.0
+  "final": 48.0,
+  "peak": 47.6,
+  "consistency": 48.3,
+  "form": 48.3
  },
  {
   "id": "AAI-4360",
@@ -14906,10 +14906,10 @@
  {
   "id": "AAI-4431",
   "cat": "RM70",
-  "final": 48.6,
-  "peak": 48.5,
-  "consistency": 48.6,
-  "form": 48.6
+  "final": 46.3,
+  "peak": 45.9,
+  "consistency": 46.5,
+  "form": 46.6
  },
  {
   "id": "AAI-4432",
@@ -14970,10 +14970,10 @@
  {
   "id": "AAI-4471",
   "cat": "CM50",
-  "final": 43.8,
-  "peak": 43.8,
-  "consistency": 43.9,
-  "form": 43.8
+  "final": 42.4,
+  "peak": 42.3,
+  "consistency": 42.6,
+  "form": 42.4
  },
  {
   "id": "AAI-4476",
@@ -14986,10 +14986,10 @@
  {
   "id": "AAI-4477",
   "cat": "RM70",
-  "final": 48.2,
-  "peak": 48.1,
-  "consistency": 48.2,
-  "form": 48.2
+  "final": 46.0,
+  "peak": 45.5,
+  "consistency": 46.2,
+  "form": 46.2
  },
  {
   "id": "AAI-4481",
@@ -15154,10 +15154,10 @@
  {
   "id": "AAI-4748",
   "cat": "RM70",
-  "final": 56.0,
-  "peak": 49.7,
-  "consistency": 58.9,
-  "form": 59.3
+  "final": null,
+  "peak": null,
+  "consistency": null,
+  "form": null
  },
  {
   "id": "AAI-4752",
@@ -15210,10 +15210,10 @@
  {
   "id": "AAI-4787",
   "cat": "CM50",
-  "final": 62.0,
-  "peak": 61.2,
-  "consistency": 62.3,
-  "form": 62.3
+  "final": 50.7,
+  "peak": 50.0,
+  "consistency": 52.1,
+  "form": 50.0
  },
  {
   "id": "AAI-4800",
@@ -15378,18 +15378,18 @@
  {
   "id": "AAI-5014",
   "cat": "CW50",
-  "final": 39.7,
-  "peak": 39.6,
-  "consistency": 39.8,
-  "form": 39.6
+  "final": 37.9,
+  "peak": 37.7,
+  "consistency": 38.1,
+  "form": 37.9
  },
  {
   "id": "AAI-5048",
   "cat": "CM50",
-  "final": 98.7,
-  "peak": 100.0,
-  "consistency": 96.8,
-  "form": 99.3
+  "final": 61.6,
+  "peak": 69.6,
+  "consistency": 57.9,
+  "form": 57.4
  },
  {
   "id": "AAI-5057",
@@ -16282,10 +16282,10 @@
  {
   "id": "AAI-6054",
   "cat": "RW70",
-  "final": 43.8,
-  "peak": 43.5,
-  "consistency": 43.9,
-  "form": 44.1
+  "final": 41.2,
+  "peak": 40.6,
+  "consistency": 41.4,
+  "form": 41.7
  },
  {
   "id": "AAI-6057",
@@ -16738,10 +16738,10 @@
  {
   "id": "AAI-6370",
   "cat": "RM70",
-  "final": 47.3,
-  "peak": 46.9,
-  "consistency": 47.5,
-  "form": 47.6
+  "final": 49.6,
+  "peak": 49.5,
+  "consistency": 49.7,
+  "form": 49.7
  },
  {
   "id": "AAI-6371",
@@ -17090,10 +17090,10 @@
  {
   "id": "AAI-6679",
   "cat": "RW70",
-  "final": 47.7,
-  "peak": 47.4,
-  "consistency": 47.7,
-  "form": 48.0
+  "final": 44.9,
+  "peak": 44.2,
+  "consistency": 45.1,
+  "form": 45.4
  },
  {
   "id": "AAI-6701",
@@ -17186,10 +17186,10 @@
  {
   "id": "AAI-6849",
   "cat": "RM70",
-  "final": 52.9,
-  "peak": 53.2,
-  "consistency": 52.8,
-  "form": 52.6
+  "final": 47.9,
+  "peak": 47.5,
+  "consistency": 48.1,
+  "form": 48.1
  },
  {
   "id": "AAI-6865",
@@ -17394,10 +17394,10 @@
  {
   "id": "AAI-7042",
   "cat": "RW70",
-  "final": 47.6,
-  "peak": 47.3,
-  "consistency": 47.7,
-  "form": 47.9
+  "final": 44.8,
+  "peak": 44.1,
+  "consistency": 45.0,
+  "form": 45.3
  },
  {
   "id": "AAI-7056",
@@ -17498,10 +17498,10 @@
  {
   "id": "AAI-7134",
   "cat": "RM70",
-  "final": 44.8,
-  "peak": 44.4,
-  "consistency": 45.1,
-  "form": 45.1
+  "final": null,
+  "peak": null,
+  "consistency": null,
+  "form": null
  },
  {
   "id": "AAI-7137",
@@ -17706,10 +17706,10 @@
  {
   "id": "AAI-7339",
   "cat": "RM70",
-  "final": 49.8,
-  "peak": 49.7,
-  "consistency": 49.8,
-  "form": 49.8
+  "final": 47.5,
+  "peak": 47.0,
+  "consistency": 47.7,
+  "form": 47.8
  },
  {
   "id": "AAI-7340",
@@ -18666,10 +18666,10 @@
  {
   "id": "AAI-8352",
   "cat": "CM50",
-  "final": 91.0,
-  "peak": 97.2,
-  "consistency": 79.1,
-  "form": 96.8
+  "final": 82.9,
+  "peak": 93.8,
+  "consistency": 69.8,
+  "form": 85.0
  },
  {
   "id": "AAI-8366",
@@ -18778,10 +18778,10 @@
  {
   "id": "AAI-8478",
   "cat": "RM70",
-  "final": 78.8,
-  "peak": 82.5,
-  "consistency": 76.3,
-  "form": 77.6
+  "final": 49.5,
+  "peak": 49.2,
+  "consistency": 49.6,
+  "form": 49.7
  },
  {
   "id": "AAI-8480",
@@ -18850,10 +18850,10 @@
  {
   "id": "AAI-8523",
   "cat": "CW50",
-  "final": 60.1,
-  "peak": 55.5,
-  "consistency": 61.4,
-  "form": 63.5
+  "final": 48.9,
+  "peak": 48.8,
+  "consistency": 49.0,
+  "form": 48.8
  },
  {
   "id": "AAI-8526",
@@ -19066,10 +19066,10 @@
  {
   "id": "AAI-8675",
   "cat": "RW70",
-  "final": 38.3,
-  "peak": 37.8,
-  "consistency": 38.5,
-  "form": 38.8
+  "final": null,
+  "peak": null,
+  "consistency": null,
+  "form": null
  },
  {
   "id": "AAI-8680",
@@ -19122,10 +19122,10 @@
  {
   "id": "AAI-8709",
   "cat": "CM50",
-  "final": 48.8,
-  "peak": 48.7,
-  "consistency": 48.8,
-  "form": 48.7
+  "final": 47.2,
+  "peak": 47.0,
+  "consistency": 47.4,
+  "form": 47.2
  },
  {
   "id": "AAI-8716",
@@ -19258,10 +19258,10 @@
  {
   "id": "AAI-8791",
   "cat": "CM50",
-  "final": 49.3,
-  "peak": 49.2,
-  "consistency": 49.4,
-  "form": 49.2
+  "final": 47.7,
+  "peak": 47.5,
+  "consistency": 47.9,
+  "form": 47.7
  },
  {
   "id": "AAI-8795",
@@ -19322,10 +19322,10 @@
  {
   "id": "AAI-8854",
   "cat": "RM70",
-  "final": 49.3,
-  "peak": 49.2,
-  "consistency": 49.3,
-  "form": 49.3
+  "final": 47.0,
+  "peak": 46.6,
+  "consistency": 47.2,
+  "form": 47.3
  },
  {
   "id": "AAI-8858",
@@ -20298,10 +20298,10 @@
  {
   "id": "AAI-9677",
   "cat": "CM50",
-  "final": 69.6,
-  "peak": 75.9,
-  "consistency": 67.7,
-  "form": 65.4
+  "final": 49.3,
+  "peak": 49.5,
+  "consistency": 49.3,
+  "form": 49.2
  },
  {
   "id": "AAI-9682",
@@ -20530,10 +20530,10 @@
  {
   "id": "AAI-9867",
   "cat": "CW50",
-  "final": 84.5,
-  "peak": 100.0,
-  "consistency": 83.1,
-  "form": 70.5
+  "final": 52.5,
+  "peak": 58.0,
+  "consistency": 50.1,
+  "form": 49.3
  },
  {
   "id": "AAI-9874",

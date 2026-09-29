@@ -223,9 +223,14 @@ class PerformancePipeline:
         dob = profile.dob if profile else None
         age = compute_age(dob, self._today)
         level_fallback = _most_common(s.level for s in ordered)
-        category = age_category(age, level_fallback)
-        if age is None and category is not None:
+        category = age_category(dob, self._today, level_fallback)
+        if dob is None and category is not None:
             notes.append(f"no date of birth; category inferred from {level_fallback} entries")
+        elif dob is None:
+            notes.append(
+                f"no date of birth, and a {level_fallback or 'Senior'} entry places no "
+                "ceiling on age; no category and so no rating"
+            )
 
         gender = (profile.gender if profile and profile.gender else "") or _most_common(
             s.gender for s in ordered if s.gender

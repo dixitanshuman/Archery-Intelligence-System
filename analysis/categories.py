@@ -9,10 +9,10 @@ junior event appears in both workbooks, each time with only the scores shot at
 that distance. Averaging the two together would produce a number that describes
 no real round.
 
-**The athlete's category** is their age category, taken from date of birth as at
-the run date - a twenty-year-old is ``U-21``. This matches the sample output,
-where an athlete who entered both the Senior and Junior sections of the same
-tournament is still shown as ``U-21``.
+**The athlete's category** is their age category by World Archery's calendar-year
+rule: fixed for the whole year and changing on 1 January, not on a birthday. An
+archer who entered both the Senior and Junior sections of the same tournament is
+still shown by their own category.
 
 **Which benchmark row to compare against** is *not* simply that age category,
 because a benchmark is only meaningful against scores shot over the same
@@ -54,11 +54,14 @@ U21: Final = "U-21"
 SENIOR_CATEGORY: Final = "21 or above"
 
 #: Age category implied by each competition level, used only when an athlete has
-#: no date of birth on file.
+#: no date of birth on file. These are **ceilings, not equalities**: an archer
+#: may enter any event at or above their own level, so a Sub Junior entry proves
+#: the archer is U-18 while a Senior entry proves nothing at all. Reading a
+#: Senior entry as "21 or above" is how a sixteen-year-old ends up measured
+#: against senior world anchors.
 LEVEL_TO_CATEGORY: Final[dict[str, str]] = {
     "Sub Junior": U18,
     "Junior": U21,
-    "Senior": SENIOR_CATEGORY,
 }
 
 
@@ -87,18 +90,29 @@ DISTANCE_GROUPS: Final[tuple[DistanceGroup, ...]] = (
 )
 
 
-def age_category(age: int | None, fallback_level: str | None = None) -> str | None:
-    """The athlete's own age category.
+def age_category(
+    dob: date | None, today: date, fallback_level: str | None = None
+) -> str | None:
+    """The athlete's own age category, by World Archery's calendar-year rule.
 
-    Uses completed years at the run date, matching the sample output. Where no
-    date of birth is on file, the level the athlete actually competed at stands
-    in - a weaker signal, so the caller records which was used.
+    An archer may shoot U-18 "up to and in the year of their 17th birthday" and
+    U-21 "up to and in the year of their 20th" (Book 2, article 4.2), so the
+    category is fixed for a whole calendar year and changes on 1 January rather
+    than on a birthday. An archer born in November 2005 is therefore a senior
+    from 1 January 2026, four months before turning 21.
+
+    The *age* reported elsewhere is unaffected: it stays the true completed age,
+    so a card reading "age 20, Senior" is correct rather than inconsistent.
+
+    Where no date of birth is on file the level the athlete entered stands in,
+    but only as a ceiling - see :data:`LEVEL_TO_CATEGORY`.
     """
-    if age is None:
+    if dob is None:
         return LEVEL_TO_CATEGORY.get(fallback_level or "")
-    if age < 18:
+    reached = today.year - dob.year
+    if reached <= 17:
         return U18
-    if age < 21:
+    if reached <= 20:
         return U21
     return SENIOR_CATEGORY
 

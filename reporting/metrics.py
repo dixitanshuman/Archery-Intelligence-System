@@ -374,7 +374,7 @@ def analyse_entry(
     scores_newest_first = [s.score for s in ordered]
 
     age = member.age_on(today)
-    category = age_category(age, entry.level)
+    category = age_category(member.profile.dob, today, entry.level)
     bench_category = benchmark_category(category, group) if group and category else None
     gender = member.profile.gender or entry.gender
     label = (

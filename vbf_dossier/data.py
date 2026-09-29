@@ -25,7 +25,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field, replace
 from datetime import date
 
-from analysis.categories import age_category, compute_age
+from analysis.categories import age_category
 from analysis.sources import VBF_PROFILE_SPEC, read_sheet, resolve_sources
 from archery_intel.analytics.metrics import CategoryProfile, Round, build_profile
 from archery_intel.analytics.talent import TalentScore, score_talent
@@ -503,15 +503,17 @@ def _rating_category(dob: date | None, roster_age: int | None, age_level: str,
     The rating counts a different number of scores for a senior than for an
     under-18, so the category has to be the athlete's, not the section a
     particular round was shot in: a junior who has just turned 21 is rated as a
-    senior on every page, exactly as the workbooks rate them. Completed years at
-    *today* come from the date of birth; the roster's own age stands in only
-    when there is none, and the section the rounds were shot in only when the
-    age is unknown altogether.
+    senior on every page, exactly as the workbooks rate them. The category follows
+    World Archery's calendar-year rule (see :func:`analysis.categories.age_category`),
+    read from the date of birth. The roster's own age stands in only when there is
+    no date of birth: it fixes the year of birth as ``today.year - roster_age``,
+    which is all the calendar rule needs, and it can be a year out for an archer
+    whose birthday has not yet come round. The section the rounds were shot in
+    stands in only when the age is unknown altogether, and then only as a ceiling.
     """
-    age = compute_age(dob, today)
-    if age is None:
-        age = roster_age
-    return age_category(age, age_level)
+    if dob is None and roster_age is not None:
+        dob = date(today.year - roster_age, 1, 1)
+    return age_category(dob, today, age_level)
 
 
 def _segment_blocks(rounds: list[Round], code: str | None,

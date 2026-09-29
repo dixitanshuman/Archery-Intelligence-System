@@ -50,6 +50,16 @@ def test_header():
     assert doc["world_rank"]["rank"] == 4 and doc["vbf"] is False and doc["provisional_id"] is False
 
 
+def test_the_card_shows_the_true_age_beside_the_calendar_year_category():
+    # Born 15 Nov 2005, TODAY is 23 Sep 2026: still 20, yet Senior since 1 January.
+    person = Person(aai_id="AAI-1", name="Late Birthday", state="Delhi", gender="Male",
+                    date_of_birth=date(2005, 11, 15), provisional=False)
+    doc = build_archer_document(
+        person, [], [], [], ratings={}, world_rank=None, lines=world_lines([]),
+        medals={"gold": 0, "silver": 0, "bronze": 0}, vbf=False, today=TODAY)
+    assert doc["age"] == 20 and doc["age_category"] == "Senior"
+
+
 def test_rated_category_first_with_its_world_lines():
     doc = build()
     assert [c["key"] for c in doc["categories"]] == ["RM70", "CM50"]
