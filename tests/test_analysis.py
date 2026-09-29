@@ -784,3 +784,72 @@ class TestConsistency:
         assert compute_metrics(ten, None, category=SENIOR_CATEGORY, model=V1).consistency == (
             pytest.approx(sum(ten) / 10)
         )
+
+
+class TestForm:
+    """The best few rounds of the last twelve months, and nothing older."""
+
+    TODAY = date(2026, 9, 29)
+
+    @staticmethod
+    def _form(scores, days, category=SENIOR_CATEGORY):
+        from analysis.scoring import V2, compute_metrics
+
+        return compute_metrics(
+            scores, None, days_newest_first=days, category=category,
+            today=TestForm.TODAY, model=V2,
+        ).form
+
+    def test_a_score_364_days_old_counts(self):
+        day = self.TODAY - timedelta(days=364)
+        assert self._form([650.0], [day]) == pytest.approx(650.0)
+
+    def test_a_score_366_days_old_does_not(self):
+        day = self.TODAY - timedelta(days=366)
+        assert self._form([650.0], [day]) is None
+
+    def test_exactly_365_days_old_counts(self):
+        day = self.TODAY - timedelta(days=365)
+        assert self._form([650.0], [day]) == pytest.approx(650.0)
+
+    def test_the_best_four_are_taken_not_the_latest_four(self):
+        scores = [600.0, 610.0, 690.0, 680.0, 670.0, 660.0]
+        days = [self.TODAY - timedelta(days=30 * i) for i in range(6)]
+        assert self._form(scores, days) == pytest.approx((690 + 680 + 670 + 660) / 4)
+
+    def test_an_under_18_takes_their_best_three(self):
+        scores = [600.0, 690.0, 680.0, 670.0]
+        days = [self.TODAY - timedelta(days=30 * i) for i in range(4)]
+        assert self._form(scores, days, U18) == pytest.approx((690 + 680 + 670) / 3)
+
+    def test_older_scores_are_excluded_before_the_best_are_chosen(self):
+        # The 700 is out of the window, so it must not become the form score.
+        scores = [640.0, 650.0, 700.0]
+        days = [
+            self.TODAY - timedelta(days=10),
+            self.TODAY - timedelta(days=20),
+            self.TODAY - timedelta(days=500),
+        ]
+        assert self._form(scores, days) == pytest.approx(645.0)
+
+    def test_nothing_in_the_window_is_none(self):
+        days = [self.TODAY - timedelta(days=400), self.TODAY - timedelta(days=500)]
+        assert self._form([650.0, 660.0], days) is None
+
+    def test_without_days_it_falls_back_to_a_count(self):
+        from analysis.scoring import V2, compute_metrics
+
+        scores = [600.0, 690.0, 680.0, 670.0, 660.0]
+        metrics = compute_metrics(scores, None, category=SENIOR_CATEGORY, model=V2)
+        assert metrics.form == pytest.approx((690 + 680 + 670 + 660) / 4)
+
+    def test_v1_takes_the_latest_four_with_no_window(self):
+        from analysis.scoring import V1, compute_metrics
+
+        scores = [600.0, 610.0, 690.0, 680.0, 670.0, 660.0]
+        days = [self.TODAY - timedelta(days=200 * i) for i in range(6)]
+        metrics = compute_metrics(
+            scores, None, days_newest_first=days, category=SENIOR_CATEGORY,
+            today=self.TODAY, model=V1,
+        )
+        assert metrics.form == pytest.approx((600 + 610 + 690 + 680) / 4)

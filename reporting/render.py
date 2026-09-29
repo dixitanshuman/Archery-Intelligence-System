@@ -988,7 +988,7 @@ def _entry_section(entry: EntryAnalysis) -> str:
     tiles = [
         ("Current score", f"{entry.current_score:.0f}", f"{entry.rounds} round(s) averaged"),
         ("Peak", _num(metrics.peak if metrics else None), f"best {charts.rules_best(entry.category)}"),
-        ("Form", _num(metrics.form if metrics else None), f"latest {charts.rules_latest(entry.category)}"),
+        ("Form", _num(metrics.form if metrics else None), charts.form_rule(entry.category)),
         ("Consistency", _num(metrics.consistency if metrics else None), f"{entry.competition_count} comps"),
         (
             "Best in last 2 years",
@@ -1453,7 +1453,7 @@ def _appendix(
       <tr><td class="strong">Two-year average</td><td>The same over {rules.TWO_YEAR_DAYS} days.</td></tr>
       <tr><td class="strong">Season average</td><td>Mean within an archery season, which runs 1 April to 31 March.</td></tr>
       <tr><td class="strong">Peak score</td><td>Mean of the athlete's best prior scores at this distance: {charts.rule_by_category('peak')}.</td></tr>
-      <tr><td class="strong">Form score</td><td>Mean of the athlete's latest prior scores by competition date: {charts.rule_by_category('form')}.</td></tr>
+      <tr><td class="strong">Form score</td><td>Mean of the athlete's prior scores by competition date: {charts.form_rule_by_category()}.</td></tr>
       <tr><td class="strong">Consistency score</td><td>Mean of every prior score at this distance.</td></tr>
       <tr><td class="strong">Personal best</td><td>Highest prior score at this distance.</td></tr>
       <tr><td class="strong">Rank</td><td>Position on total score out of 720 within the same event, age section and gender, over the entire field. Equal scores share a position, marked &ldquo;=&rdquo;.</td></tr>
@@ -1609,8 +1609,8 @@ def _closing_page(
     &ldquo;=&rdquo;.</p>
 
     <p><strong>Peak / Form / Consistency.</strong> Mean of the best prior scores
-    ({charts.rule_by_category('peak')}), the latest prior scores by date
-    ({charts.rule_by_category('form')}), and all of them. Identical to the definitions in the project's
+    ({charts.rule_by_category('peak')}), the scores Form takes
+    ({charts.form_rule_by_category()}), and all of them. Identical to the definitions in the project's
     performance workbooks, so the two reconcile.</p>
 
     <p><strong>Season.</strong> 1 April to 31 March. One-year and two-year
@@ -1769,8 +1769,8 @@ def _athlete_method(document: CompetitionDocument, generated: datetime) -> str:
   counts that break ties.</p>
 
   <p><strong>Peak / Form / Consistency.</strong> Mean of the best prior scores
-  ({charts.rule_by_category('peak')}), the latest prior scores by date
-  ({charts.rule_by_category('form')}), and all of them &mdash; the same definitions the project's performance workbooks
+  ({charts.rule_by_category('peak')}), the scores Form takes
+  ({charts.form_rule_by_category()}), and all of them &mdash; the same definitions the project's performance workbooks
   use. Seasons run 1 April to 31 March.</p>
 
   <p><strong>Exclusions.</strong> This competition is excluded from the athlete's own

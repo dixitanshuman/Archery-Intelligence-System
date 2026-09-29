@@ -448,6 +448,21 @@ def test_the_rule_wording_is_read_from_the_model(monkeypatch):
     assert rule_by_category("peak") == "4"  # v1: one count for everybody
 
 
+def test_the_form_wording_follows_the_model(monkeypatch):
+    import analysis.scoring as scoring
+    from reporting.charts import form_rule, form_rule_by_category
+
+    assert form_rule() == "best 4 of the last 12 months"
+    assert form_rule(U18) == "best 3 of the last 12 months"
+    assert form_rule_by_category() == (
+        "best 4 for a senior and under-21, 3 for under-18 of the last 12 months"
+    )
+
+    monkeypatch.setattr(scoring, "current_model", lambda: scoring.V1)
+    assert form_rule() == "latest 4"  # v1: no window, and the most recent scores
+    assert form_rule_by_category() == "latest 4"
+
+
 def test_personal_best_is_detected_and_excludes_the_current_result():
     analysis = _analyse([(date(2026, 6, 1), 660.0)], current=670.0)
     assert analysis.personal_best == 660.0

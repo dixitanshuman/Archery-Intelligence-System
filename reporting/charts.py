@@ -459,7 +459,7 @@ def measures_chart(entry: EntryAnalysis) -> str:
             plot_left,
             height - 6,
             f"Peak = best {rules_best(entry.category)} · "
-            f"Form = latest {rules_latest(entry.category)} · "
+            f"Form = {form_rule(entry.category)} · "
             f"Consistency = all {entry.competition_count} prior result(s)",
             size=8.6,
             fill=PALETTE.MUTED,
@@ -476,10 +476,43 @@ def rules_best(category: str | None = None) -> int:
 
 
 def rules_latest(category: str | None = None) -> int:
-    """How many of the latest scores Form averages, for *category* (senior if none)."""
+    """How many scores Form averages, for *category* (senior if none)."""
     from analysis.scoring import current_model
 
     return current_model().form_for(category)
+
+
+def _form_kind_and_window() -> tuple[str, str]:
+    """Form's selection ("best" or "latest") and its window wording, from the model.
+
+    v2 takes the best scores of a rolling window; v1 took the latest with no
+    window. Reading both from the model keeps the prose true under either.
+    """
+    from analysis.scoring import current_model
+
+    model = current_model()
+    days = model.form_window_days
+    if days is None:
+        return model.form_selects, ""
+    months = round(days / 30.44)
+    span = f"{months} months" if abs(days - months * 30.44) < 6 else f"{days} days"
+    return model.form_selects, f" of the last {span}"
+
+
+def form_rule(category: str | None = None) -> str:
+    """Form's rule for one athlete, e.g. ``best 4 of the last 12 months``."""
+    kind, window = _form_kind_and_window()
+    return f"{kind} {rules_latest(category)}{window}"
+
+
+def form_rule_by_category() -> str:
+    """Form's rule for a mixed squad, e.g. ``best 4 for a senior ... of the last 12 months``.
+
+    Wording follows the model, like :func:`rule_by_category`, so the page states
+    what the arithmetic does.
+    """
+    kind, window = _form_kind_and_window()
+    return f"{kind} {rule_by_category('form')}{window}"
 
 
 def rule_by_category(measure: str) -> str:

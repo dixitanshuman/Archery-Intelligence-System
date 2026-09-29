@@ -68,7 +68,7 @@ anchor; the benefit is that the bottom of the field remains ranked at all.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from statistics import fmean
 from types import MappingProxyType
 from typing import Iterable, Mapping, Sequence
@@ -361,6 +361,25 @@ def _trimmed(
     return fmean(kept)
 
 
+def _form_scores(
+    scores_newest_first: Sequence[float],
+    days_newest_first: Sequence[date] | None,
+    model: RatingModel,
+    today: date | None,
+) -> list[float]:
+    """The scores Form is allowed to see.
+
+    v2 caps Form at a rolling window, so the measure answers "how good are they
+    now" without a coach having to ask how old the numbers are. The window needs
+    both the competition days and a run date; given neither, the measure falls
+    back to a count, which is what it was before v2 and what v1 still asks for.
+    """
+    if model.form_window_days is None or days_newest_first is None or today is None:
+        return list(scores_newest_first)
+    cutoff = today - timedelta(days=model.form_window_days)
+    return [s for s, day in zip(scores_newest_first, days_newest_first) if day >= cutoff]
+
+
 def compute_metrics(
     scores_newest_first: Sequence[float],
     row: BenchmarkRow | None = None,
@@ -387,11 +406,18 @@ def compute_metrics(
         return PerformanceMetrics(None, None, None, None, None, None, 0)
 
     best = sorted(scores_newest_first, reverse=True)[: model.peak_for(category)]
-    latest = list(scores_newest_first)[: model.form_for(category)]
 
     peak = fmean(best)
     consistency = _trimmed(scores_newest_first, model, category)
-    form = fmean(latest)
+
+    window = _form_scores(scores_newest_first, days_newest_first, model, today)
+    form_n = model.form_for(category)
+    if not window:
+        form = None
+    elif model.form_selects == "best":
+        form = fmean(sorted(window, reverse=True)[:form_n])
+    else:
+        form = fmean(window[:form_n])
 
     return PerformanceMetrics(
         peak=peak,
