@@ -84,7 +84,7 @@ export function PlayerCards() {
         : <ul className="pcards">{chosen.map((c) => <PlayerCard key={c.id} c={c} onRemove={() => remove(c.id)} />)}</ul>}
       <p className="sub pc-key">
         <span className="pk gold" />World #3 level (90+) <span className="pk silver" />World #8 (75+) <span className="pk bronze" />World #32 (50+)
-        <span className="pk iron" />Below · POT AVG FRM: the rating's points · BST: best score, 12 months · ARW: qualification arrow average · WIN: eliminations won
+        <span className="pk iron" />Below · PEK CON FRM: the rating's points · BST: best score, 12 months · ARW: qualification arrow average · WIN: eliminations won
       </p>
     </>
   );
