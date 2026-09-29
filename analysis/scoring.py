@@ -325,20 +325,39 @@ class PerformanceMetrics:
     consistency_points: float | None
     form_points: float | None
     competition_count: int
+    #: The model these were computed under. ``None`` means the selected one.
+    model: RatingModel | None = None
+
+    def _present(self) -> list[tuple[str, float]]:
+        pairs = (
+            ("peak", self.peak_points),
+            ("consistency", self.consistency_points),
+            ("form", self.form_points),
+        )
+        return [(name, value) for name, value in pairs if value is not None]
+
+    @property
+    def coverage(self) -> float:
+        """Share of the model's weight that could actually be computed, 0-1."""
+        weights = (self.model or current_model()).weights
+        return sum(weights[name] for name, _ in self._present())
 
     @property
     def final_points(self) -> float | None:
-        """Equal-weight mean of the three point scores.
+        """The weighted blend of the measures that exist.
 
-        Every available measure counts once. All three are present whenever the
-        athlete has at least one score, so in practice this is the mean of three.
+        Missing measures are renormalised, never defaulted. Substituting a
+        neutral value for an absent Consistency would rate an archer with four
+        rounds as averagely reliable, which is an opinion the data does not
+        support - and on this corpus it would be an opinion held about three
+        archers in five.
         """
-        available = [
-            p
-            for p in (self.peak_points, self.consistency_points, self.form_points)
-            if p is not None
-        ]
-        return fmean(available) if available else None
+        present = self._present()
+        if not present:
+            return None
+        weights = (self.model or current_model()).weights
+        total = sum(weights[name] for name, _ in present)
+        return sum(value * weights[name] for name, value in present) / total
 
 
 def _trimmed(
@@ -409,7 +428,7 @@ def compute_metrics(
     """
     model = model or current_model()
     if not scores_newest_first:
-        return PerformanceMetrics(None, None, None, None, None, None, 0)
+        return PerformanceMetrics(None, None, None, None, None, None, 0, model=model)
 
     best = sorted(scores_newest_first, reverse=True)[: model.peak_for(category)]
 
@@ -433,6 +452,7 @@ def compute_metrics(
         consistency_points=score_to_points(consistency, row) if row else None,
         form_points=score_to_points(form, row) if row else None,
         competition_count=len(scores_newest_first),
+        model=model,
     )
 
 

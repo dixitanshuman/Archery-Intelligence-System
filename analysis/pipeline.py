@@ -301,6 +301,7 @@ def _metrics_for(
         consistency_points=score_to_points(base.consistency, rows["A"]) if "A" in rows else None,
         form_points=score_to_points(base.form, rows["F"]) if "F" in rows else None,
         competition_count=base.competition_count,
+        model=base.model,
     )
 
 

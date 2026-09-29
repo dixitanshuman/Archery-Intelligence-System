@@ -162,14 +162,74 @@ def test_fewer_than_four_competitions_uses_every_score():
     assert metrics.peak == metrics.consistency == metrics.form == pytest.approx(650.0)
 
 
-def test_final_points_is_the_equal_weight_mean():
-    from analysis.scoring import V1
+def test_final_points_is_the_weighted_blend():
+    from analysis.scoring import V2
 
-    # Pinned to v1: v2 has no Consistency for a single score and weights unequally.
-    metrics = compute_metrics([680.0], _row_map(), model=V1)
+    metrics = compute_metrics([680.0], _row_map(), category=SENIOR_CATEGORY, model=V2)
+    # One score: Consistency is absent below four, so Peak and Form carry it.
+    assert metrics.consistency_points is None
     assert metrics.final_points == pytest.approx(
-        (metrics.peak_points + metrics.consistency_points + metrics.form_points) / 3
+        (metrics.peak_points * 0.35 + metrics.form_points * 0.40) / 0.75
     )
+
+
+class TestFinalPoints:
+    """A weighted blend, renormalised over what could be computed."""
+
+    @staticmethod
+    def _metrics(peak, consistency, form):
+        from analysis.scoring import V2, PerformanceMetrics
+
+        return PerformanceMetrics(
+            peak=None, consistency=None, form=None,
+            peak_points=peak, consistency_points=consistency, form_points=form,
+            competition_count=5, model=V2,
+        )
+
+    def test_all_three_present(self):
+        m = self._metrics(80.0, 60.0, 70.0)
+        assert m.final_points == pytest.approx(80 * 0.35 + 60 * 0.25 + 70 * 0.40)
+        assert m.coverage == pytest.approx(1.0)
+
+    def test_consistency_absent_renormalises_over_the_rest(self):
+        m = self._metrics(80.0, None, 70.0)
+        assert m.final_points == pytest.approx((80 * 0.35 + 70 * 0.40) / 0.75)
+        assert m.coverage == pytest.approx(0.75)
+
+    def test_form_absent_renormalises_over_the_rest(self):
+        m = self._metrics(80.0, 60.0, None)
+        assert m.final_points == pytest.approx((80 * 0.35 + 60 * 0.25) / 0.60)
+        assert m.coverage == pytest.approx(0.60)
+
+    def test_a_missing_measure_is_never_defaulted_to_a_neutral_value(self):
+        # Peak alone must read as Peak, not as Peak blended with an invented 50.
+        m = self._metrics(80.0, None, None)
+        assert m.final_points == pytest.approx(80.0)
+        assert m.coverage == pytest.approx(0.35)
+
+    def test_nothing_present_is_none(self):
+        m = self._metrics(None, None, None)
+        assert m.final_points is None
+        assert m.coverage == pytest.approx(0.0)
+
+    def test_v1_is_still_the_equal_weight_mean(self):
+        from analysis.scoring import V1, PerformanceMetrics
+
+        m = PerformanceMetrics(
+            peak=None, consistency=None, form=None,
+            peak_points=90.0, consistency_points=60.0, form_points=30.0,
+            competition_count=5, model=V1,
+        )
+        assert m.final_points == pytest.approx(60.0)
+
+    def test_compute_metrics_stamps_the_model_it_used(self):
+        # Without the stamp a later reader falls back to the *selected* model
+        # and would weight v1 numbers as v2 if the selection changed in between.
+        from analysis.scoring import V1, V2
+
+        assert compute_metrics([680.0], _row(), category=SENIOR_CATEGORY, model=V1).model is V1
+        assert compute_metrics([680.0], _row(), category=SENIOR_CATEGORY, model=V2).model is V2
+        assert compute_metrics([], None, model=V1).model is V1
 
 
 def _row_map():
