@@ -494,7 +494,7 @@ def _form_kind_and_window() -> tuple[str, str]:
     days = model.form_window_days
     if days is None:
         return model.form_selects, ""
-    return model.form_selects, f" of the last {_window_span(days)}"
+    return model.form_selects, f" in the last {_window_span(days)}"
 
 
 def _window_span(days: int) -> str:
@@ -514,13 +514,13 @@ def form_absent_note() -> str:
 
 
 def form_rule(category: str | None = None) -> str:
-    """Form's rule for one athlete, e.g. ``best 4 of the last 12 months``."""
+    """Form's rule for one athlete, e.g. ``best 4 in the last 12 months``."""
     kind, window = _form_kind_and_window()
     return f"{kind} {rules_latest(category)}{window}"
 
 
 def form_rule_by_category() -> str:
-    """Form's rule for a mixed squad, e.g. ``best 4 for a senior ... of the last 12 months``.
+    """Form's rule for a mixed squad, e.g. ``best 4 for a senior ... in the last 12 months``.
 
     Wording follows the model, like :func:`rule_by_category`, so the page states
     what the arithmetic does.

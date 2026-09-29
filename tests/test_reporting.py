@@ -452,10 +452,10 @@ def test_the_form_wording_follows_the_model(monkeypatch):
     import analysis.scoring as scoring
     from reporting.charts import form_rule, form_rule_by_category
 
-    assert form_rule() == "best 4 of the last 12 months"
-    assert form_rule(U18) == "best 3 of the last 12 months"
+    assert form_rule() == "best 4 in the last 12 months"
+    assert form_rule(U18) == "best 3 in the last 12 months"
     assert form_rule_by_category() == (
-        "best 4 for a senior and under-21, 3 for under-18 of the last 12 months"
+        "best 4 for a senior and under-21, 3 for under-18 in the last 12 months"
     )
 
     monkeypatch.setattr(scoring, "current_model", lambda: scoring.V1)
@@ -498,7 +498,7 @@ def test_the_method_note_states_the_trim_and_the_form_window_under_v2(monkeypatc
     document = SimpleNamespace(display_name="d.pdf", page_count=1)
     html = _athlete_method(document, datetime(2026, 9, 29))
     assert "highest and lowest 10% are dropped" in html
-    assert "best 4 for a senior and under-21, 3 for under-18 of the last 12 months" in html
+    assert "best 4 for a senior and under-21, 3 for under-18 in the last 12 months" in html
     assert "and all of them" not in html
 
     monkeypatch.setattr(scoring, "current_model", lambda: scoring.V1)
@@ -528,6 +528,19 @@ def test_an_absent_consistency_reads_as_a_dash_not_a_zero():
     assert "blank below 4" in chart
 
 
+def test_the_form_phrase_is_not_half_translated_in_the_korean_edition():
+    """`best N of` is a catalogue pattern; the Form phrase must not match it.
+
+    A half-translated phrase ("top 4 the last 12 months") is worse than plain
+    English, so the wording says "in", which the pattern does not touch.
+    """
+    from reporting.charts import form_rule
+    from reporting.i18n import localise
+
+    html = f'<html lang="en"><body><div class="sub">{form_rule()}</div></body></html>'
+    assert f'<div class="sub">{form_rule()}</div>' in localise(html, "ko")
+
+
 def test_an_absent_form_says_why_on_its_tile():
     """Nothing in the last twelve months: Form is blank and the tile says so."""
     from reporting.render import _entry_section
@@ -541,7 +554,7 @@ def test_an_absent_form_says_why_on_its_tile():
         '<div class="label">Form</div><div class="value">&ndash;</div>'
         '<div class="sub">no result in 12 months</div>'
     ) in html
-    assert ">best 4 of the last 12 months<" not in html
+    assert ">best 4 in the last 12 months<" not in html
 
 
 def test_the_insight_text_names_the_measures_as_they_are_computed():
@@ -553,7 +566,7 @@ def test_the_insight_text_names_the_measures_as_they_are_computed():
         for i in (_rule_versus_form(entry), _rule_below_average(entry))
         if i
     )
-    assert "best 4 of the last 12 months" in text
+    assert "best 4 in the last 12 months" in text
     assert "four most recent" not in text
     assert "career average" not in text and "historical average" not in text
     assert "Consistency score" in text
