@@ -3,10 +3,10 @@
 Read from the squad's archer documents, in the six squad events only; nothing is
 recomputed. Two lists:
 
-* **Needs attention** - form well below their own average (the rating's Form points
+* **Needs attention** - form well below their Consistency (the rating's Form points
   against its Consistency points), and anyone who has not competed for a long while.
 * **Good news** - a personal best in the last weeks, a rating just short of the next
-  world level, and form well above their average.
+  world level, and form well above their Consistency.
 """
 
 from __future__ import annotations

@@ -10,11 +10,11 @@ function Item({ w }: { w: WatchItem }) {
   const where = w.label ? <span className="muted"> · {w.label}</span> : null;
   let text;
   switch (w.kind) {
-    case "dipping": text = <>form <b>{fmtGap(w.rise)}</b> against their own average</>; break;
+    case "dipping": text = <>form <b>{fmtGap(w.rise)}</b> against their Consistency</>; break;
     case "inactive": text = <>no competition for <b>{w.days}</b> days, since {fmtDate(w.last!)}</>; break;
     case "pb": text = <>personal best <b>{fmtScore(w.score)}</b> at {w.competition}, {fmtDate(w.day!)}</>; break;
     case "near_level": text = <><b>{fmtScore(w.short)}</b> short of {w.level_label} level (rating {fmtScore(w.rating)})</>; break;
-    case "in_form": text = <>form <b>{fmtGap(w.rise)}</b> against their own average</>; break;
+    case "in_form": text = <>form <b>{fmtGap(w.rise)}</b> against their Consistency</>; break;
   }
   return (
     <li className={`watch-item ${w.kind}`}>
@@ -40,7 +40,7 @@ export function WatchList({ watch }: { watch: Watch }) {
           : <ul className="watch-list">{watch.good.map((w, i) => <Item key={`${w.kind}:${w.id}:${w.category}:${i}`} w={w} />)}</ul>}
       </div>
       <p className="sub watch-key">
-        ▼ form {fmtGap(t.dip)} or lower against their average · ⏸ no competition in {t.inactive_days}+ days · ★ personal best in
+        ▼ form {fmtGap(t.dip)} or lower against their Consistency · ⏸ no competition in {t.inactive_days}+ days · ★ personal best in
         the last {t.pb_days} days · ◎ within {t.near} of the next world level · ▲ form {fmtGap(t.in_form)} or more<Info id="watch" />
       </p>
     </div>
