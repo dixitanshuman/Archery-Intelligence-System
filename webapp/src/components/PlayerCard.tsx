@@ -89,9 +89,9 @@ export function PlayerCard({ c, onRemove }: { c: PlayerCardRow; onRemove?: () =>
   const stats: [string, string, string][] = [
     [fmtScore(c.peak), "PEK", "Peak points: their best scores against the world benchmark"],
     [fmtScore(c.best), "BST", "Best score, last 12 months"],
-    [fmtScore(c.consistency), "CON", "Consistency points: a trimmed average of their scores"],
+    [fmtScore(c.consistency), "CON", "Consistency points: how their typical scores compare with the world benchmark"],
     [fmtArrow(c.arrow), "ARW", "Qualification arrow average, last 12 months"],
-    [fmtScore(c.form), "FRM", "Form points: their best recent scores"],
+    [fmtScore(c.form), "FRM", "Form points: how their recent scores compare with the world benchmark"],
     [c.win !== null ? `${fmtPct(c.win)}%` : DASH, "WIN", "Elimination matches won"],
   ];
   return (

@@ -4,7 +4,10 @@ import { FILTER_LABELS } from "../../netlify/lib/filters";
 import { useDoc } from "../lib/api";
 import { fmtGap, fmtScore } from "../lib/format";
 import { METHOD_GROUPS, methodTitle, ratingConstants, type MethodId } from "../lib/method";
-import type { MethodDoc, PerCategory } from "../types";
+import {
+  absenceProse, blendProse, consistencyProse, formProse, peakProse, recentVersusForm, tailProse,
+} from "../lib/ratingProse";
+import type { MethodDoc } from "../types";
 
 function Section({ id, target, where, children }: { id: MethodId; target: string; where?: string; children: ReactNode }) {
   return (
@@ -21,9 +24,6 @@ function See({ id, children }: { id: MethodId; children: ReactNode }) {
 }
 
 const LINE_ORDER = ["World #1", "#3", "#8", "#32"];
-
-/** "8 for a senior, 6 at under-21 and 4 at under-18": a per-category number in words. */
-const perCategory = (p: PerCategory) => `${p.senior} for a senior, ${p.u21} at under-21 and ${p.u18} at under-18`;
 
 export function Method() {
   const { data, error, loading } = useDoc<MethodDoc>("page", "method");
@@ -74,34 +74,14 @@ export function Method() {
               together:
             </p>
             <ul>
-              <li>
-                <b>Peak</b>: the mean of their best scores: {perCategory(rm.peak_n)}. A senior has more rounds behind
-                them, so a ceiling drawn from only four of them would be noise.
-              </li>
-              <li>
-                <b>Consistency</b>: the mean of their scores with the best and worst {rm.trim_pct}% set aside, so one
-                exceptional day and one disaster stop deciding how reliable they look. At least {rm.min_kept.senior} scores
-                must be left after the trim ({rm.min_kept.u18} at under-18); below that it is left blank rather than
-                guessed at.
-              </li>
-              <li>
-                <b>Form</b>: the mean of their best {rm.form_n.senior} scores of the last {rm.form_window_days} days
-                ({rm.form_n.u18} at under-18). Nothing in that window means no Form.
-              </li>
+              <li><b>Peak</b>: {peakProse(rm)}</li>
+              <li><b>Consistency</b>: {consistencyProse(rm)}</li>
+              <li><b>Form</b>: {formProse(rm)}</li>
             </ul>
             <p>
-              Each measure is converted into <See id="points">benchmark points</See>, and Final Points is a weighted
-              blend: Form {Math.round(rm.weights.form * 100)}%, Peak {Math.round(rm.weights.peak * 100)}%,
-              Consistency {Math.round(rm.weights.consistency * 100)}%. Form carries most because it is the only measure
-              tied to the last year. Where a measure is missing the remaining weights are rescaled, rather than a
-              neutral value being invented for it.
+              Each measure is converted into <See id="points">benchmark points</See>. {blendProse(rm)}
             </p>
-            <p>
-              That is the common case, not an exception: an archer with only a few rounds has no Consistency, and one who
-              has not shot in the last year has no Form. Their card says how much of the model the number rests on, for
-              example "Built from 75% of the model: no Consistency (too few rounds)". It is still a real rating, built
-              from fewer measures, and it moves as soon as the missing one can be computed.
-            </p>
+            {absenceProse(rm) && <p>{absenceProse(rm)}</p>}
             <p>
               There is one rating per archer per category, and it ignores the competition filter. It is the same computation as the
               performance workbooks, so the number here and the one in the workbook always match.
@@ -115,10 +95,7 @@ export function Method() {
             <ul>
               <li>Between two anchors, points rise in a straight line. This is monotone and anyone can check it with a ruler.</li>
               <li>At or above the 100 anchor, points stay at 100.</li>
-              <li>
-                Below the 50 anchor, points fall in a straight line and reach 0 at {rm.zero_below} points of score below it.
-                A round {rm.zero_below} short of a world top-32 score is not a partial rating; it is none.
-              </li>
+              <li>{tailProse(rm)}</li>
             </ul>
             <p>
               The benchmark row matches the archer's age group at that distance: under 18, under 21 or senior, as in
@@ -126,8 +103,8 @@ export function Method() {
               including the calendar year of their 20th birthday and moves up on 1 January, not on their birthday.
               An archer who turns 21 in November has therefore been a senior since that January, which is why a card
               can read "age 20" and "Senior" at once. Without a date of birth, the level they entered is read as a
-              ceiling: a Sub Junior entry means under-18, while a Senior entry could be anyone, so those archers are
-              not rated. If a distance has no row for their age group, the row it does have is used.
+              ceiling: a Sub Junior entry means under-18 and a Junior entry means under-21, while a Senior entry could be
+              anyone, so those archers are not rated. If a distance has no row for their age group, the row it does have is used.
             </p>
             <p>
               On the archer page the marks on the bars sit at 50, 75 and 90 points (world #32, #8 and #3). The line beneath the number
@@ -164,9 +141,7 @@ export function Method() {
           <Section id="recent-average" target={target} where="the Recent average tile, Leaderboards, Compare and the score chart's Form line">
             <p>
               <b>Recent average</b> is the mean of the latest {c.recent_n} counted scores. The <b>Form line</b> on the score chart is
-              the same mean, drawn at every round from the {c.recent_n}th on. It is a plain recent average and is not the
-              rating's Form, which takes the <i>best</i> {rm.form_n.senior} scores of the last {rm.form_window_days} days and is
-              scored against the benchmark (see <See id="rating">Rating · Final Points</See>).
+              the same mean, drawn at every round from the {c.recent_n}th on. {recentVersusForm(rm, c.recent_n)} See <See id="rating">Rating · Final Points</See>.
             </p>
           </Section>
           <Section id="trend" target={target} where="the Trend tile and Compare">
@@ -433,8 +408,8 @@ export function Method() {
               not by birthday. <b>Sub Junior</b> (under-18) runs up to and including the year of the 17th birthday,{" "}
               <b>Junior</b> (under-21) up to the year of the 20th, and <b>Senior</b> after that. The group changes on
               1 January, so an archer of 20 can already be a Senior and one of 17 can still be a Junior; the age shown
-              is always the true one. With no date of birth there is no age group and, for a Senior-level entry, no
-              rating: see <See id="points">benchmark points</See>.
+              is always the true one. With no date of birth the level they entered stands in for the age group, and a
+              Senior-level entry gives none, so no rating: see <See id="points">benchmark points</See>.
             </p>
           </Section>
           <Section id="medals" target={target} where="the archer page, Leaderboards and Home">

@@ -227,16 +227,23 @@ export interface RaceDoc {
   scope: string; event: string; label: string; frames: RaceFrame[]; medals: number; archers: number;
   champion: RaceRow | null; archers_shown: Record<string, { name: string; state: string | null; vbf: boolean }>;
 }
-/** How we measure: the code's own thresholds, and the world lines per benchmark row. */
 export interface PerCategory { senior: number; u21: number; u18: number }
-/** The rating model's own numbers, read from the code that applies them. */
+/** The rating model's own numbers, read from the code that applies them. A rule the model switches off
+ *  (v1 has no Form window and no zero span) is published as null: read it through lib/ratingProse. */
 export interface RatingConstants {
   rating_model: string;
-  /** Best scores in Peak, best scores in Form, and scores that must survive the Consistency trim, by age category. */
+  /** Best scores in Peak, scores in Form, and scores that must survive the Consistency trim, by age category. */
   peak_n: PerCategory; form_n: PerCategory; min_kept: PerCategory;
-  form_window_days: number; trim_pct: number; zero_below: number;
+  /** "best" takes the highest scores in the window, "latest" the most recent. */
+  form_selects: "best" | "latest";
+  form_window_days: number | null;
+  trim_pct: number;
+  /** How points behave below the lowest anchor. */
+  tail: "to-zero" | "extend" | "floor-below";
+  zero_below: number | null;
   weights: { peak: number; consistency: number; form: number };
 }
+/** How we measure: the code's own thresholds, and the world lines per benchmark row. */
 export interface MethodDoc {
   /** Flat numbers, plus the rating model's own object-valued keys (see RatingConstants). */
   constants: Record<string, number>;
