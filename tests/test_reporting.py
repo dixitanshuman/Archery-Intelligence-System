@@ -31,6 +31,32 @@ from reporting.squad import MatchOutcome, find_squad_entries, load_squad
 
 
 # ---------------------------------------------------------------------------
+# The rating model is pinned, never inherited from the environment
+# ---------------------------------------------------------------------------
+#
+# Report prose and the metrics it describes both read `current_model()`. A test
+# that pins a model's strings without pinning the model passes or fails by
+# whatever DOCEX_RATING_MODEL happens to be, so each such test takes one of
+# these fixtures.
+
+
+@pytest.fixture
+def v2(monkeypatch):
+    import analysis.scoring as scoring
+
+    monkeypatch.setattr(scoring, "current_model", lambda: scoring.V2)
+    return scoring.V2
+
+
+@pytest.fixture
+def v1(monkeypatch):
+    import analysis.scoring as scoring
+
+    monkeypatch.setattr(scoring, "current_model", lambda: scoring.V1)
+    return scoring.V1
+
+
+# ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
 
@@ -390,7 +416,7 @@ def _analyse(prior_scores, current=670.0, today=date(2026, 8, 6), rivals=(), dob
     )
 
 
-def test_peak_form_and_consistency_match_the_project_definitions():
+def test_peak_form_and_consistency_match_the_project_definitions(v2):
     prior = [
         (date(2026, 6, 1), 660.0),
         (date(2026, 5, 1), 650.0),
@@ -412,7 +438,7 @@ def test_peak_form_and_consistency_match_the_project_definitions():
 _TEN_PRIOR = [(date(2026, 6, 1) - timedelta(days=30 * i), 600.0 + 10 * i) for i in range(10)]
 
 
-def test_a_junior_report_tile_states_their_own_peak_count_not_the_seniors():
+def test_a_junior_report_tile_states_their_own_peak_count_not_the_seniors(v2):
     from reporting.render import _entry_section
 
     senior = _analyse(_TEN_PRIOR)
@@ -425,7 +451,7 @@ def test_a_junior_report_tile_states_their_own_peak_count_not_the_seniors():
     assert ">best 8<" not in html
 
 
-def test_the_measures_chart_caption_follows_the_athletes_category():
+def test_the_measures_chart_caption_follows_the_athletes_category(v2):
     from reporting.charts import measures_chart
 
     assert "Peak = best 8" in measures_chart(_analyse(_TEN_PRIOR))
@@ -434,7 +460,7 @@ def test_the_measures_chart_caption_follows_the_athletes_category():
     assert "best 8" not in junior
 
 
-def test_the_squad_wide_definitions_state_the_rule_not_one_number():
+def test_the_squad_wide_definitions_state_the_rule_not_one_number(v2):
     from reporting.charts import rule_by_category
 
     assert rule_by_category("peak") == "8 for a senior, 6 for under-21, 4 for under-18"
@@ -448,7 +474,7 @@ def test_the_rule_wording_is_read_from_the_model(monkeypatch):
     assert rule_by_category("peak") == "4"  # v1: one count for everybody
 
 
-def test_the_form_wording_follows_the_model(monkeypatch):
+def test_the_form_wording_follows_the_model(v2, monkeypatch):
     import analysis.scoring as scoring
     from reporting.charts import form_rule, form_rule_by_category
 
@@ -463,7 +489,7 @@ def test_the_form_wording_follows_the_model(monkeypatch):
     assert form_rule_by_category() == "latest 4"
 
 
-def test_the_consistency_wording_follows_the_model(monkeypatch):
+def test_the_consistency_wording_follows_the_model(v2, monkeypatch):
     import analysis.scoring as scoring
     from reporting.charts import (
         consistency_caption,
@@ -488,7 +514,7 @@ def test_the_consistency_wording_follows_the_model(monkeypatch):
     assert consistency_caption(SENIOR_CATEGORY, 12) == "all 12 prior result(s)"
 
 
-def test_the_method_note_states_the_trim_and_the_form_window_under_v2(monkeypatch):
+def test_the_method_note_states_the_trim_and_the_form_window_under_v2(v2, monkeypatch):
     import analysis.scoring as scoring
     from datetime import datetime
     from types import SimpleNamespace
@@ -507,7 +533,35 @@ def test_the_method_note_states_the_trim_and_the_form_window_under_v2(monkeypatc
     assert "every score" in v1 and "latest 4" in v1
 
 
-def test_an_absent_consistency_reads_as_a_dash_not_a_zero():
+def test_the_v1_report_prose_states_the_v1_rules(v1):
+    """Under v1 every phrase is the old rule, whatever the environment says.
+
+    The v2 wording is pinned test by test above; this is the same defence for
+    the model a revert would bring back, so the prose cannot drift from v1's
+    arithmetic without a test going red.
+    """
+    from reporting.charts import (
+        consistency_caption,
+        consistency_minimum,
+        consistency_rule,
+        form_absent_note,
+        form_rule,
+        form_rule_by_category,
+        rule_by_category,
+    )
+
+    assert form_rule() == "latest 4"
+    assert form_rule(U18) == "latest 4"  # v1 has one count for every age category
+    assert form_rule_by_category() == "latest 4"
+    assert consistency_rule() == "every score"
+    assert consistency_caption(SENIOR_CATEGORY, 12) == "all 12 prior result(s)"
+    assert rule_by_category("peak") == "4"
+    assert form_absent_note() == "no prior results"
+    assert consistency_minimum() == 1
+    assert consistency_minimum(U18) == 1
+
+
+def test_an_absent_consistency_reads_as_a_dash_not_a_zero(v2):
     """Two prior scores: too few for Consistency, so it is blank everywhere."""
     from reporting.charts import measures_chart
     from reporting.render import _entry_section
@@ -528,7 +582,7 @@ def test_an_absent_consistency_reads_as_a_dash_not_a_zero():
     assert "blank below 4" in chart
 
 
-def test_the_form_phrase_is_not_half_translated_in_the_korean_edition():
+def test_the_form_phrase_is_not_half_translated_in_the_korean_edition(v2):
     """`best N of` is a catalogue pattern; the Form phrase must not match it.
 
     A half-translated phrase ("top 4 the last 12 months") is worse than plain
@@ -541,7 +595,7 @@ def test_the_form_phrase_is_not_half_translated_in_the_korean_edition():
     assert f'<div class="sub">{form_rule()}</div>' in localise(html, "ko")
 
 
-def test_an_absent_form_says_why_on_its_tile():
+def test_an_absent_form_says_why_on_its_tile(v2):
     """Nothing in the last twelve months: Form is blank and the tile says so."""
     from reporting.render import _entry_section
 
@@ -557,7 +611,7 @@ def test_an_absent_form_says_why_on_its_tile():
     assert ">best 4 in the last 12 months<" not in html
 
 
-def test_the_insight_text_names_the_measures_as_they_are_computed():
+def test_the_insight_text_names_the_measures_as_they_are_computed(v2):
     from reporting.insights import _rule_below_average, _rule_versus_form
 
     entry = _analyse(_TEN_PRIOR, current=560.0)
