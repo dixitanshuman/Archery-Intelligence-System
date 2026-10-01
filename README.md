@@ -1001,7 +1001,7 @@ admits several readings. All three are implemented and selectable with `--tail-m
 
 | Model | Behaviour | Effect on real data |
 | --- | --- | --- |
-| `floor-below` **(default, v2)** | Points reach 0 at 50 points of score below the 50 anchor, and rise in a straight line from there to the anchor | 19% of athletes at exactly 0; 50% spread across the 0–50 band |
+| `floor-below` **(default, v2)** | Points reach 0 at 50 points of score below the 50 anchor, and rise in a straight line from there to the anchor | Among archers who have each measure: exactly 0 on Peak 23.0%, Form 15.0%, Consistency 4.0% (Consistency is absent for 58% of archers, so the weak, sparse archers who would reach 0 never get one); 44–49% of each measure falls in the 0–50 band. Final Points: 20.0% at 0, 49.1% in the band, 30.9% at or above world #32 (measured 2026-10-01; an earlier "19% / 50%" came from probing the old Average score and was wrong for any v2 measure) |
 | `to-zero` (v1's default) | Straight line from the 50 anchor to the origin | Every athlete stays ranked, but a score far below the benchmark still earns a modest-looking rating |
 | `extend` | Continues the lowest segment's gradient, floored at zero | **40.5% of 70m athletes score exactly 0** |
 

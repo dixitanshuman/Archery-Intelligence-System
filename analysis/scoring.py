@@ -46,9 +46,15 @@ because on this data they give very different answers:
     ``to-zero``: a score fifty below a world top-32 round is not a rating of
     about 46, it is nothing. (Under ``to-zero`` that score earns
     50 * (anchor - 50) / anchor points: 46.3 against Recurve Men's 671, and
-    a little different in each category because the anchor is.) On the current data this puts 19% of
-    athletes on exactly zero and leaves 50% spread across the 0-50 band, so
-    the sub-benchmark field stays ranked where it is meaningful to rank it.
+    a little different in each category because the anchor is.) Measured on
+    the current data under v2 (2026-10-01), among archers who have each
+    measure: exactly zero on Peak 23.0%, Form 15.0% and Consistency 4.0%, with
+    44-49% of each measure's points in the 0-50 band. Consistency is low
+    because it is absent for 58% of archers, and the weak, sparse archers who
+    would reach zero are among them. (An earlier docstring said 19% at zero and
+    50% in the band; that came from probing the old, always-present Average
+    score against the floor and is not a figure for any v2 measure.) The
+    sub-benchmark field stays ranked where it is meaningful to rank it.
 ``to-zero``
     a straight line from the 50 anchor down to (0 score, 0 points). Points reach
     zero only at a zero score, so the whole sub-benchmark field stays ranked.

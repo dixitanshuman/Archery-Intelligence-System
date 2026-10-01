@@ -132,10 +132,26 @@ than dividing by a non-positive span.
 
 `to-zero` and `extend` both stay in the code, since `V1` uses `to-zero`.
 
-Measured consequence on the current corpus: 19% of athletes land on exactly 0,
-50% spread across the 0–50 band, 31% sit at or above world #32. This is
-materially better than the `extend` model rejected in September, which put
-about 40% on zero.
+Measured consequence on the current corpus (v2, run 2026-10-01), among
+archers who have each measure:
+
+| | at exactly 0 | in the 0–50 band | at or above world #32 |
+|---|---|---|---|
+| Peak (n = 2,589) | 23.0% | 48.7% | 28.4% |
+| Consistency (n = 1,091) | 4.0% | 45.6% | 50.3% |
+| Form (n = 1,984) | 15.0% | 44.1% | 40.9% |
+| Final Points (n = 2,589) | 20.0% | 49.1% | 30.9% |
+
+An earlier draft of this section said "19% of athletes land on exactly 0, 50%
+spread across the 0–50 band, 31% at or above world #32". Those figures came
+from a probe of the old, always-present Average score against the floor, not
+from v2, and they are not a figure for any v2 measure: Consistency, which is
+absent for the weak, sparse archers the floor would have zeroed, has only 4.0%
+at zero. They happen to resemble the blended Final Points row (20 / 49 / 31),
+(whether that resemblance is more than chance was not investigated). The
+figures above are measured. This is
+still materially better than the `extend` model rejected in September, which
+put about 40% on zero.
 
 ## 6. The three measures
 
@@ -281,17 +297,46 @@ migration.
 
 ## 10. What this changes, measured
 
-Recorded here as the acceptance expectations for the before/after diff:
+Recorded here as the acceptance expectations for the before/after diff, with
+what `scripts/compare_rating_models.py` then measured under v2 (run 2026-10-01,
+as at 2026-09-29, 2,596 archer/category rows). The "predicted" column is what
+was believed before implementation; it is kept as it was written, and the rows
+that were wrong are marked.
 
-| observation | value |
-|---|---|
-| athlete rows across the three workbooks | 2,596 |
-| Consistency NA | 57.7% (U-18 57%, U-21 59%, Senior 57%) |
-| Form NA — no round in 12 months | 23.4% |
-| points at exactly 0 under the new floor | 19% |
-| Peak and Consistency identical | 40% of rated athletes |
+| observation | predicted before implementation | measured under v2 |
+|---|---|---|
+| athlete rows across the three workbooks | 2,596 | 2,596 |
+| Consistency NA | 57.7% (U-18 57%, U-21 59%, Senior 57%) | 58.0% (1,505 of 2,596) |
+| Form NA — no round in 12 months | 23.4% | 23.6% (612 of 2,596) |
+| points at exactly 0 under the new floor | **19% — wrong, see below** | Consistency **4.0%** (44 of 1,091 that have it); Peak 23.0% (595 of 2,589); Form 15.0% (297 of 1,984); at least one measure at 0: 23.5% of all archers (611 of 2,596); Final Points 20.0% (518 of 2,589) |
+| Peak and Consistency identical — **by score** | 40% of rated athletes | 40.9% (447 of 1,092 with both scores) |
+| Peak and Consistency identical — by points (not the claim) | not predicted | 5.4% exact (59 of 1,091); 5.8% at the one decimal the site displays (63) |
+| ratings changed against the v1 baseline | not predicted | 2,562 of 2,596; mean −18.4 points; 2,032 fell, 530 rose; largest fall −46.9, largest rise +21.3 |
 
-The last row is a known weakness of the model as specified, not a defect in the
+**Correction to the "19%" row.** The figure was wrong, and it was wrong about
+the thing it claimed to measure. The pre-design probe applied the new floor to
+the *old, always-present* Average score. Under v2 the sparse, weaker archers
+who would have landed on zero have **no Consistency at all** (it is absent for
+58% of rows), so they cannot score zero on it: among archers who have a
+Consistency, 4.0% sit at exactly 0, not 19%. The share at zero depends on which
+measure is meant — Peak 23.0%, Form 15.0%, Consistency 4.0% — and "a measure at
+zero" across all archers is a fourth, different quantity (23.5%). The 19% was
+neither of these. (The blended Final Points sit at exactly 0 for 20.0% of rated
+archers, which is close to 19%. That closeness is not a vindication of the
+probe: the probe measured a different quantity, and whether the resemblance is
+more than chance was not investigated. The section 5 distribution is reported
+per measure for this reason.)
+
+**Clarification of the "identical" row.** The claim is about the *scores*: for
+40.9% of archers with both measures, Peak and Consistency are computed from the
+very same mean, so one observation carries two measures' weight. It is not a
+claim about points. Peak and Consistency convert score to points on *different
+anchor rows* (each measure has its own), so identical scores almost never give
+identical points; the 5.4% of archers whose points coincide is a coincidence of
+the two anchor tables, and reading the row as "points identical" would
+understate the problem roughly sevenfold.
+
+The identical-scores row is a known weakness of the model as specified, not a defect in the
 implementation. Below *n* = 10 nothing is trimmed, and a senior with eight or
 fewer rounds has a best-8 equal to all of them, so both measures reduce to the
 same mean — carrying 60% of that archer's Final Points on one number. It is
