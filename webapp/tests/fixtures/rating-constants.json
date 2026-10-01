@@ -1,58 +1,140 @@
 {
   "v1": {
-    "rating_model": "v1",
-    "peak_n": {
-      "senior": 4,
-      "u21": 4,
-      "u18": 4
-    },
+    "averaged_rounds": 3,
+    "band_kind": 75,
+    "band_tough": 25,
+    "band_very_kind": 90,
+    "band_very_tough": 10,
+    "close_points": 3,
+    "close_sets": 2,
+    "compound_match_arrows": 15,
+    "consistency_window": 12,
+    "day_min_measured": 8,
+    "floor": 400,
     "form_n": {
       "senior": 4,
-      "u21": 4,
-      "u18": 4
+      "u18": 4,
+      "u21": 4
     },
     "form_selects": "latest",
     "form_window_days": null,
-    "trim_pct": 0,
+    "gap_years": 2,
+    "home_risers": 8,
+    "home_top": 5,
+    "min_competitions_gap": 3,
+    "min_competitions_ranked": 3,
+    "min_field": 8,
     "min_kept": {
       "senior": 1,
-      "u21": 1,
-      "u18": 1
+      "u18": 1,
+      "u21": 1
     },
+    "min_matches_win_pct": 6,
+    "min_months_trend": 12.0,
+    "min_rounds_change": 4,
+    "min_rounds_consistency": 4,
+    "min_rounds_trend": 6,
+    "peak_n": {
+      "senior": 4,
+      "u18": 4,
+      "u21": 4
+    },
+    "qual_arrows": 72,
+    "rating_model": "v1",
+    "rating_years": 2,
+    "recent_n": 4,
+    "standing_bin": 10,
     "tail": "to-zero",
-    "zero_below": null,
+    "talent_min_peers": 5,
+    "talent_rising": 10.0,
+    "talent_top_share": 10.0,
+    "talent_under": 21,
+    "talent_world": 75.0,
+    "top_n": 8,
+    "top_opponents": 5,
+    "trim_pct": 0,
+    "usual_min_others": 2,
+    "usual_window_days": 365,
+    "watch_dip": -5.0,
+    "watch_in_form": 5.0,
+    "watch_inactive_days": 90,
+    "watch_near": 2.0,
+    "watch_pb_days": 60,
+    "watch_pb_min": 3,
     "weights": {
-      "peak": 0.3333333333333333,
       "consistency": 0.3333333333333333,
-      "form": 0.3333333333333333
-    }
+      "form": 0.3333333333333333,
+      "peak": 0.3333333333333333
+    },
+    "zero_below": null
   },
   "v2": {
-    "rating_model": "v2",
-    "peak_n": {
-      "senior": 8,
-      "u21": 6,
-      "u18": 4
-    },
+    "averaged_rounds": 3,
+    "band_kind": 75,
+    "band_tough": 25,
+    "band_very_kind": 90,
+    "band_very_tough": 10,
+    "close_points": 3,
+    "close_sets": 2,
+    "compound_match_arrows": 15,
+    "consistency_window": 12,
+    "day_min_measured": 8,
+    "floor": 400,
     "form_n": {
       "senior": 4,
-      "u21": 4,
-      "u18": 3
+      "u18": 3,
+      "u21": 4
     },
     "form_selects": "best",
     "form_window_days": 365,
-    "trim_pct": 10,
+    "gap_years": 2,
+    "home_risers": 8,
+    "home_top": 5,
+    "min_competitions_gap": 3,
+    "min_competitions_ranked": 3,
+    "min_field": 8,
     "min_kept": {
       "senior": 4,
-      "u21": 4,
-      "u18": 3
+      "u18": 3,
+      "u21": 4
     },
+    "min_matches_win_pct": 6,
+    "min_months_trend": 12.0,
+    "min_rounds_change": 4,
+    "min_rounds_consistency": 4,
+    "min_rounds_trend": 6,
+    "peak_n": {
+      "senior": 8,
+      "u18": 4,
+      "u21": 6
+    },
+    "qual_arrows": 72,
+    "rating_model": "v2",
+    "rating_years": 2,
+    "recent_n": 4,
+    "standing_bin": 10,
     "tail": "floor-below",
-    "zero_below": 50,
+    "talent_min_peers": 5,
+    "talent_rising": 10.0,
+    "talent_top_share": 10.0,
+    "talent_under": 21,
+    "talent_world": 75.0,
+    "top_n": 8,
+    "top_opponents": 5,
+    "trim_pct": 10,
+    "usual_min_others": 2,
+    "usual_window_days": 365,
+    "watch_dip": -5.0,
+    "watch_in_form": 5.0,
+    "watch_inactive_days": 90,
+    "watch_near": 2.0,
+    "watch_pb_days": 60,
+    "watch_pb_min": 3,
     "weights": {
-      "peak": 0.35,
       "consistency": 0.25,
-      "form": 0.4
-    }
+      "form": 0.4,
+      "peak": 0.35
+    },
+    "zero_below": 50
   }
 }

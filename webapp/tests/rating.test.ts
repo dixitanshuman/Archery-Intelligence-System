@@ -16,8 +16,12 @@ describe("what a rating says about the measures it lacks", () => {
     expect(coverageNote(rating(60, null, 70, 0.75))).toBe("Built from 75% of the model: no Consistency (too few rounds).");
   });
   it("names both gaps when only Peak exists", () => {
-    expect(coverageNote(rating(60, null, null, 0.35))).toBe(
-      "Built from 35% of the model: no Consistency (too few rounds), no Form (nothing in 12 months).");
+    expect(coverageNote(rating(60, null, null, 0.35), 365)).toBe(
+      "Built from 35% of the model: no Consistency (too few rounds), no Form (nothing in the last 365 days).");
+  });
+  it("names the Form window the model has, and does not invent one while it is unknown", () => {
+    expect(coverageNote(rating(60, 55, null, 0.6), 90)).toBe("Built from 60% of the model: no Form (nothing in the last 90 days).");
+    expect(coverageNote(rating(60, 55, null, 0.6))).toBe("Built from 60% of the model: no Form (nothing in the Form window).");
   });
   it("names a missing Peak too, so a gap is never silently dropped", () => {
     expect(missingMeasures(rating(null, 50, 60, 0.65))).toEqual(["no Peak"]);

@@ -1,20 +1,21 @@
 import type { Rating } from "../types";
+import { noFormPhrase } from "./ratingProse";
 
 /** The measures a rating could not compute, in the words its card uses. Absent means null, never 0:
  *  an archer whose Consistency scored 0 points has a Consistency, a poor one. */
-export function missingMeasures(rating: Rating): string[] {
+export function missingMeasures(rating: Rating, formWindowDays?: number | null): string[] {
   const gaps: string[] = [];
   if (rating.peak.points === null) gaps.push("no Peak");
   if (rating.consistency.points === null) gaps.push("no Consistency (too few rounds)");
-  if (rating.form.points === null) gaps.push("no Form (nothing in 12 months)");
+  if (rating.form.points === null) gaps.push(noFormPhrase(formWindowDays));
   return gaps;
 }
 
 /** What a rating built from fewer than all three measures says about itself; null for a whole one.
  *  Most archers on this corpus have no Consistency, so this reads as a description, not a warning. */
-export function coverageNote(rating: Rating): string | null {
+export function coverageNote(rating: Rating, formWindowDays?: number | null): string | null {
   if (!(rating.coverage < 1)) return null;
-  const gaps = missingMeasures(rating);
+  const gaps = missingMeasures(rating, formWindowDays);
   const built = `Built from ${Math.round(rating.coverage * 100)}% of the model`;
   return gaps.length ? `${built}: ${gaps.join(", ")}.` : `${built}.`;
 }

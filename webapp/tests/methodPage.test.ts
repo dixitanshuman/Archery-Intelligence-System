@@ -1,0 +1,60 @@
+import { readFileSync } from "node:fs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { MemoryRouter } from "react-router";
+import { describe, expect, it, vi } from "vitest";
+import { Method } from "../src/pages/Method";
+
+// The only stub: the fetch. Everything else is the real page, so a model-dependent number or phrase typed
+// straight into its JSX is seen here, which the pure-prose tests (ratingProse.test.ts) cannot see.
+vi.mock("../src/lib/api", () => ({
+  useDoc: () => ({ data: (globalThis as unknown as { __methodDoc: unknown }).__methodDoc, loading: false }),
+}));
+
+// The full set of constants the publisher emits under each model (tests/test_webapp_method.py pins the key set
+// and the rating's numbers to the real constants()).
+const models = JSON.parse(readFileSync(new URL("./fixtures/rating-constants.json", import.meta.url), "utf-8")) as
+  Record<"v1" | "v2", Record<string, unknown>>;
+
+/** The page's text under one model: the real component, rendered to static markup, tags removed. */
+function renderedText(model: "v1" | "v2"): string {
+  (globalThis as unknown as { __methodDoc: unknown }).__methodDoc = { constants: models[model], anchors: [] };
+  const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(Method)));
+  return html.replace(/<[^>]*>/g, "").replace(/&#x27;/g, "'").replace(/&quot;/g, "\"").replace(/&amp;/g, "&");
+}
+
+describe("the rendered Method page, under both rating models", () => {
+  for (const model of ["v1", "v2"] as const) {
+    it(`prints no blank, null or double space under ${model}`, () => {
+      const text = renderedText(model);
+      expect(text.length).toBeGreaterThan(2000);
+      expect(text).not.toMatch(/\b(undefined|null|NaN|Infinity)\b|\[object/);
+      expect(text).not.toMatch(/ {2}/);
+    });
+  }
+
+  it("describes v2 as v2", () => {
+    const text = renderedText("v2");
+    expect(text).toContain("Peak: the mean of their best scores: 8 for a senior, 6 at under-21 and 4 at under-18.");
+    expect(text).toContain("with the best and worst 10% set aside");
+    expect(text).toContain("Form: the mean of their best scores of the last 365 days: 4 for a senior, 4 at under-21 and 3 at under-18.");
+    expect(text).toContain("Final Points is a weighted blend: Form 40%, Peak 35%, Consistency 25%. Form carries most because it is the only measure tied to the last year.");
+    expect(text).toContain("reach 0 at 50 points of score below it");
+    expect(text).toContain("That is the common case, not an exception");
+    expect(text).toContain('for example "Built from 75% of the model: no Consistency (too few rounds)"');
+    expect(text).toContain("is not the rating's Form, which takes their best scores of the last 365 days");
+  });
+
+  it("describes v1 as v1, and says nothing that is only true of v2", () => {
+    const text = renderedText("v1");
+    expect(text).toContain("Peak: the mean of their best 4 scores.");
+    expect(text).toContain("Consistency: the mean of all of their scores.");
+    expect(text).toContain("Form: the mean of their latest 4 scores.");
+    expect(text).toContain("Final Points is the plain mean of the three.");
+    expect(text).toContain("points fall in a straight line to 0 at a score of 0");
+    expect(text).toContain("The rating's Form is the same mean, scored against the benchmark.");
+    expect(text).not.toMatch(/carries most|set aside|reach 0 at|Nothing in that window|common case, not an exception/);
+    expect(text).not.toMatch(/best scores of the last|best 4 scores of the last|more rounds behind them/);
+    expect(text).not.toMatch(/\d+% of the model/);
+  });
+});

@@ -1,12 +1,17 @@
 import { DASH, fmtScore, worldLevel } from "../lib/format";
+import { useDoc } from "../lib/api";
 import { coverageNote, unratedReason } from "../lib/rating";
-import type { Rating, RatingPart } from "../types";
+import { formWindowOf } from "../lib/ratingProse";
+import type { MethodDoc, Rating, RatingPart } from "../types";
 import { Info } from "./Info";
 
 const ANCHORS = [{ at: 50, label: "#32" }, { at: 75, label: "#8" }, { at: 90, label: "#3" }];
 
 /** `ageCategory` is only read to say why an archer has no rating: with no age group there is no benchmark. */
 export function RatingBlock({ rating, ageCategory }: { rating: Rating | null; ageCategory: string | null }) {
+  // The Form window is the model's, so the note names it from the published constants (cached after the first read).
+  const method = useDoc<MethodDoc>("page", "method");
+  const windowDays = formWindowOf(method.data?.constants);
   if (!rating || rating.final_points === null) {
     return (
       <div className="rating">
@@ -37,7 +42,7 @@ export function RatingBlock({ rating, ageCategory }: { rating: Rating | null; ag
       ))}
       <div className="ticks">{ANCHORS.map((a) => <span key={a.at} style={{ left: `${a.at}%` }}>{a.label}</span>)}</div>
       {rating.provisional && <div className="note">Provisional: fewer than 3 competitions.</div>}
-      {coverageNote(rating) && <div className="note">{coverageNote(rating)}</div>}
+      {coverageNote(rating, windowDays) && <div className="note">{coverageNote(rating, windowDays)}</div>}
     </div>
   );
 }

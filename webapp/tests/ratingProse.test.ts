@@ -26,6 +26,8 @@ describe("the rating prose under v2", () => {
     expect(blendProse(v2)).toMatch(/Form 40%, Peak 35%, Consistency 25%\. Form carries most because it is the only measure tied to the last year/);
     expect(tailProse(v2)).toMatch(/reach 0 at 50 points of score below it/);
     expect(absenceProse(v2)).toMatch(/no Consistency.*no Form/);
+    expect(absenceProse(v2)).toContain('for example "Built from 75% of the model: no Consistency (too few rounds)"');
+    expect(absenceProse(v2)).toContain("has not shot in the last 365 days has no Form");
     expect(recentVersusForm(v2, 4)).toMatch(/not the rating's Form, which takes their best scores of the last 365 days: 4 for a senior/);
   });
 });
@@ -53,6 +55,15 @@ describe("a rule a model switches off is read, not assumed", () => {
   it("drops the window when there is none, and says latest when Form takes the latest", () => {
     expect(formProse(v1)).not.toMatch(/days|window/);
     expect(formProse({ ...v1, form_selects: "best" })).toBe("the mean of their best 4 scores.");
+  });
+  it("derives the absence example and window from the model, not from v2", () => {
+    const text = absenceProse({ ...v2, weights: { peak: 0.5, consistency: 0.1, form: 0.4 }, form_window_days: 180 });
+    expect(text).toContain("Built from 90% of the model: no Consistency (too few rounds)");
+    expect(text).toContain("has not shot in the last 180 days has no Form");
+    expect(text).not.toMatch(/365|75%/);
+    // a model whose only absent measure is Form quotes that gap, with the share its weights leave
+    const formOnly = absenceProse({ ...v2, min_kept: { senior: 1, u21: 1, u18: 1 }, form_window_days: 180 });
+    expect(formOnly).toContain("Built from 60% of the model: no Form (nothing in the last 180 days)");
   });
   it("describes a stretched tail as neither a floor nor a straight line to the origin", () => {
     const text = tailProse({ ...v2, tail: "extend", zero_below: null });

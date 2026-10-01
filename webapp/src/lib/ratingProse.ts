@@ -1,4 +1,5 @@
-import type { PerCategory, RatingConstants } from "../types";
+import type { MethodDoc, PerCategory, RatingConstants } from "../types";
+import { ratingConstants } from "./method";
 
 /** The sentences How we measure writes about the rating, one function per rule.
  *
@@ -62,14 +63,33 @@ export function blendProse(rm: RatingConstants): string {
   return `Final Points is a weighted blend: ${split}. ${NAMES[top]} carries most${why}. ${rescale}`;
 }
 
+/** The reason a rating has no Form, in the card's words. The window is the model's own; until it is known
+ *  (the Method document is still loading) the phrase names the window without a number. */
+export function noFormPhrase(windowDays: number | null | undefined): string {
+  return `no Form (nothing in ${windowDays ? `the last ${windowDays} days` : "the Form window"})`;
+}
+
+/** The Form window from the Method document: undefined until it has loaded, null when the model has none. */
+export function formWindowOf(constants: MethodDoc["constants"] | undefined): number | null | undefined {
+  if (!constants) return undefined;
+  const rm = ratingConstants(constants);
+  return rm.form_window_days === null ? null : rm.form_window_days;
+}
+
 /** When a measure can be absent, which is the common case on a corpus where most archers have few rounds. */
 export function absenceProse(rm: RatingConstants): string | null {
+  const days = rm.form_window_days;
+  const consistencyCanBeAbsent = rm.min_kept.senior > 1;
   const gaps: string[] = [];
-  if (rm.min_kept.senior > 1) gaps.push("an archer with only a few rounds has no Consistency");
-  if (rm.form_window_days !== null) gaps.push("one who has not shot in the last year has no Form");
+  if (consistencyCanBeAbsent) gaps.push("an archer with only a few rounds has no Consistency");
+  if (days !== null) gaps.push(`one who has not shot in the last ${days} days has no Form`);
   if (gaps.length === 0) return null;
+  // The example is the card's own sentence for the first gap, with the share the model's weights leave.
+  const [weight, reason] = consistencyCanBeAbsent
+    ? [rm.weights.consistency, "no Consistency (too few rounds)"]
+    : [rm.weights.form, noFormPhrase(days)];
   return `That is the common case, not an exception: ${gaps.join(", and ")}. Their card says how much of the model the number rests on, `
-    + `for example "Built from 75% of the model: no Consistency (too few rounds)". It is still a real rating, built from fewer measures, `
+    + `for example "Built from ${Math.round((1 - weight) * 100)}% of the model: ${reason}". It is still a real rating, built from fewer measures, `
     + "and it moves as soon as the missing one can be computed.";
 }
 

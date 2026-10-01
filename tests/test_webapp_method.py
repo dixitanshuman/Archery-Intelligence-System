@@ -140,10 +140,20 @@ def _published_rating_keys(model) -> dict:
 
 
 def test_the_prose_fixture_is_what_each_model_publishes():
-    # webapp/tests/ratingProse.test.ts pins the Method page's sentences against this file for v1 and v2.
-    # If a model changes and the fixture does not, the prose test would be pinning an invented model.
+    # webapp/tests/ratingProse.test.ts and methodPage.test.ts pin the Method page's sentences against this file
+    # for v1 and v2. The rating's own numbers must equal what the model publishes, or the tests would be
+    # pinning an invented model; every other key need only exist, so an unrelated threshold change does not
+    # force a fixture edit but an added or removed key does (the page would render "undefined").
     fixture = json.loads(FIXTURE.read_text(encoding="utf-8"))
-    assert fixture == {"v1": _published_rating_keys(V1), "v2": _published_rating_keys(V2)}
+    for model in (V1, V2):
+        published = _published_rating_keys(model)
+        assert {k: fixture[model.key][k] for k in published} == published
+        old = method.current_model
+        method.current_model = lambda m=model: m
+        try:
+            assert set(fixture[model.key]) == set(method.constants())
+        finally:
+            method.current_model = old
 
 
 def test_the_rating_prose_reads_every_rule_a_model_can_switch_off():
