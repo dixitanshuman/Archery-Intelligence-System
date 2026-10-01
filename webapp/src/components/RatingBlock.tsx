@@ -5,6 +5,8 @@ import { formWindowOf } from "../lib/ratingProse";
 import type { MethodDoc, Rating, RatingPart } from "../types";
 import { Info } from "./Info";
 
+// The 50/75/90 marks are the fixed benchmark points of the #32, #8 and #3 world lines. They are not among the
+// published method constants (only the Method page's prose restates them), so they stay a literal here.
 const ANCHORS = [{ at: 50, label: "#32" }, { at: 75, label: "#8" }, { at: 90, label: "#3" }];
 
 /** `ageCategory` is only read to say why an archer has no rating: with no age group there is no benchmark. */
@@ -12,6 +14,8 @@ export function RatingBlock({ rating, ageCategory }: { rating: Rating | null; ag
   // The Form window is the model's, so the note names it from the published constants (cached after the first read).
   const method = useDoc<MethodDoc>("page", "method");
   const windowDays = formWindowOf(method.data?.constants);
+  // The look-back is published too, so the card does not restate it; until the document loads the span is left unsaid.
+  const years = method.data?.constants.rating_years;
   if (!rating || rating.final_points === null) {
     return (
       <div className="rating">
@@ -28,7 +32,7 @@ export function RatingBlock({ rating, ageCategory }: { rating: Rating | null; ag
       <div className="rv">{fmtScore(rating.final_points)}</div>
       <div className="rs">
         <span className="rlevel">{worldLevel(rating.final_points)}<Info id="points" /></span>
-        <span>{rating.competitions} competition{rating.competitions === 1 ? "" : "s"} in 2 years</span>
+        <span>{rating.competitions} competition{rating.competitions === 1 ? "" : "s"}{years ? ` in ${years} year${years === 1 ? "" : "s"}` : ""}</span>
       </div>
       {parts.map(([name, part]) => (
         <div className={part.points === null ? "pr absent" : "pr"} key={name}>

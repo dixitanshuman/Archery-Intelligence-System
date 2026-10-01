@@ -37,12 +37,12 @@ describe("the rendered Method page, under both rating models", () => {
     const text = renderedText("v2");
     expect(text).toContain("Peak: the mean of their best scores: 8 for a senior, 6 at under-21 and 4 at under-18.");
     expect(text).toContain("with the best and worst 10% set aside");
-    expect(text).toContain("Form: the mean of their best scores of the last 365 days: 4 for a senior, 4 at under-21 and 3 at under-18.");
+    expect(text).toContain("Form: the mean of their best scores in the last 365 days: 4 for a senior, 4 at under-21 and 3 at under-18.");
     expect(text).toContain("Final Points is a weighted blend: Form 40%, Peak 35%, Consistency 25%. Form carries most because it is the only measure tied to the last year.");
     expect(text).toContain("reach 0 at 50 points of score below it");
     expect(text).toContain("That is the common case, not an exception");
     expect(text).toContain('for example "Built from 75% of the model: no Consistency (too few rounds)"');
-    expect(text).toContain("is not the rating's Form, which takes their best scores of the last 365 days");
+    expect(text).toContain("is not the rating's Form, which takes their best scores in the last 365 days");
   });
 
   it("describes v1 as v1, and says nothing that is only true of v2", () => {
@@ -54,7 +54,7 @@ describe("the rendered Method page, under both rating models", () => {
     expect(text).toContain("points fall in a straight line to 0 at a score of 0");
     expect(text).toContain("The rating's Form is the same mean, scored against the benchmark.");
     expect(text).not.toMatch(/carries most|set aside|reach 0 at|Nothing in that window|common case, not an exception/);
-    expect(text).not.toMatch(/best scores of the last|best 4 scores of the last|more rounds behind them/);
+    expect(text).not.toMatch(/best scores in the last|best 4 scores in the last|more rounds behind them/);
     expect(text).not.toMatch(/\d+% of the model/);
   });
 });

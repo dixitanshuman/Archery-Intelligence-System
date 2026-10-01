@@ -22,13 +22,13 @@ describe("the rating prose under v2", () => {
     expect(peakProse(v2)).toMatch(/8 for a senior, 6 at under-21 and 4 at under-18/);
     expect(consistencyProse(v2)).toMatch(/best and worst 10% set aside/);
     expect(consistencyProse(v2)).toMatch(/At least 4 scores \(3 at under-18\) must be left after the trim/);
-    expect(formProse(v2)).toMatch(/their best scores of the last 365 days: 4 for a senior, 4 at under-21 and 3 at under-18/);
+    expect(formProse(v2)).toMatch(/their best scores in the last 365 days: 4 for a senior, 4 at under-21 and 3 at under-18/);
     expect(blendProse(v2)).toMatch(/Form 40%, Peak 35%, Consistency 25%\. Form carries most because it is the only measure tied to the last year/);
     expect(tailProse(v2)).toMatch(/reach 0 at 50 points of score below it/);
     expect(absenceProse(v2)).toMatch(/no Consistency.*no Form/);
     expect(absenceProse(v2)).toContain('for example "Built from 75% of the model: no Consistency (too few rounds)"');
     expect(absenceProse(v2)).toContain("has not shot in the last 365 days has no Form");
-    expect(recentVersusForm(v2, 4)).toMatch(/not the rating's Form, which takes their best scores of the last 365 days: 4 for a senior/);
+    expect(recentVersusForm(v2, 4)).toMatch(/not the rating's Form, which takes their best scores in the last 365 days: 4 for a senior/);
   });
 });
 
@@ -46,7 +46,7 @@ describe("the rating prose under v1, the model an operator can revert to", () =>
     const text = page(v1);
     expect(text).not.toMatch(/null|undefined|NaN|\[object/);
     expect(text).not.toMatch(/ {2}/);
-    expect(text).not.toMatch(/\bbest 4 scores of the last|days|set aside|trim|carries most|reach 0 at|\d+%/);
+    expect(text).not.toMatch(/\bbest 4 scores in the last|days|set aside|trim|carries most|reach 0 at|\d+%/);
     expect(text).not.toMatch(/A senior has more rounds/);
   });
 });

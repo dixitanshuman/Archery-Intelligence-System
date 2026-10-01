@@ -36,10 +36,10 @@ export function consistencyProse(rm: RatingConstants): string {
   return `${base} At least ${need} must ${trimmed ? "be left after the trim" : "be counted"}; below that it is left blank rather than guessed at.`;
 }
 
-/** What Form takes: "their best 4 scores of the last 365 days", or "their latest 4 scores". */
+/** What Form takes: "their best 4 scores in the last 365 days", or "their latest 4 scores". */
 export function formRule(rm: RatingConstants): string {
   const pick = rm.form_selects === "best" ? "best" : "latest";
-  const window = rm.form_window_days === null ? "" : ` of the last ${rm.form_window_days} days`;
+  const window = rm.form_window_days === null ? "" : ` in the last ${rm.form_window_days} days`;
   const n = howMany(rm.form_n);
   return n ? `their ${pick} ${n} scores${window}` : `their ${pick} scores${window}: ${perCategory(rm.form_n)}`;
 }
