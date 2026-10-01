@@ -37,3 +37,11 @@ def test_unrated_archers_get_no_card_and_cards_run_best_first():
 
 def test_the_metal_follows_the_world_levels():
     assert [tier(p) for p in (95.0, 90.0, 89.9, 75.0, 50.0, 49.9)] == ["gold", "gold", "silver", "silver", "bronze", "iron"]
+
+
+def test_a_missing_measure_is_a_missing_stat_on_the_card_not_a_zero():
+    c = cat("RM70", 78.7, "2026-09-12")
+    c["rating"]["consistency"] = {"score": None, "points": None}
+    card = build_cards([doc("U", [c])], BOARDS)["cards"][0]
+    assert card["consistency"] is None
+    assert (card["peak"], card["form"]) == (91.0, 88.0)

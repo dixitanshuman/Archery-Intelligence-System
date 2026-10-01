@@ -7,7 +7,7 @@ are the Consistency anchors the score chart draws, one row per benchmark categor
 
 from __future__ import annotations
 
-from analysis.categories import SENIOR_CATEGORY
+from analysis.categories import SENIOR_CATEGORY, U18, U21
 from analysis.scoring import RECENT_YEARS, current_model
 from webapp_publisher import conditions, facts, stats
 from webapp_publisher.context import WorldLines
@@ -16,11 +16,24 @@ from webapp_publisher.rating import MIN_COMPETITIONS_RANKED
 from webapp_publisher.standing import BIN
 
 
-def constants() -> dict[str, int | float]:
+def _by_category(lookup) -> dict[str, int]:
+    """The model's per-category number under the keys the page reads."""
+    return {"senior": lookup(SENIOR_CATEGORY), "u21": lookup(U21), "u18": lookup(U18)}
+
+
+def constants() -> dict:
     model = current_model()
     return {
         # the rating
-        "best_n": model.peak_for(SENIOR_CATEGORY), "latest_n": model.form_for(SENIOR_CATEGORY), "rating_years": RECENT_YEARS,
+        "rating_model": model.key,
+        "peak_n": _by_category(model.peak_for),
+        "form_n": _by_category(model.form_for),
+        "form_window_days": model.form_window_days,
+        "trim_pct": round(model.trim_fraction * 100),
+        "min_kept": _by_category(model.min_kept_for),
+        "zero_below": model.zero_below_bottom,
+        "weights": dict(model.weights),
+        "rating_years": RECENT_YEARS,
         "min_competitions_ranked": MIN_COMPETITIONS_RANKED,
         # which scores count
         "floor": facts.FLOOR, "averaged_rounds": len(facts.AVERAGED_ROUNDS), "qual_arrows": stats.QUAL_ARROWS,

@@ -60,6 +60,9 @@ def ratings_from_pipeline(output: PipelineOutput) -> dict[tuple[str, str], dict]
                 "peak": {"score": _r(m.peak), "points": _r(m.peak_points)},
                 "consistency": {"score": _r(m.consistency), "points": _r(m.consistency_points)},
                 "form": {"score": _r(m.form), "points": _r(m.form_points)},
+                # Below 1 when a measure could not be computed, so the page can
+                # say how much of the model the number actually rests on.
+                "coverage": round(m.coverage, 2),
                 "competitions": m.competition_count,
                 "provisional": m.competition_count < MIN_COMPETITIONS_RANKED,
                 "benchmark": row.benchmark_label,
