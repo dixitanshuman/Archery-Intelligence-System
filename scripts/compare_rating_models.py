@@ -89,6 +89,31 @@ def main() -> None:
     print(f"at least one measure at 0   {_share(any_zero, total)}   of ALL archers")
     finals = [r for r in rows if r["final_points"] is not None]
     print(f"Final Points exactly 0      {_share(sum(1 for r in finals if r['final_points'] == 0), len(finals))}   of archers with a Final")
+    print("   Final Points exactly 0, by category (the old 40.5% for `extend` was 70m only):")
+    by_cat: dict[str, list] = {}
+    for (_, cat), r in new.items():
+        if r["final_points"] is not None:
+            by_cat.setdefault(cat, []).append(r)
+    for cat in sorted(by_cat, key=lambda c: -sum(1 for r in by_cat[c] if r["final_points"] == 0) / len(by_cat[c])):
+        rs = by_cat[cat]
+        print(f"      {cat:<6}               {_share(sum(1 for r in rs if r['final_points'] == 0), len(rs))}")
+    r70 = [r for (_, cat), r in new.items() if cat.endswith("70") and r["final_points"] is not None]
+    print(f"      all 70m             {_share(sum(1 for r in r70 if r['final_points'] == 0), len(r70))}")
+    ranked = [r for r in finals if not r["provisional"]]
+    prov = [r for r in finals if r["provisional"]]
+    print(f"   Final 0, ranked (3+ comps) {_share(sum(1 for r in ranked if r['final_points'] == 0), len(ranked))}")
+    print(f"   Final 0, provisional       {_share(sum(1 for r in prov if r['final_points'] == 0), len(prov))}")
+    zeros = [r for r in finals if r["final_points"] == 0]
+    print(
+        f"   of the {len(zeros)} Final zeros: no Consistency {sum(1 for r in zeros if r['consistency']['points'] is None)}, "
+        f"Peak alone {sum(1 for r in zeros if r['consistency']['points'] is None and r['form']['points'] is None)}, "
+        f"one competition {sum(1 for r in zeros if r['competitions'] == 1)}, "
+        f"two or fewer {sum(1 for r in zeros if r['competitions'] <= 2)}"
+    )
+    print(
+        f"   absent by SCORE (not points): Consistency {sum(1 for r in rows if r['consistency']['score'] is None)}, "
+        f"Form {sum(1 for r in rows if r['form']['score'] is None)}"
+    )
 
     print("\nWhere points fall, per measure, among archers who have it (spec s5: '50% across 0-50'):")
     for m in MEASURES:

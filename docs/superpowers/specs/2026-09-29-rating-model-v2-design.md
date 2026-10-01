@@ -142,16 +142,43 @@ archers who have each measure:
 | Form (n = 1,984) | 15.0% | 44.1% | 40.9% |
 | Final Points (n = 2,589) | 20.0% | 49.1% | 30.9% |
 
-An earlier draft of this section said "19% of athletes land on exactly 0, 50%
-spread across the 0–50 band, 31% at or above world #32". Those figures came
-from a probe of the old, always-present Average score against the floor, not
-from v2, and they are not a figure for any v2 measure: Consistency, which is
+The approved version of this section said "19% of athletes land on exactly 0,
+50% spread across the 0–50 band, 31% at or above world #32". That was wrong. It
+came from a probe of the old, always-present Average score against the floor,
+not from v2, and it is not a figure for any v2 measure: Consistency, which is
 absent for the weak, sparse archers the floor would have zeroed, has only 4.0%
-at zero. They happen to resemble the blended Final Points row (20 / 49 / 31),
-(whether that resemblance is more than chance was not investigated). The
-figures above are measured. This is
-still materially better than the `extend` model rejected in September, which
-put about 40% on zero.
+at zero. It does resemble the blended Final Points row (20 / 49 / 31), and that
+resemblance is structural, not chance: of the 518 Final Points zeros, 489 have
+no Consistency, 235 rest on Peak alone, 358 are single-competition archers and
+463 have two or fewer. For a single-competition archer Peak, Form and the old
+Average are all the same one score, so the old probe was accidentally a proxy
+for Final Points at zero while never being valid for any individual measure.
+
+The zeros are overwhelmingly provisional archers whose one round is more than a
+year old: among **ranked** archers (three or more competitions) only 4.4% sit at
+zero (55 of 1,257), against 34.8% of provisional archers (463 of 1,332).
+
+**The comparison with `extend` was not like-for-like.** The 40.5% quoted for
+`extend` was measured at 70m on the old Average. Measured the same way, v2's
+Final Points at 70m is **28.0% at zero (246 of 880)**, so the margin over
+`extend` is 28 against 40.5, not 20 against 40. (It is still not identical
+quantities: the `extend` figure is the old Average, v2's is the blended Final
+Points.) The spread by category is wide, and women's recurve is the worst:
+
+| Final Points at exactly 0 | share |
+|---|---|
+| RW60 | 36.2% (97 of 268) |
+| RW70 | 35.2% (121 of 344) |
+| RM70 | 23.3% (125 of 536) |
+| CW50 | 16.4% (79 of 483) |
+| RM60 | 13.6% (41 of 302) |
+| CM50 | 8.4% (55 of 656) |
+| all 70m | 28.0% (246 of 880) |
+
+The floor is still better than `extend` at 70m, but by about twelve points, not
+twenty, and women's recurve at both distances sits at 35–36%, close to
+`extend`'s figure. The operator chose the floor partly on the strength of this
+comparison and should read it as stated here.
 
 ## 6. The three measures
 
@@ -306,8 +333,8 @@ that were wrong are marked.
 | observation | predicted before implementation | measured under v2 |
 |---|---|---|
 | athlete rows across the three workbooks | 2,596 | 2,596 |
-| Consistency NA | 57.7% (U-18 57%, U-21 59%, Senior 57%) | 58.0% (1,505 of 2,596) |
-| Form NA — no round in 12 months | 23.4% | 23.6% (612 of 2,596) |
+| Consistency NA | 57.7% (U-18 57%, U-21 59%, Senior 57%) | 58.0% (1,505 of 2,596 by points; 1,504 by score; one archer has a score but no benchmark row) |
+| Form NA — no round in 12 months | 23.4% | 23.4% by score (608 of 2,596, i.e. no round in 12 months); 23.6% by points (612), because four archers have a Form score but no benchmark row |
 | points at exactly 0 under the new floor | **19% — wrong, see below** | Consistency **4.0%** (44 of 1,091 that have it); Peak 23.0% (595 of 2,589); Form 15.0% (297 of 1,984); at least one measure at 0: 23.5% of all archers (611 of 2,596); Final Points 20.0% (518 of 2,589) |
 | Peak and Consistency identical — **by score** | 40% of rated athletes | 40.9% (447 of 1,092 with both scores) |
 | Peak and Consistency identical — by points (not the claim) | not predicted | 5.4% exact (59 of 1,091); 5.8% at the one decimal the site displays (63) |
@@ -321,11 +348,12 @@ who would have landed on zero have **no Consistency at all** (it is absent for
 Consistency, 4.0% sit at exactly 0, not 19%. The share at zero depends on which
 measure is meant — Peak 23.0%, Form 15.0%, Consistency 4.0% — and "a measure at
 zero" across all archers is a fourth, different quantity (23.5%). The 19% was
-neither of these. (The blended Final Points sit at exactly 0 for 20.0% of rated
-archers, which is close to 19%. That closeness is not a vindication of the
-probe: the probe measured a different quantity, and whether the resemblance is
-more than chance was not investigated. The section 5 distribution is reported
-per measure for this reason.)
+neither of these. The blended Final Points sit at exactly 0 for 20.0% of rated
+archers, close to 19%, and that is structural rather than chance (see section
+5): the zeros are mostly single-competition archers, for whom Peak, Form and
+the old Average are one and the same score. Among ranked archers (three or more
+competitions) only 4.4% sit at zero. The section 5 distribution is reported per
+measure because the 19% was never valid for any individual measure.
 
 **Clarification of the "identical" row.** The claim is about the *scores*: for
 40.9% of archers with both measures, Peak and Consistency are computed from the
