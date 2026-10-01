@@ -12,6 +12,13 @@ in one category:
     the mean of the most recent :data:`~benchmarks.rules.LATEST_N` scores by
     competition date - what the position is worth now.
 
+**These definitions did not change when the athletes' did on 2026-09-29**, and
+that is the operator's decision, not an oversight: a benchmark is the standard a
+rank is worth, and it should not move because the other side of the comparison
+was redefined. The cost is recorded in the design spec - the athletes' Form is
+now the *best* of a window while this is still the *latest* of a sample, so Form
+points run about six points of score high.
+
 Where a sample is smaller than the window, the mean is taken over what exists
 and :attr:`Benchmark.short_sample` records it. Padding a short sample or
 dropping the category outright would both be worse: the first invents data, the
@@ -52,8 +59,8 @@ class Benchmark:
     category_code: str
     rank: int
     anchor: int
-    potential: float | None
-    average: float | None
+    peak: float | None
+    consistency: float | None
     form: float | None
     sample_size: int
     #: Scores behind the numbers, newest competition first.
@@ -63,7 +70,7 @@ class Benchmark:
     short_sample: bool = False
 
     def value(self, measure: str) -> float | None:
-        return {"P": self.potential, "A": self.average, "F": self.form}[measure]
+        return {"P": self.peak, "A": self.consistency, "F": self.form}[measure]
 
 
 @dataclass(frozen=True, slots=True)
@@ -106,8 +113,8 @@ def _benchmark_for(category_code: str, rank: int, records: Sequence[ScoreRecord]
         category_code=category_code,
         rank=rank,
         anchor=anchor,
-        potential=_rounded(best),
-        average=_rounded(scores),
+        peak=_rounded(best),
+        consistency=_rounded(scores),
         form=_rounded(latest),
         sample_size=len(scores),
         scores=tuple(scores),
