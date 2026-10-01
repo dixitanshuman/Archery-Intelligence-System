@@ -54,7 +54,7 @@ export function Home() {
         <section className="row1">
           <div className="card">
             <h3>Top rated<Info id="home" /></h3>
-            <p className="sub">The VBF rating (Final Points), top 5 in each category · <Link to="/leaderboards">every leaderboard</Link></p>
+            <p className="sub">The BullsAi rating (Final Points), top 5 in each category · <Link to="/leaderboards">every leaderboard</Link></p>
             <div className="tops">
               {data.top.map((c) => (
                 <div className="top" key={c.key}>

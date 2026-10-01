@@ -2,7 +2,7 @@
 
 One card per archer, in their main event: the rated category they shot most recently
 (a tie on the day keeps the rating order, as the squad page does). The big number is the
-VBF rating; the card's metal is the world level it reaches. Six stats, all already on
+BullsAi rating; the card's metal is the world level it reaches. Six stats, all already on
 the archer's page: the rating's Peak, Consistency and Form points, best score of the
 last 12 months, qualification arrow average (12 months) and elimination win %.
 Read from the archer documents and the "all" leaderboards; nothing is recomputed.

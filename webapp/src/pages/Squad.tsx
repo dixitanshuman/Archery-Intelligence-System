@@ -21,7 +21,7 @@ export function Squad() {
     <>
       <section className="board-head">
         <h1 className="with-mark"><VbfMark size={56} decorative />VBF squad</h1>
-        <p>{data.roster ?? data.members.length} members, from the VBF profile workbook that Rita Reporter uses, matched on AAI id. Ratings are the VBF rating (Final Points).</p>
+        <p>{data.roster ?? data.members.length} members, from the VBF profile workbook that Rita Reporter uses, matched on AAI id. Ratings are the BullsAi rating (Final Points).</p>
         {(data.no_results?.length ?? 0) > 0 && (
           <p>No results on record yet: {data.no_results!.map((p) => `${p.name} (${p.id})`).join(", ")}.</p>
         )}
@@ -39,7 +39,7 @@ export function Squad() {
         <section className="row1">
           <div className="card">
             <h3>The squad by event<Info id="squad" /></h3>
-            <p className="sub">Each event's squad archers by VBF rating, best first, against the world levels · rebuilt with every new competition</p>
+            <p className="sub">Each event's squad archers by BullsAi rating, best first, against the world levels · rebuilt with every new competition</p>
             <EventBoards events={data.events} />
           </div>
         </section>

@@ -48,7 +48,7 @@ export function PlayerCards() {
   return (
     <>
       <p className="fun-lede">
-        A card for every rated archer: the big number is their VBF rating in their main event, the metal the world level it
+        A card for every rated archer: the big number is their BullsAi rating in their main event, the metal the world level it
         reaches, and the six stats come straight from their page.<Info id="player-cards" />
       </p>
       <div className="pc-picker">

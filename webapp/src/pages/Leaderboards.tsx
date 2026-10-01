@@ -12,7 +12,7 @@ const COLUMNS: { key: SortKey; label: string; title?: string; info?: MethodId }[
   { key: "rank", label: "Rank" },
   { key: "name", label: "Archer" },
   { key: "age", label: "Age", info: "ages" },
-  { key: "rating", label: "Rating", title: "Final Points: the VBF rating, which ignores the competition filter", info: "rating" },
+  { key: "rating", label: "Rating", title: "Final Points: the BullsAi rating, which ignores the competition filter", info: "rating" },
   { key: "best_12m", label: "Best · 12 mo", info: "best" },
   { key: "recent_avg", label: "Recent avg", title: "Mean of the latest 4 rounds", info: "recent-average" },
   { key: "competitions", label: "Rated comps", title: "Competitions in the rating's 2-year window", info: "provisional" },
@@ -133,7 +133,7 @@ export function Leaderboards() {
       <section className="board-head">
         <h1>Leaderboards</h1>
         <p>
-          The VBF rating (Final Points), not the AAI ranking. The rating, its competition count and the ranked or
+          The BullsAi rating (Final Points), not the AAI ranking. The rating, its competition count and the ranked or
           provisional split ignore the competition filter, and medals are national, all categories; every other
           column follows the filter.<Info id="leaderboards" />
         </p>
