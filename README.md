@@ -1499,13 +1499,35 @@ Everything lives in `config.py`. Environment overrides use the `DOCEX_` prefix.
 | `consecutive_error_limit` | `25` |
 | `sort_files` | `True` |
 
+### `RatingConfig`
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `model_key` | `v2` | Which rating model the analysis uses: `v1` or `v2` |
+
+The environment override is `DOCEX_RATING_MODEL`; valid values are `v1` and `v2`, and the default is `v2`. `analysis.scoring.current_model()` resolves it.
+
+`v2` is the model approved on 2026-09-29: Peak is the best 8/6/4 results by age category; Consistency is a 10% trimmed mean, absent below 4 surviving results (3 at U-18); Form is the best 4/4/3 within 365 days; Final Points weights 0.35/0.25/0.40, renormalised; points reach 0 at 50 of score below the world #32 anchor. `v1` is the model before it, kept so the change can be reverted without a code change.
+
+**Reverting to the old model**
+
+1. Set `DOCEX_RATING_MODEL=v1`.
+2. Rebuild all three workbooks: `python build_performance_analysis.py`.
+3. Republish: `python -m webapp_publisher`.
+4. Do **not** run `validate_performance.py`. It is a deliberate independent reimplementation of v2 only and will fail against a v1 workbook by design.
+
+A revert deliberately does **not** undo two things:
+
+- the calendar-year age rule (spec D7), which decides an archer's age category and is not behind the switch;
+- the Peak and Consistency renames (spec D2, formerly Potential and Average), which apply to both models.
+
 ### Phase-specific rules
 
 | Location | Governs |
 | --- | --- |
 | `benchmarks/rules.py` | Sources, competition counts, ranks, anchors, category order |
 | `analysis/merge.py` | `MIN_PLAUSIBLE_SCORE = 400.0` |
-| `analysis/scoring.py` | `BEST_N`, `LATEST_N`, tail models |
+| `analysis/scoring.py` | The `RatingModel` objects (`V1`, `V2`), `current_model()` which selects one, and the tail models |
 | `analysis/categories.py` | Distance groups and supported categories |
 
 ---
