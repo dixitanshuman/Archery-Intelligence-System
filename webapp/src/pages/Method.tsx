@@ -3,8 +3,8 @@ import { Link, useLocation } from "react-router";
 import { FILTER_LABELS } from "../../netlify/lib/filters";
 import { useDoc } from "../lib/api";
 import { fmtGap, fmtScore } from "../lib/format";
-import { METHOD_GROUPS, methodTitle, type MethodId } from "../lib/method";
-import type { MethodDoc } from "../types";
+import { METHOD_GROUPS, methodTitle, ratingConstants, type MethodId } from "../lib/method";
+import type { MethodDoc, PerCategory } from "../types";
 
 function Section({ id, target, where, children }: { id: MethodId; target: string; where?: string; children: ReactNode }) {
   return (
@@ -22,6 +22,9 @@ function See({ id, children }: { id: MethodId; children: ReactNode }) {
 
 const LINE_ORDER = ["World #1", "#3", "#8", "#32"];
 
+/** "8 for a senior, 6 at under-21 and 4 at under-18": a per-category number in words. */
+const perCategory = (p: PerCategory) => `${p.senior} for a senior, ${p.u21} at under-21 and ${p.u18} at under-18`;
+
 export function Method() {
   const { data, error, loading } = useDoc<MethodDoc>("page", "method");
   const { hash } = useLocation();
@@ -34,6 +37,7 @@ export function Method() {
   if (loading) return <div className="loading">Loading How we measure…</div>;
   if (error || !data) return <div className="problem">This page couldn't be loaded. Try again in a minute.</div>;
   const c = data.constants;
+  const rm = ratingConstants(data.constants);
   const national = ["nrt", "trial", "nationals", "final_nrt", "khelo", "national_games"] as const;
   const international = ["olympics", "world_ch", "world_cup", "continental", "other_intl"] as const;
 
@@ -64,18 +68,39 @@ export function Method() {
           <h2 className="mgroup">The rating</h2>
           <Section id="rating" target={target} where="the archer page's rating block, Leaderboards, Home, Squad and Compare">
             <p>
-              The rating, Final Points, is VBF's own measure of how an archer's recent qualification scores compare with the
-              scores that qualify at world events. It is not the AAI ranking. It is calculated from three measures, each taken over the
-              counted scores of the last {c.rating_years} years, national and international together:
+              The rating, Final Points, is BullsAi's own measure of how an archer's recent qualification scores compare
+              with the scores that qualify at world events. It is not the AAI ranking. It is calculated from three
+              measures, taken over the counted scores of the last {c.rating_years} years, national and international
+              together:
             </p>
             <ul>
-              <li><b>Peak</b>: the mean of their best {c.best_n} scores.</li>
-              <li><b>Consistency</b>: the mean of all of them.</li>
-              <li><b>Form</b>: the mean of their latest {c.latest_n} scores.</li>
+              <li>
+                <b>Peak</b>: the mean of their best scores: {perCategory(rm.peak_n)}. A senior has more rounds behind
+                them, so a ceiling drawn from only four of them would be noise.
+              </li>
+              <li>
+                <b>Consistency</b>: the mean of their scores with the best and worst {rm.trim_pct}% set aside, so one
+                exceptional day and one disaster stop deciding how reliable they look. At least {rm.min_kept.senior} scores
+                must be left after the trim ({rm.min_kept.u18} at under-18); below that it is left blank rather than
+                guessed at.
+              </li>
+              <li>
+                <b>Form</b>: the mean of their best {rm.form_n.senior} scores of the last {rm.form_window_days} days
+                ({rm.form_n.u18} at under-18). Nothing in that window means no Form.
+              </li>
             </ul>
             <p>
-              With fewer than {c.best_n} competitions each measure uses every score available, so a new archer still gets a real
-              number. Each measure is converted into <See id="points">benchmark points</See>, and Final Points is the plain mean of the three.
+              Each measure is converted into <See id="points">benchmark points</See>, and Final Points is a weighted
+              blend: Form {Math.round(rm.weights.form * 100)}%, Peak {Math.round(rm.weights.peak * 100)}%,
+              Consistency {Math.round(rm.weights.consistency * 100)}%. Form carries most because it is the only measure
+              tied to the last year. Where a measure is missing the remaining weights are rescaled, rather than a
+              neutral value being invented for it.
+            </p>
+            <p>
+              That is the common case, not an exception: an archer with only a few rounds has no Consistency, and one who
+              has not shot in the last year has no Form. Their card says how much of the model the number rests on, for
+              example "Built from 75% of the model: no Consistency (too few rounds)". It is still a real rating, built
+              from fewer measures, and it moves as soon as the missing one can be computed.
             </p>
             <p>
               There is one rating per archer per category, and it ignores the competition filter. It is the same computation as the
@@ -91,14 +116,18 @@ export function Method() {
               <li>Between two anchors, points rise in a straight line. This is monotone and anyone can check it with a ruler.</li>
               <li>At or above the 100 anchor, points stay at 100.</li>
               <li>
-                Below the 50 anchor, points fall in a straight line to 0 at a score of 0. That way everyone below world top-32
-                stays spread out and ranked, rather than bunched at zero.
+                Below the 50 anchor, points fall in a straight line and reach 0 at {rm.zero_below} points of score below it.
+                A round {rm.zero_below} short of a world top-32 score is not a partial rating; it is none.
               </li>
             </ul>
             <p>
               The benchmark row matches the archer's age group at that distance: under 18, under 21 or senior, as in
-              "Recurve Men(U-21)". Age is taken from the date of birth today, or from the level they competed at when there is no
-              date of birth. If a distance has no row for their age group, the row it does have is used.
+              "Recurve Men(U-21)". Age groups follow World Archery's rule, so an archer shoots under-21 up to and
+              including the calendar year of their 20th birthday and moves up on 1 January, not on their birthday.
+              An archer who turns 21 in November has therefore been a senior since that January, which is why a card
+              can read "age 20" and "Senior" at once. Without a date of birth, the level they entered is read as a
+              ceiling: a Sub Junior entry means under-18, while a Senior entry could be anyone, so those archers are
+              not rated. If a distance has no row for their age group, the row it does have is used.
             </p>
             <p>
               On the archer page the marks on the bars sit at 50, 75 and 90 points (world #32, #8 and #3). The line beneath the number
@@ -132,11 +161,12 @@ export function Method() {
               If two scores are level, the more recent one is shown.
             </p>
           </Section>
-          <Section id="recent-average" target={target} where="the Recent average tile, Leaderboards, Squad's Form column and the score chart's Form line">
+          <Section id="recent-average" target={target} where="the Recent average tile, Leaderboards, Compare and the score chart's Form line">
             <p>
               <b>Recent average</b> is the mean of the latest {c.recent_n} counted scores. The <b>Form line</b> on the score chart is
-              the same mean, drawn at every round from the {c.recent_n}th on. The rating's Form, shown with its points on Squad and
-              Home, is the same mean scored against the benchmark.
+              the same mean, drawn at every round from the {c.recent_n}th on. It is a plain recent average and is not the
+              rating's Form, which takes the <i>best</i> {rm.form_n.senior} scores of the last {rm.form_window_days} days and is
+              scored against the benchmark (see <See id="rating">Rating · Final Points</See>).
             </p>
           </Section>
           <Section id="trend" target={target} where="the Trend tile and Compare">
@@ -179,7 +209,7 @@ export function Method() {
           <Section id="score-history" target={target} where="the archer page's Score chart and Compare's Score history">
             <p>
               Each dot is one counted score: filled for national results, a ring for international ones. The solid line is{" "}
-              <See id="recent-average">Form</See>, the mean of the latest {c.recent_n}. The dashed lines are the world qualifying
+              <See id="recent-average">Form line</See>, the mean of the latest {c.recent_n}. The dashed lines are the world qualifying
               scores for the archer's benchmark row: the Consistency scores that qualified 1st, 3rd, 8th and 32nd at world events.
             </p>
             {data.anchors.length > 0 && (
@@ -398,8 +428,13 @@ export function Method() {
           </Section>
           <Section id="ages" target={target} where="the archer page and Leaderboards">
             <p>
-              Age is completed years today, from the date of birth on the AAI roster. The age group follows from it:{" "}
-              <b>Sub Junior</b> under 18, <b>Junior</b> under 21, <b>Senior</b> from 21.
+              Age is completed years today, from the date of birth on the AAI roster, and the Age column and filter on
+              Leaderboards use it. The age group is a different thing: World Archery counts it by calendar year,
+              not by birthday. <b>Sub Junior</b> (under-18) runs up to and including the year of the 17th birthday,{" "}
+              <b>Junior</b> (under-21) up to the year of the 20th, and <b>Senior</b> after that. The group changes on
+              1 January, so an archer of 20 can already be a Senior and one of 17 can still be a Junior; the age shown
+              is always the true one. With no date of birth there is no age group and, for a Senior-level entry, no
+              rating: see <See id="points">benchmark points</See>.
             </p>
           </Section>
           <Section id="medals" target={target} where="the archer page, Leaderboards and Home">
@@ -465,7 +500,7 @@ export function Method() {
               <b>The squad by event</b> gives each of the six events (recurve men and women at 70 m and 60 m, compound men and
               women) its own board. Every member appears in every event they are rated in, best first; an archer with no rating in an event is left off it. The bar is their
               rating, its colour the world level it reaches: green from 90 (world #3), light green from 75 (#8), amber from 50 (#32)
-              and red below. The arrow is their rating's Form points against their Average points: ▲ means they are shooting above
+              and red below. The arrow is their rating's Form points against their Consistency points (left off when either is missing): ▲ means they are shooting above
               their own two-year level right now. The boards are rebuilt whenever new results are published.
             </p>
           </Section>

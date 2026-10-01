@@ -1,16 +1,18 @@
 import { DASH, fmtScore, worldLevel } from "../lib/format";
+import { coverageNote, unratedReason } from "../lib/rating";
 import type { Rating, RatingPart } from "../types";
 import { Info } from "./Info";
 
 const ANCHORS = [{ at: 50, label: "#32" }, { at: 75, label: "#8" }, { at: 90, label: "#3" }];
 
-export function RatingBlock({ rating }: { rating: Rating | null }) {
+/** `ageCategory` is only read to say why an archer has no rating: with no age group there is no benchmark. */
+export function RatingBlock({ rating, ageCategory }: { rating: Rating | null; ageCategory: string | null }) {
   if (!rating || rating.final_points === null) {
     return (
       <div className="rating">
         <div className="rl">Rating · Final Points<Info id="rating" /></div>
         <div className="rv">{DASH}</div>
-        <div className="rs">No rating in this category: no full 720 round in the last two years.</div>
+        <div className="rs">{unratedReason(rating, ageCategory)}{rating && ageCategory === null && <Info id="ages" />}</div>
       </div>
     );
   }
@@ -24,7 +26,7 @@ export function RatingBlock({ rating }: { rating: Rating | null }) {
         <span>{rating.competitions} competition{rating.competitions === 1 ? "" : "s"} in 2 years</span>
       </div>
       {parts.map(([name, part]) => (
-        <div className="pr" key={name}>
+        <div className={part.points === null ? "pr absent" : "pr"} key={name}>
           <span>{name}</span>
           <div className="tr">
             <i style={{ width: `${Math.min(part.points ?? 0, 100)}%` }} />
@@ -35,6 +37,7 @@ export function RatingBlock({ rating }: { rating: Rating | null }) {
       ))}
       <div className="ticks">{ANCHORS.map((a) => <span key={a.at} style={{ left: `${a.at}%` }}>{a.label}</span>)}</div>
       {rating.provisional && <div className="note">Provisional: fewer than 3 competitions.</div>}
+      {coverageNote(rating) && <div className="note">{coverageNote(rating)}</div>}
     </div>
   );
 }

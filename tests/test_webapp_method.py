@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import re
+from pathlib import Path
+
 from analysis.categories import SENIOR_CATEGORY, U18, U21
 from analysis.scoring import V1, V2, current_model
 from webapp_publisher import facts, stats
@@ -74,6 +77,19 @@ def test_the_single_best_n_and_latest_n_are_gone():
     # They were senior-only and would have misdescribed every other category.
     c = build_method(LINES)["constants"]
     assert "best_n" not in c and "latest_n" not in c
+
+
+METHOD_PAGE = Path(__file__).resolve().parent.parent / "webapp" / "src" / "pages" / "Method.tsx"
+
+
+def test_every_constant_the_method_page_reads_is_published():
+    # The page reads `c.<key>` (flat numbers) and `rm.<key>` (the rating model's own). The typecheck cannot
+    # see a key the document stopped publishing - it renders "undefined" - so this reads the page's source.
+    source = METHOD_PAGE.read_text(encoding="utf-8")
+    read = set(re.findall(r"(?<![\w.])(?:c|rm)\.([a-z][a-z0-9_]*)", source))
+    assert {"rating_years", "peak_n", "form_window_days", "zero_below"} <= read, "the pattern lost the page's reads"
+    published = set(build_method(LINES)["constants"])
+    assert read - published == set(), f"the page reads keys the document does not publish: {sorted(read - published)}"
 
 
 def test_world_lines_are_listed_per_benchmark_row_best_first():

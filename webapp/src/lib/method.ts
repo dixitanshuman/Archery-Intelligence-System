@@ -1,3 +1,5 @@
+import type { MethodDoc, RatingConstants } from "../types";
+
 /** Every section of How we measure, in page order. An (i) link names one of these ids, so a
  *  link to a section that doesn't exist fails the typecheck rather than landing nowhere. */
 export const METHOD_GROUPS = [
@@ -61,4 +63,11 @@ export function methodTitle(id: MethodId): string {
 
 export function methodHref(id: MethodId): string {
   return `/method#${id}`;
+}
+
+/** The rating model's numbers from the published constants. They arrive in the same flat document as the
+ *  numeric thresholds, so the document is typed Record<string, number> and the object-valued keys are
+ *  read through here. tests/test_webapp_method.py checks every key the page reads is published. */
+export function ratingConstants(constants: MethodDoc["constants"]): RatingConstants {
+  return constants as unknown as RatingConstants;
 }

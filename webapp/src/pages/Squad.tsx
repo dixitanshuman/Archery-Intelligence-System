@@ -74,7 +74,7 @@ export function Squad() {
           {data.members.length === 0 ? <p className="empty">No squad member has a result on record.</p> : (
             <div className="table-wrap">
               <table aria-label="Squad members">
-                <thead><tr><th>Archer</th><th>Category</th><th className="n">Rating<Info id="rating" /></th><th className="n">Rank</th><th className="n">Form<Info id="recent-average" /></th><th>Latest result</th></tr></thead>
+                <thead><tr><th>Archer</th><th>Category</th><th className="n">Rating<Info id="rating" /></th><th className="n">Rank</th><th className="n">Form<Info id="rating" /></th><th>Latest result</th></tr></thead>
                 <tbody>
                   {data.members.map((m) => (
                     <tr key={m.id}>

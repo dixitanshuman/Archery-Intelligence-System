@@ -575,6 +575,9 @@ tr.squad-row td { background: color-mix(in srgb, var(--accent) 9%, transparent);
 .ticks { position: relative; height: 16px; margin: 4px 54px 0 80px; font-size: 10px; opacity: .7; }
 .ticks span { position: absolute; transform: translateX(-50%); top: 2px; }
 .note { font-size: 12px; opacity: .75; margin-top: 8px; }
+/* A measure the rating could not compute: a blank track, not an empty bar that reads as 0. */
+.pr.absent span, .pr.absent em { opacity: .5; }
+.pr.absent .tr { background-image: repeating-linear-gradient(90deg, transparent 0 5px, color-mix(in srgb, currentColor 18%, transparent) 5px 6px); }
 
 /* tabs and the filter */
 .tabs, .filters { display: flex; gap: 8px; padding: 0 24px 14px; flex-wrap: wrap; align-items: center; }
