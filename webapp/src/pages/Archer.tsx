@@ -122,7 +122,7 @@ export function Archer() {
           sub={!t ? "needs 4 rounds in 2 years" : t.per_year !== null
             ? `points a year · ${t.rounds} rounds over ${fmtScore(t.months)} months`
             : "change seen, first 3 rounds to last 3"} />
-        <StatTile label="Consistency" info="consistency" value={cons ? `±${fmtScore(cons.sd)}` : DASH}
+        <StatTile label="Standard Deviation" info="standard-deviation" value={cons ? `±${fmtScore(cons.sd)}` : DASH}
           sub={cons ? `points · latest ${cons.rounds} rounds · ${fmtScore(cons.cv)}% of the mean` : "needs 4 rounds"} />
         <StatTile label="Qual. arrow avg" info="arrow-average" value={fmtArrow(stats?.qual_arrow_avg?.value)}
           sub={stats?.qual_arrow_avg ? `${stats.qual_arrow_avg.rounds} rounds · last 12 months` : "no round in 12 months"} />

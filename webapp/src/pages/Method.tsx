@@ -156,11 +156,15 @@ export function Method() {
               mean of the first 3, with no "/yr". Compare highlights the better Trend only between two rates a year.
             </p>
           </Section>
-          <Section id="consistency" target={target} where="the Consistency tile and Compare">
+          <Section id="standard-deviation" target={target} where="the Standard Deviation tile and Compare">
             <p>
-              Consistency is the spread of the latest {c.consistency_window} counted scores: their standard deviation, shown as
-              "± points". It also appears as a share of their mean (the coefficient of variation). Smaller means steadier. It needs{" "}
+              Standard Deviation is the spread of the latest {c.consistency_window} counted scores, shown as "± points". It also
+              appears as a share of their mean (the coefficient of variation). Smaller means steadier. It needs{" "}
               {c.min_rounds_consistency} rounds, and in Compare the smaller spread is the one highlighted.
+            </p>
+            <p>
+              It is not the rating's <b>Consistency</b>. That is one of the three parts of the <See id="rating">rating</See>, in
+              points against the world benchmark, where more is better. This one is a spread in score points, where less is better.
             </p>
           </Section>
           <Section id="arrow-average" target={target} where="the Qual. arrow avg tile, Leaderboards and the Arrow average target">
@@ -366,7 +370,7 @@ export function Method() {
               two archers can't be identified. The head-to-head covers elimination matches only.
             </p>
             <p>
-              In the headline numbers the better value is highlighted: higher is better, except Consistency, where the smaller
+              In the headline numbers the better value is highlighted: higher is better, except Standard Deviation, where the smaller
               spread wins. Competitions is a count, not a merit, so it is never highlighted. Neither side is highlighted when the
               values tie or one of them is blank.
             </p>

@@ -15,7 +15,7 @@ import type { ArcherCategory, ArcherDoc, Stats } from "../types";
 type Cell = (c: ArcherCategory, s: Stats | undefined) => string;
 type Value = (c: ArcherCategory, s: Stats | undefined) => number | null | undefined;
 interface Row { label: string; show: Cell; value: Value; better: Direction; info: MethodId }
-/** Higher is better except Consistency (a smaller spread); Competitions is a count, not a merit.
+/** Higher is better except Standard Deviation (a smaller spread); Competitions is a count, not a merit.
  *  Trend compares only per-year rates: an observed change is a different measure. */
 const ROWS: Row[] = [
   { label: "Rating · Final Points", show: (c) => fmtScore(c.rating?.final_points), value: (c) => c.rating?.final_points, better: "high", info: "rating" },
@@ -24,7 +24,7 @@ const ROWS: Row[] = [
   { label: "Recent average", show: (_c, s) => fmtScore(s?.recent_avg?.value), value: (_c, s) => s?.recent_avg?.value, better: "high", info: "recent-average" },
   { label: "Trend", show: (_c, s) => (s?.trend ? `${fmtGap(s.trend.per_year ?? s.trend.observed)}${s.trend.per_year !== null ? "/yr" : ""}` : DASH),
     value: (_c, s) => s?.trend?.per_year, better: "high", info: "trend" },
-  { label: "Consistency", show: (_c, s) => (s?.consistency ? `±${fmtScore(s.consistency.sd)}` : DASH), value: (_c, s) => s?.consistency?.sd, better: "low", info: "consistency" },
+  { label: "Standard Deviation", show: (_c, s) => (s?.consistency ? `±${fmtScore(s.consistency.sd)}` : DASH), value: (_c, s) => s?.consistency?.sd, better: "low", info: "standard-deviation" },
   { label: "Qual. arrow avg", show: (_c, s) => fmtArrow(s?.qual_arrow_avg?.value), value: (_c, s) => s?.qual_arrow_avg?.value, better: "high", info: "arrow-average" },
   { label: "Gap to leader", show: (_c, s) => fmtGap(s?.gap?.leader), value: (_c, s) => s?.gap?.leader, better: "high", info: "gap-to-leader" },
   { label: "vs top 8", show: (_c, s) => fmtGap(s?.gap?.top8), value: (_c, s) => s?.gap?.top8, better: "high", info: "vs-top-8" },

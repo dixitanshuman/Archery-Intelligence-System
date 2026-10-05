@@ -57,4 +57,13 @@ describe("the rendered Method page, under both rating models", () => {
     expect(text).not.toMatch(/best scores in the last|best 4 scores in the last|more rounds behind them/);
     expect(text).not.toMatch(/\d+% of the model/);
   });
+
+  it("calls the spread measure Standard Deviation, and says it is not the rating's Consistency", () => {
+    const text = renderedText("v2");
+    expect(text).toContain("Standard deviation");
+    expect(text).toContain("Where you see it: the Standard Deviation tile and Compare");
+    expect(text).toContain("It is not the rating's Consistency.");
+    expect(text).not.toContain("the Consistency tile");
+    expect(text).not.toMatch(/except Consistency/);
+  });
 });

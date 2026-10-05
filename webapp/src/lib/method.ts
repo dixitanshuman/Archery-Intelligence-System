@@ -13,7 +13,7 @@ export const METHOD_GROUPS = [
     { id: "best", title: "Best · 12 months and best ever" },
     { id: "recent-average", title: "Recent average and form" },
     { id: "trend", title: "Trend" },
-    { id: "consistency", title: "Consistency" },
+    { id: "standard-deviation", title: "Standard deviation" },
     { id: "arrow-average", title: "Arrow averages" },
     { id: "score-history", title: "Score history chart" },
     { id: "age-curve", title: "Age and the champions" },
