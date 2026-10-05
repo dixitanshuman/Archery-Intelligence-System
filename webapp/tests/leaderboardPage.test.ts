@@ -201,3 +201,12 @@ describe("the leaderboard page, never scrolling sideways: columns drop out whole
     expect(html).toMatch(/<span class="full">Consistency<\/span><span class="short" aria-hidden="true">Cons\.<\/span>/);
   });
 });
+
+describe("the leaderboard page: the (i) beside a merged figure opens the section that explains the merge", () => {
+  it("points the Win % heading at the Leaderboards part of How we measure, not at the elimination-only record", () => {
+    const { html } = render([row()]);
+    const th = html.match(/<th[^>]*><button[^>]*>Win %<\/button>([\s\S]*?)<\/th>/)?.[1] ?? "";
+    expect(th).toContain('href="/method#leaderboards"');
+    expect(th).not.toContain("#elimination");
+  });
+});
