@@ -34,6 +34,11 @@ def _value(block: dict | None, field: str):
     return block[field] if block else None
 
 
+def _points(rating: dict, part: str):
+    """A rating part's points, or None when the rating has no such part or could not compute it."""
+    return (rating.get(part) or {}).get("points")
+
+
 def leaderboard_row(doc: dict, category: dict, value: str) -> dict:
     stats = category["stats"][value]
     rating = category["rating"]
@@ -42,6 +47,8 @@ def leaderboard_row(doc: dict, category: dict, value: str) -> dict:
         "vbf": doc["vbf"], "prov_id": doc["provisional_id"],
         "rating": rating["final_points"], "competitions": rating["competitions"],
         "provisional": rating["provisional"], "rank": None,
+        "peak": _points(rating, "peak"), "consistency": _points(rating, "consistency"),
+        "form": _points(rating, "form"),
         "best_12m": _value(stats["best_12m"], "score"),
         "recent_avg": _value(stats["recent_avg"], "value"),
         "medals": doc["medals"],

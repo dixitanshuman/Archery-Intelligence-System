@@ -23,16 +23,19 @@ def block(best=None, recent=None, win=None, arrow=None, gap=None):
             "gap": {"leader": gap, "top8": 1.0, "led": 1, "n": 3} if gap is not None else None}
 
 
-def doc(aai, name, points, comps, *, key="RM70", filters=NRT, state="Delhi", age=25, **blk):
+def doc(aai, name, points, comps, *, key="RM70", filters=NRT, state="Delhi", age=25, parts=None, **blk):
     return {"aai_id": aai, "name": name, "state": state, "age": age, "vbf": aai == "A",
             "provisional_id": False, "medals": {"gold": 1, "silver": 0, "bronze": 2},
             "categories": [{"key": key, "filters": list(filters),
-                            "rating": ({"final_points": points, "competitions": comps, "provisional": comps < 3}
+                            "rating": ({"final_points": points, "competitions": comps, "provisional": comps < 3,
+                                        **(parts or {})}
                                        if points is not None else None),
                             "stats": {v: block(**blk) for v in filters}}]}
 
 
-DOCS = [doc("A", "Asha", 80.0, 5, best=680.0, recent=675.5, win=60.0, arrow=9.38, gap=-4.0),
+PARTS = {"peak": {"score": 691.0, "points": 88.7}, "consistency": {"score": 678.3, "points": 80.5},
+         "form": {"score": 683.2, "points": 93.8}}
+DOCS = [doc("A", "Asha", 80.0, 5, best=680.0, recent=675.5, win=60.0, arrow=9.38, gap=-4.0, parts=PARTS),
         doc("B", "Bala", 85.0, 4), doc("C", "Chitra", 80.0, 3, state="Goa", age=17),
         doc("D", "Dev", 90.0, 2, age=None)]
 ACTIVE = {(x, "RM70", v) for x in "ABCD" for v in NRT}
@@ -53,8 +56,20 @@ def test_a_row_carries_the_archers_numbers_for_that_filter():
     [asha] = [r for r in boards()[("RM70", "nrt")]["ranked"] if r["id"] == "A"]
     assert asha == {"id": "A", "name": "Asha", "state": "Delhi", "age": 25, "vbf": True, "prov_id": False,
                     "rating": 80.0, "competitions": 5, "provisional": False, "rank": 2,
+                    "peak": 88.7, "consistency": 80.5, "form": 93.8,
                     "best_12m": 680.0, "recent_avg": 675.5, "medals": {"gold": 1, "silver": 0, "bronze": 2},
                     "win_pct": 60.0, "arrow_avg": 9.38, "gap": -4.0}
+
+
+def test_a_part_the_rating_could_not_compute_is_none_never_zero():
+    parts = {"peak": {"score": 691.0, "points": 88.7}, "consistency": {"score": None, "points": None},
+             "form": {"score": 0.0, "points": 0.0}}
+    b = boards([doc("A", "Asha", 80.0, 5, parts=parts), doc("B", "Bala", 85.0, 4)],
+               {(x, "RM70", v) for x in "AB" for v in NRT})[("RM70", "all")]
+    [asha] = [r for r in b["ranked"] if r["id"] == "A"]
+    [bala] = [r for r in b["ranked"] if r["id"] == "B"]
+    assert (asha["peak"], asha["consistency"], asha["form"]) == (88.7, None, 0.0)     # a computed 0 stays 0
+    assert (bala["peak"], bala["consistency"], bala["form"]) == (None, None, None)    # a rating without the parts
 
 
 def test_a_filter_board_holds_only_archers_active_in_it():
