@@ -4,6 +4,7 @@ import { APP_SUBLINE, APP_TAGLINE, APP_TITLE } from "../../server/brand";
 import { Wordmark } from "../components/Brand";
 import { postJson } from "../lib/api";
 import { safeNext } from "../lib/format";
+import { useSession } from "../lib/session";
 
 const OFFLINE = "Can't reach the site. Check your connection.";
 
@@ -17,6 +18,8 @@ export function SignIn() {
   const [info, setInfo] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const session = useSession();
+  const [password, setPassword] = useState("");
 
   async function sendCode(event?: FormEvent) {
     event?.preventDefault();
@@ -42,6 +45,31 @@ export function SignIn() {
     setError(String(res.body.message ?? "Something went wrong."));
   }
 
+  async function enter(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true); setError(null);
+    const res = await postJson("/api/auth/password", { password }).catch(() => null);
+    setBusy(false);
+    if (!res) { setError(OFFLINE); return; }
+    if (res.status === 200) { navigate(next, { replace: true }); return; }
+    setError(String(res.body.message ?? "Something went wrong."));
+  }
+
+  // The mode is not known until the session answers; show no form rather than the wrong one.
+  if (session.status === "loading") {
+    return (
+      <main className="signin">
+        <div className="signin-card">
+          <Wordmark height={150} />
+          <h1 className="sr-only">{APP_TITLE}</h1>
+          <div className="tagline">{APP_TAGLINE}</div>
+          <div className="subline">{APP_SUBLINE}</div>
+          <p>Checking…</p>
+        </div>
+      </main>
+    );
+  }
+
   return (
     <main className="signin">
       <div className="signin-card">
@@ -49,7 +77,17 @@ export function SignIn() {
         <h1 className="sr-only">{APP_TITLE}</h1>
         <div className="tagline">{APP_TAGLINE}</div>
         <div className="subline">{APP_SUBLINE}</div>
-        {step === "email" ? (
+        {session.mode === "password" ? (
+          <form onSubmit={enter}>
+            <p>Enter the site password to see the archive on this device. It is remembered for 30 days.</p>
+            <label htmlFor="password">Site password</label>
+            <input id="password" type="password" autoComplete="current-password" required
+              value={password} onChange={(e) => setPassword(e.target.value)} />
+            <button className="primary" disabled={busy || password.length === 0}>
+              {busy ? "Checking…" : "Open the archive"}
+            </button>
+          </form>
+        ) : step === "email" ? (
           <form onSubmit={sendCode}>
             <p>For Vijayi Bharat staff. Sign in with your VBF email and we'll send you a code.</p>
             <label htmlFor="email">VBF email</label>
