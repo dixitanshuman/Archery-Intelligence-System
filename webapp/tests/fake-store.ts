@@ -1,3 +1,4 @@
+import { rateNetwork } from "../server/ip";
 import type { AuthStore, CodeRow, DocHit, DocStore, Outcome, RecentCodes } from "../server/store";
 
 interface StoredCode extends CodeRow { email: string; createdAt: Date; usedAt: Date | null; voidedAt: Date | null; ip: string | null }
@@ -9,6 +10,7 @@ export class FakeAuthStore implements AuthStore {
   blocked = new Set<string>();
   log: { email: string; outcome: Outcome }[] = [];
   private nextId = 1;
+  passwordAttempts: { at: Date; ip: string }[] = [];
 
   constructor(private readonly clock: () => Date) {}
 
@@ -75,6 +77,16 @@ export class FakeAuthStore implements AuthStore {
   }
 
   async logSignIn(email: string, outcome: Outcome) { this.log.push({ email, outcome }); }
+
+  async recentFailedPasswords(network: string, since: Date): Promise<number> {
+    return this.passwordAttempts.filter(
+      (a) => a.at > since && (a.ip === network || rateNetwork(a.ip) === network)).length;
+  }
+
+  async recordFailedPassword(ip: string, pruneBefore: Date): Promise<void> {
+    this.passwordAttempts.push({ at: this.clock(), ip });
+    this.passwordAttempts = this.passwordAttempts.filter((a) => a.at >= pruneBefore);
+  }
   async withAddressLock<T>(_email: string, work: (store: AuthStore) => Promise<T>): Promise<T> { return work(this); }
 
   private find(codeId: number) { return this.codes.find((c) => c.codeId === codeId); }

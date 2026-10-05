@@ -93,6 +93,18 @@ export class PgAuthStore implements AuthStore {
       [email, outcome, ip, userAgent?.slice(0, 300) ?? null]);
   }
 
+  async recentFailedPasswords(network: string, since: Date): Promise<number> {
+    const { rows } = await this.db.query(
+      `select count(*)::int as n from webapp_auth.password_attempts
+        where ip <<= $1::inet and at > $2`, [network, since]);
+    return rows[0].n;
+  }
+
+  async recordFailedPassword(ip: string, pruneBefore: Date): Promise<void> {
+    await this.db.query("insert into webapp_auth.password_attempts (ip) values ($1)", [ip]);
+    await this.db.query("delete from webapp_auth.password_attempts where at < $1", [pruneBefore]);
+  }
+
   async withAddressLock<T>(email: string, work: (store: AuthStore) => Promise<T>): Promise<T> {
     if (!this.pool) throw new Error("withAddressLock needs the pool");
     const client = await this.pool.connect();

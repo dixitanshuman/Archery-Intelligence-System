@@ -24,6 +24,13 @@ export interface AuthStore {
   createSession(email: string, expiresAt: Date): Promise<string>;
   findSession(sessionId: string, now: Date): Promise<{ email: string; expiresAt: Date } | null>;
   logSignIn(email: string, outcome: Outcome, ip: string | null, userAgent: string | null): Promise<void>;
+  /**
+   * Failed guesses at the shared password from this address in the window.
+   * `network` is `rateNetwork(ip)`: an IPv4 address, or an IPv6 /64.
+   */
+  recentFailedPasswords(network: string, since: Date): Promise<number>;
+  /** Records one failure against the real address, and drops rows older than `pruneBefore`. */
+  recordFailedPassword(ip: string, pruneBefore: Date): Promise<void>;
   /** Runs `work` in one transaction holding an advisory lock on the address. */
   withAddressLock<T>(email: string, work: (store: AuthStore) => Promise<T>): Promise<T>;
 }
