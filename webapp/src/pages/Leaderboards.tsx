@@ -8,13 +8,13 @@ import type { MethodId } from "../lib/method";
 import type { LeaderIndex, LeaderRow, Leaderboard } from "../types";
 
 type SortKey = "rank" | "name" | "age" | "rating" | "peak" | "consistency" | "form" | "best_12m" | "recent_avg" | "competitions" | "win_pct" | "arrow_avg" | "gap";
-const COLUMNS: { key: SortKey; label: string; title?: string; info?: MethodId }[] = [
+const COLUMNS: { key: SortKey; label: string; short?: string; title?: string; info?: MethodId }[] = [
   { key: "rank", label: "Rank" },
   { key: "name", label: "Archer" },
   { key: "age", label: "Age", info: "ages" },
   { key: "rating", label: "Rating", title: "Final Points: the BullsAi rating, which ignores the competition filter", info: "rating" },
   { key: "peak", label: "Peak", title: "Peak points of the rating: their best scores against the world benchmark", info: "rating" },
-  { key: "consistency", label: "Consistency", title: "Consistency points of the rating: how their typical scores compare with the world benchmark; blank with too few rounds", info: "rating" },
+  { key: "consistency", label: "Consistency", short: "Cons.", title: "Consistency points of the rating: how their typical scores compare with the world benchmark; blank with too few rounds", info: "rating" },
   { key: "form", label: "Form", title: "Form points of the rating: how their recent scores compare with the world benchmark", info: "rating" },
   { key: "best_12m", label: "Best · 12 mo", info: "best" },
   { key: "recent_avg", label: "Recent avg", title: "Mean of the latest 4 rounds", info: "recent-average" },
@@ -26,6 +26,12 @@ const COLUMNS: { key: SortKey; label: string; title?: string; info?: MethodId }[
 const ASCENDING = new Set<SortKey>(["rank", "name", "age"]);
 /** Headings of more than one word may wrap, so the board fits a laptop screen without squeezing the names. */
 const WRAPS = new Set<SortKey>(["best_12m", "recent_avg", "competitions", "arrow_avg", "gap"]);
+/** The order columns drop out as the screen narrows (see "table.board .hide-n" in app.css, which holds the widths):
+ *  1 goes first. A hidden column is not shown at all, never clipped. Rank, Archer, Rating, Peak, Consistency and Form never drop. */
+const DROPS: Partial<Record<SortKey | "medals", number>> = {
+  medals: 1, gap: 2, competitions: 3, recent_avg: 4, age: 5, best_12m: 6, arrow_avg: 7, win_pct: 8,
+};
+const hide = (key: SortKey | "medals") => (DROPS[key] ? ` hide-${DROPS[key]}` : "");
 const AGES = [["all", "All ages"], ["u21", "Under 21"], ["u18", "Under 18"], ["21plus", "21 and over"]] as const;
 
 export function inAge(row: LeaderRow, age: string): boolean {
@@ -72,18 +78,18 @@ function Row({ r, cat, filter }: { r: LeaderRow; cat: string; filter: string }) 
         {r.prov_id && <span className="tag">not on roster</span>}
         <div className="dt">{r.state ?? DASH}</div>
       </td>
-      <td className="n">{r.age ?? DASH}</td>
+      <td className={"n" + hide("age")}>{r.age ?? DASH}</td>
       <td className="n"><b>{fmtWhole(r.rating)}</b></td>
       <td className="n">{fmtWhole(r.peak)}</td>
       <td className="n">{fmtWhole(r.consistency)}</td>
       <td className="n">{fmtWhole(r.form)}</td>
-      <td className="n">{fmtWhole(r.best_12m)}</td>
-      <td className="n">{fmtWhole(r.recent_avg)}</td>
-      <td className="n">{r.competitions}</td>
-      <td className="n">{fmtWhole(r.win_pct)}{r.win_pct !== null ? "%" : ""}</td>
-      <td className="n">{fmtArrow(r.arrow_avg)}</td>
-      <td className="n">{fmtWhole(r.gap, true)}</td>
-      <td className="n" title="National medals: gold · silver · bronze">
+      <td className={"n" + hide("best_12m")}>{fmtWhole(r.best_12m)}</td>
+      <td className={"n" + hide("recent_avg")}>{fmtWhole(r.recent_avg)}</td>
+      <td className={"n" + hide("competitions")}>{r.competitions}</td>
+      <td className={"n" + hide("win_pct")}>{fmtWhole(r.win_pct)}{r.win_pct !== null ? "%" : ""}</td>
+      <td className={"n" + hide("arrow_avg")}>{fmtArrow(r.arrow_avg)}</td>
+      <td className={"n" + hide("gap")}>{fmtWhole(r.gap, true)}</td>
+      <td className={"n" + hide("medals")} title="National medals: gold · silver · bronze">
         {r.medals.gold}<span className="vh"> gold</span> · {r.medals.silver}<span className="vh"> silver</span> · {r.medals.bronze}<span className="vh"> bronze</span>
       </td>
     </tr>
@@ -100,12 +106,14 @@ function BoardTable({ rows, cat, filter, sort, onSort, label }: {
         <thead>
           <tr>
             {COLUMNS.map((c) => (
-              <th key={c.key} className={c.key === "name" ? "nm" : WRAPS.has(c.key) ? "n wrap" : "n"} title={c.title}
+              <th key={c.key} className={(c.key === "name" ? "nm" : WRAPS.has(c.key) ? "n wrap" : "n") + hide(c.key)} title={c.title}
                 aria-sort={sort === c.key ? (ASCENDING.has(c.key) ? "ascending" : "descending") : "none"}>
-                <button type="button" className="sort" onClick={() => onSort(c.key)}>{c.label}</button>{c.info && <Info id={c.info} />}
+                <button type="button" className="sort" aria-label={c.short ? c.label : undefined} onClick={() => onSort(c.key)}>
+                  {c.short ? <><span className="full">{c.label}</span><span className="short" aria-hidden="true">{c.short}</span></> : c.label}
+                </button>{c.info && <Info id={c.info} />}
               </th>
             ))}
-            <th className="n" title="National medals: gold · silver · bronze">Medals<Info id="medals" /></th>
+            <th className={"n" + hide("medals")} title="National medals: gold · silver · bronze">Medals<Info id="medals" /></th>
           </tr>
         </thead>
         <tbody>{rows.map((r) => <Row key={r.id} r={r} cat={cat} filter={filter} />)}</tbody>
@@ -176,7 +184,7 @@ export function Leaderboards() {
         </select>
       </div>
       <section className="row1">
-        <div className="card">
+        <div className="card board-card">
           {boardLoading ? <p className="empty">Loading…</p>
             : board.error === "not_found" ? <p className="empty">No archer has a result of this type in the last 2 years.</p>
             : board.error ? <p className="empty">This board couldn't be loaded. Try again in a minute.</p>

@@ -29,7 +29,7 @@ function render(ranked: LeaderRow[], search = "", provisional: LeaderRow[] = [])
   store.board = { category: "RM70", label: "Recurve Men · 70 m", filter: "all", ranked, provisional, states: ["Delhi", "Goa"] } satisfies Leaderboard;
   const html = renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: [`/leaderboards${search}`] }, createElement(Leaderboards)));
   const table = html.match(/<table[^>]*aria-label="Ranked"[\s\S]*?<\/table>/)?.[0] ?? "";
-  const text = (cell: string) => cell.replace(/<[^>]*>/g, "").replace(/&#x27;/g, "'").replace(/\s+/g, " ").trim();
+  const text = (cell: string) => cell.replace(/<span class="short"[^>]*>[^<]*<\/span>/g, "").replace(/<[^>]*>/g, "").replace(/&#x27;/g, "'").replace(/\s+/g, " ").trim();
   const cells = (tr: string, tag: string) => [...tr.matchAll(new RegExp(`<${tag}[^>]*>([^]*?)</${tag}>`, "g"))].map((m) => text(m[1]));
   const trs = [...table.matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map((m) => m[1]);
   return { head: trs.length ? cells(trs[0], "th") : [], body: trs.slice(1).map((tr) => cells(tr, "td")), html };
@@ -153,13 +153,51 @@ describe("the leaderboard page, item 8: value columns centred, the archer column
     const headers = [...html.matchAll(/<th class="([^"]*)"[^>]*><button[^>]*>([^<]*)</g)].map((m) => [m[2], m[1]]);
     expect(headers.filter(([, cls]) => !cls.split(" ").includes("n")).map(([label]) => label)).toEqual(["Archer"]);
     const cells = html.match(/<tbody><tr>([\s\S]*?)<\/tr>/)?.[1] ?? "";
-    expect([...cells.matchAll(/<td class="(n|nm)"/g)].map((m) => m[1] === "n")).toEqual(
+    expect([...cells.matchAll(/<td class="(n|nm)[ "]/g)].map((m) => m[1] === "n")).toEqual(
       [true, false, true, true, true, true, true, true, true, true, true, true, true, true]);
   });
 
   it("centres the value cells and headings of the board table, and never the name column", () => {
     expect(rule("table.board td.n, table.board th.n")).toMatch(/text-align:\s*center/);
-    expect(css).not.toMatch(/table\.board\s+td\s*[,{]|table\.board\s+td:first/);   // no rule that would reach the name cell
+    const centred = [...css.replace(/\/\*[^]*?\*\//g, "").matchAll(/([^{}]+)\{[^{}]*text-align:\s*center[^{}]*\}/g)].map((m) => m[1].trim()).filter((sel) => sel.includes("board"));
+    expect(centred).toEqual(["table.board td.n, table.board th.n"]);                  // no rule that would reach the name cell
     expect(rule("td.n, th.n")).toMatch(/text-align:\s*right/);                       // every other table keeps its right alignment
+  });
+});
+
+describe("the leaderboard page, never scrolling sideways: columns drop out whole as the screen narrows", () => {
+  const css = readFileSync(new URL("../src/styles/app.css", import.meta.url), "utf-8");
+  const breakpoints = [...css.matchAll(/@media \(max-width: (\d+)px\) \{ table\.board \.hide-(\d) \{ display: none; \} \}/g)]
+    .map((m) => ({ width: Number(m[1]), tier: Number(m[2]) }));
+
+  it("has a media rule for every tier a column carries, Medals first and Gap to leader second", () => {
+    const { html } = render([row()]);
+    const tierOf = (label: string) => html.match(new RegExp(`<th class="[^"]*hide-([0-9])[^"]*"[^>]*><button[^>]*>${label}`))?.[1];
+    expect(tierOf("Medals")).toBeUndefined();   // Medals' header is not a sort button: see the next line
+    expect(html).toMatch(/<th class="n hide-1" title="National medals[^>]*>Medals/);
+    expect(tierOf("Gap to leader")).toBe("2");
+    const used = new Set([...html.matchAll(/hide-(\d)/g)].map((m) => Number(m[1])));
+    expect([...used].sort()).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(breakpoints.map((b) => b.tier).sort()).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+  });
+
+  it("drops a later tier at the same width or narrower than an earlier one, so a column never comes back as the screen shrinks", () => {
+    const byTier = [...breakpoints].sort((a, b) => a.tier - b.tier);
+    for (let i = 1; i < byTier.length; i++) expect(byTier[i].width).toBeLessThanOrEqual(byTier[i - 1].width);
+  });
+
+  it("never drops Rank, Archer, Rating, Peak, Consistency or Form", () => {
+    const { html } = render([row()]);
+    for (const label of ["Rank", "Archer", "Rating", "Peak", "Consistency", "Form"]) {
+      const th = html.match(new RegExp(`<th class="([^"]*)"[^>]*><button[^>]*>(?:<span[^>]*>)?${label}`))?.[1];
+      expect(th, label).toBeDefined();
+      expect(th, label).not.toMatch(/hide-/);
+    }
+  });
+
+  it("writes Consistency as Cons. only in the CSS-shown short form, with the full name on the button", () => {
+    const { html } = render([row()]);
+    expect(html).toContain('aria-label="Consistency"');
+    expect(html).toMatch(/<span class="full">Consistency<\/span><span class="short" aria-hidden="true">Cons\.<\/span>/);
   });
 });

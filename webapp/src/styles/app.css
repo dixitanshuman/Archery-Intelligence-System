@@ -22,7 +22,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, [tabindex]:focus-vis
 .signin-card .tagline { font-size: 12px; font-weight: 800; letter-spacing: .3em; text-transform: uppercase; color: var(--card-ink); text-align: center; margin: 4px 0 6px; }
 .signin-card .subline { font-size: 10px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--ink2); text-align: center; margin: 0 0 20px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.nav { display: flex; gap: 16px; font-size: 13px; }
+.nav { display: flex; flex-wrap: wrap; gap: 6px 16px; max-width: 100%; font-size: 13px; }
 .nav a { color: var(--nav); text-decoration: none; }
 .nav a.active { color: var(--nav-on); font-weight: 600; }
 .bar-tools { display: flex; align-items: center; gap: 12px; margin-left: auto; }
@@ -700,6 +700,36 @@ table.board td.n, table.board th.n { text-align: center; }
 table.board th { vertical-align: bottom; }
 table.board th.wrap { white-space: normal; }
 table.board .nm { min-width: 180px; }
+table.board .short { display: none; }
+/* The board never scrolls sideways. As the screen narrows, columns drop out whole, in this order: Medals, Gap to leader,
+   Rated comps, Recent avg, Age, Best, Arrow avg, Win % (each width is where the next column would no longer fit).
+   Rank, Archer, Rating, Peak, Consistency and Form never drop. Below 1040px the table is also tightened (smaller type and
+   padding, no (i) links, Consistency written "Cons."), and below 520px tightened again. */
+@media (max-width: 1259px) { table.board .hide-1 { display: none; } }
+@media (max-width: 1179px) { table.board .hide-2 { display: none; } }
+@media (max-width: 1119px) { table.board .hide-3 { display: none; } }
+@media (max-width: 619px) { table.board .hide-4 { display: none; } }
+@media (max-width: 569px) { table.board .hide-5 { display: none; } }
+@media (max-width: 539px) { table.board .hide-6 { display: none; } }
+@media (max-width: 409px) { table.board .hide-7 { display: none; } }
+@media (max-width: 369px) { table.board .hide-8 { display: none; } }
+@media (max-width: 1039px) {
+  .board-card { padding: 12px 8px; }
+  table.board { font-size: 12.5px; }
+  table.board th, table.board td { padding-left: 4px; padding-right: 4px; }
+  table.board th { font-size: 10.5px; letter-spacing: .04em; }
+  table.board th .info { display: none; }
+  table.board .nm { min-width: 96px; }
+  table.board .full { display: none; }
+  table.board .short { display: inline; }
+}
+@media (max-width: 519px) {
+  .board-card { padding: 10px 4px; }
+  table.board { font-size: 12px; }
+  table.board th, table.board td { padding-left: 2px; padding-right: 2px; }
+  table.board th { font-size: 9.5px; letter-spacing: 0; }
+  table.board .nm { min-width: 76px; }
+}
 td .cn { font-weight: 600; }
 td .dt, .muted { color: var(--ink2); font-size: 12px; }
 .md { font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
