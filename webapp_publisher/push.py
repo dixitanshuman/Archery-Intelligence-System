@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import psycopg
 from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
 
 from database.connection import connect
 from webapp_publisher import migrate
@@ -28,6 +29,16 @@ def copy_columns() -> tuple[str, ...]:
 def row_for(row: tuple, *, run_id: int) -> tuple:
     kind, key, filter_, doc = row
     return (kind, key, filter_, doc, run_id)
+
+
+INSERT_RUN = ("insert into webapp.publish_runs (national_as_of, world_as_of, documents, bytes, notes) "
+              "values (%s, %s, %s, %s, %s) returning run_id")
+
+
+def run_params(source: dict) -> tuple:
+    """The insert's parameters, from a ``latest_run`` row (dict_row hands back ``notes`` as a dict)."""
+    return (source["national_as_of"], source["world_as_of"], source["documents"],
+            source["bytes"], Jsonb(source["notes"]))
 
 
 def latest_run(conn) -> dict | None:
@@ -57,11 +68,7 @@ def push(*, dry_run: bool) -> int:
         # psycopg commits when this block exits normally and rolls back when it raises,
         # so every check that must stop the push sits inside it.
         with psycopg.connect(url, row_factory=dict_row) as site:
-            run_id = site.execute(
-                "insert into webapp.publish_runs (national_as_of, world_as_of, documents, bytes, notes) "
-                "values (%s, %s, %s, %s, %s) returning run_id",
-                (source["national_as_of"], source["world_as_of"], source["documents"],
-                 source["bytes"], source["notes"])).fetchone()["run_id"]
+            run_id = site.execute(INSERT_RUN, run_params(source)).fetchone()["run_id"]
             site.execute("delete from webapp.documents")
             with local.cursor() as read, site.cursor() as write:
                 read.execute("select kind, key, filter, doc::text as doc from webapp.documents "
