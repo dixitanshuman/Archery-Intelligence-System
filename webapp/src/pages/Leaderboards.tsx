@@ -19,8 +19,8 @@ const COLUMNS: { key: SortKey; label: string; title?: string; info?: MethodId }[
   { key: "best_12m", label: "Best · 12 mo", info: "best" },
   { key: "recent_avg", label: "Recent avg", title: "Mean of the latest 4 rounds", info: "recent-average" },
   { key: "competitions", label: "Rated comps", title: "Competitions in the rating's 2-year window", info: "provisional" },
-  { key: "win_pct", label: "Win %", title: "Elimination matches, from 6", info: "elimination" },
-  { key: "arrow_avg", label: "Arrow avg", title: "Qualification arrow average, last 12 months", info: "arrow-average" },
+  { key: "win_pct", label: "Win %", title: "Elimination and round-robin matches together; a percentage from 6 matches", info: "elimination" },
+  { key: "arrow_avg", label: "Arrow avg", title: "Arrow average, last 12 months: qualification and round robin, with elimination for compound", info: "arrow-average" },
   { key: "gap", label: "Gap to leader", title: "Median gap to the field's leader, last 2 years", info: "gap-to-leader" },
 ];
 const ASCENDING = new Set<SortKey>(["rank", "name", "age"]);

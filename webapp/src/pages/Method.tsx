@@ -400,6 +400,12 @@ export function Method() {
               2.5 behind the leader shows as −3); the Arrow avg keeps its two decimals and the sort uses the unrounded values.
             </p>
             <p>
+              <b>Win %</b> here counts elimination and round-robin matches together, with the minimum of {c.min_matches_win_pct} on
+              the combined count. <b>Arrow avg</b> here pools the last 12 months of qualification and round-robin arrows and, for
+              compound only, elimination arrows (recurve elimination is set play, so it has no arrow average). The archer page
+              keeps its own tiles for each of these, unchanged.
+            </p>
+            <p>
               The age filter uses each archer's age today: <b>Under 18</b>, <b>Under 21</b> or <b>21 and over</b>. Archers with no
               date of birth on record appear only under All ages.
             </p>
