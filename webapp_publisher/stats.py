@@ -172,6 +172,24 @@ def trend(counted: Sequence[Round]) -> dict | None:
             "months": round(months, 1)}
 
 
+def yearly(counted: Sequence[Round]) -> list[dict]:
+    """Per calendar year with a counted round: its mean score, how many rounds that mean rests on,
+    and the change from the previous year that had rounds (None for the first, and `since` names
+    that year so a gap shows). Every such year is listed, thin ones included, oldest first."""
+    by_year: dict[int, list[float]] = defaultdict(list)
+    for r in counted:
+        by_year[r.day.year].append(r.score)
+    out: list[dict] = []
+    previous: tuple[int, float] | None = None
+    for year in sorted(by_year):
+        mean = fmean(by_year[year])
+        out.append({"year": year, "mean": round(mean, 1), "rounds": len(by_year[year]),
+                    "change": round(mean - previous[1], 1) if previous else None,
+                    "since": previous[0] if previous else None})
+        previous = (year, mean)
+    return out
+
+
 def consistency(counted: Sequence[Round]) -> dict | None:
     """The spread of the latest 12 scores: their standard deviation, and that as a share of the mean."""
     latest = [r.score for r in counted[-CONSISTENCY_WINDOW:]]
@@ -276,6 +294,7 @@ def headline(rounds: Iterable[Round], matches: Iterable[Match],
         "match_record": match_record(matches, rr),
         "gap": gap(counted, today=today),
         "form_line": form_line(counted),
+        "yearly": yearly(counted),
         "trend": trend(trend_window), "consistency": consistency(counted), "conversion": conversion(counted),
         "match_play": match_play(matches), "abroad": abroad(rounds, matches),
     }

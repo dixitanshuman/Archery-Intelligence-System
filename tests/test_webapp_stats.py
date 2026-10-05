@@ -6,7 +6,7 @@ from datetime import date
 
 from webapp_publisher.facts import Match, Round, RoundRobinMatch
 from webapp_publisher.stats import (abroad, arrow_average, by_filter, consistency, conversion, headline, match_play, match_record,
-                                    trend, window_start)
+                                    trend, window_start, yearly)
 
 TODAY = date(2026, 9, 23)
 NRT = ("all", "national", "nrt")
@@ -166,6 +166,32 @@ def test_arrow_average_is_in_the_headline_per_filter_and_the_qualification_figur
     recurve = by_filter(rounds, ms, [], today=TODAY, filters=["all"], bow="recurve")["all"]
     assert recurve["arrow_avg_12m"]["arrows"] == 144 and recurve["qual_arrow_avg"] == blocks["all"]["qual_arrow_avg"]
     assert headline([], [], [], today=TODAY)["arrow_avg_12m"] is None
+
+
+def test_yearly_lists_every_year_with_rounds_its_count_and_the_change_on_the_previous_year():
+    rounds = [rnd("2023-03-01", 660.0), rnd("2023-09-01", 670.0), rnd("2025-02-01", 680.0),
+              rnd("2025-05-01", 690.0), rnd("2025-08-01", 700.0), rnd("2026-04-01", 685.5)]
+    assert yearly(rounds) == [
+        {"year": 2023, "mean": 665.0, "rounds": 2, "change": None, "since": None},
+        {"year": 2025, "mean": 690.0, "rounds": 3, "change": 25.0, "since": 2023},       # 2024 had no round: the gap is named
+        {"year": 2026, "mean": 685.5, "rounds": 1, "change": -4.5, "since": 2025}]       # a single round is listed, not hidden
+    assert headline(rounds, [], [], today=TODAY)["yearly"] == yearly(rounds)
+
+
+def test_yearly_counts_only_counted_rounds_and_is_empty_without_any():
+    mixed = [rnd("2025-05-01", 680.0), rnd("2025-06-01", 350.0, below_floor=True),
+             rnd("2025-07-01", None, single_distance=True, first_distance=331), rnd("2026-05-01", 690.0)]
+    assert [(y["year"], y["rounds"], y["mean"]) for y in headline(mixed, [], [], today=TODAY)["yearly"]] == [
+        (2025, 1, 680.0), (2026, 1, 690.0)]
+    assert headline([], [], [], today=TODAY)["yearly"] == []
+    nrt, wc = ("all", "national", "nrt"), ("all", "international", "world_cup")
+    blocks = by_filter([rnd("2025-05-01", 680.0, nrt), rnd("2026-05-01", 690.0, wc)], [], [], today=TODAY, filters=["all", "nrt"])
+    assert len(blocks["all"]["yearly"]) == 2 and [y["year"] for y in blocks["nrt"]["yearly"]] == [2025]
+
+
+def test_the_existing_trend_field_is_untouched_by_the_yearly_one():
+    six = [rnd(d, s) for d, s in SIX]
+    assert headline(six, [], [], today=TODAY)["trend"] == trend(six) and "yearly" in headline(six, [], [], today=TODAY)
 
 
 def test_form_line_is_the_mean_of_the_latest_four_at_each_point():
