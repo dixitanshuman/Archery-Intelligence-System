@@ -1,10 +1,11 @@
-"""python -m webapp_publisher [publish|migrate|devenv]
+"""python -m webapp_publisher [publish|migrate|push|devenv]
 
     python -m webapp_publisher                 build and write every document (local)
     python -m webapp_publisher --dry-run       build and check, write nothing
     python -m webapp_publisher --status        the last publish
     python -m webapp_publisher migrate         apply db/webapp/ locally
     python -m webapp_publisher migrate --site  ... to the site project (Plan 2)
+    python -m webapp_publisher push            copy the latest publish to the site (--dry-run: say what would move)
     python -m webapp_publisher devenv          local webapp_site role + webapp/.env
 """
 
@@ -14,7 +15,7 @@ import argparse
 import sys
 from datetime import date
 
-from webapp_publisher import migrate, runner
+from webapp_publisher import migrate, push, runner
 from webapp_publisher.devenv import write_devenv
 
 
@@ -22,7 +23,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m webapp_publisher",
                                      description="Publish the staff webapp's documents.")
     parser.add_argument("command", nargs="?", default="publish",
-                        choices=("publish", "migrate", "devenv"))
+                        choices=("publish", "migrate", "push", "devenv"))
     parser.add_argument("--dry-run", action="store_true", help="build and check, write nothing")
     parser.add_argument("--status", action="store_true", help="show the last publish")
     parser.add_argument("--site", action="store_true", help="migrate: target the site project")
@@ -30,6 +31,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--as-of", help="publish as at this ISO date instead of today")
     args = parser.parse_args(argv)
 
+    if args.command == "push":
+        try:
+            return push.push(dry_run=args.dry_run)
+        except (push.PushError, migrate.MigrationError) as exc:
+            print(f"\n  {exc}\n")
+            return 2
     if args.command == "migrate":
         try:
             url = migrate.site_url() if args.site else migrate.local_url()
