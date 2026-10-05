@@ -16,6 +16,11 @@ from webapp_publisher.facts import Match, Round, RoundRobinMatch
 
 RECENT_N = 4
 QUAL_ARROWS = 72
+#: The arrow average looks back this many days.
+ARROW_AVERAGE_DAYS = 365
+#: Elimination arrow points are only comparable to qualification arrows for the bow that shoots
+#: totals: recurve elimination is set play, which records set points, not arrow scores.
+ELIMINATION_ARROW_BOW = "compound"
 MIN_MATCHES_FOR_WIN_PCT = 6
 #: The gap medians need this many competitions, the rating's own minimum.
 MIN_COMPETITIONS_FOR_GAP = 3
@@ -110,6 +115,28 @@ def match_record(matches: Iterable[Match], rr: Iterable[RoundRobinMatch]) -> dic
         return None
     wins = sum(m.won for m in played) + sum(bool(m.won) for m in decided)
     return {"matches": total, "wins": wins, "losses": total - wins, "win_pct": _pct(wins, total)}
+
+
+def arrow_average(rounds: Iterable[Round], matches: Iterable[Match], rr: Iterable[RoundRobinMatch],
+                  *, today: date, bow: str | None) -> dict | None:
+    """The arrow average over the trailing 365 days across everything shot: each counted
+    qualification round (its score over QUAL_ARROWS arrows), each round-robin match with a score and
+    arrows, and, for compound only, each elimination match with points and arrows. Points and arrows
+    are summed and divided once, so a 15-arrow match weighs 15 arrows and a 72-arrow round 72, never
+    one average each. None when no arrow qualifies. `bow` is "recurve" or "compound"; None leaves
+    elimination out, as for recurve."""
+    start = today - timedelta(days=ARROW_AVERAGE_DAYS)
+    quals = [r for r in rounds if r.counts and r.day > start]
+    robin = [m for m in rr if m.day > start and m.score is not None and m.arrows]
+    elim = ([m for m in matches if m.day > start and not m.walkover and m.points is not None and m.arrows]
+            if bow == ELIMINATION_ARROW_BOW else [])
+    arrows = QUAL_ARROWS * len(quals) + sum(m.arrows for m in robin) + sum(m.arrows for m in elim)
+    if not arrows:
+        return None
+    points = sum(r.score for r in quals) + sum(m.score for m in robin) + sum(m.points for m in elim)
+    return {"value": round(points / arrows, 2), "arrows": arrows, "rounds": len(quals),
+            "round_robin_matches": len(robin), "elimination_matches": len(elim),
+            "elimination_included": bow == ELIMINATION_ARROW_BOW}
 
 
 def gap(counted: Sequence[Round], *, today: date) -> dict | None:
@@ -227,7 +254,7 @@ def abroad(rounds: Sequence[Round], matches: Sequence[Match]) -> dict | None:
 
 
 def headline(rounds: Iterable[Round], matches: Iterable[Match],
-             rr: Iterable[RoundRobinMatch], *, today: date) -> dict:
+             rr: Iterable[RoundRobinMatch], *, today: date, bow: str | None = None) -> dict:
     rounds = list(rounds)
     matches = list(matches)
     rr = list(rr)
@@ -243,6 +270,7 @@ def headline(rounds: Iterable[Round], matches: Iterable[Match],
                        if recent else None),
         "qual_arrow_avg": ({"value": round(fmean(r.score for r in last_year) / QUAL_ARROWS, 2),
                             "rounds": len(last_year)} if last_year else None),
+        "arrow_avg_12m": arrow_average(rounds, matches, rr, today=today, bow=bow),
         "elimination": elimination(matches),
         "round_robin": round_robin(rr),
         "match_record": match_record(matches, rr),
@@ -254,8 +282,8 @@ def headline(rounds: Iterable[Round], matches: Iterable[Match],
 
 
 def by_filter(rounds: Sequence[Round], matches: Sequence[Match], rr: Sequence[RoundRobinMatch],
-              *, today: date, filters: Iterable[str]) -> dict[str, dict]:
+              *, today: date, filters: Iterable[str], bow: str | None = None) -> dict[str, dict]:
     return {value: headline([r for r in rounds if value in r.filters],
                             [m for m in matches if value in m.filters],
-                            [x for x in rr if value in x.filters], today=today)
+                            [x for x in rr if value in x.filters], today=today, bow=bow)
             for value in filters}

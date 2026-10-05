@@ -46,7 +46,7 @@ def leaderboard_row(doc: dict, category: dict, value: str) -> dict:
         "recent_avg": _value(stats["recent_avg"], "value"),
         "medals": doc["medals"],
         "win_pct": _value(stats["match_record"], "win_pct"),
-        "arrow_avg": _value(stats["qual_arrow_avg"], "value"),
+        "arrow_avg": _value(stats["arrow_avg_12m"], "value"),
         "gap": _value(stats["gap"], "leader"),
     }
 

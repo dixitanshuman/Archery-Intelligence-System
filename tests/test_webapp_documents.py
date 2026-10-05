@@ -94,6 +94,17 @@ def test_a_matches_only_category_still_gets_a_tab():
     assert doc["categories"][0]["stats"]["final_nrt"]["elimination"]["wins"] == 1
 
 
+def test_the_bow_style_reaches_the_arrow_average_so_only_compound_counts_elimination():
+    def shootout(category):
+        return Match("AAI-2416", "national", "n:1", date(2026, 6, 1), category, ("all", "national", "nrt"),
+                     "R16", True, False, False, 147.0, 15)
+    doc = build(rounds=[rnd("2026-05-15", 648.0), rnd("2026-05-15", 648.0, category="CM50")],
+                matches=[shootout("RM70"), shootout("CM50")], ratings={})
+    by_key = {c["key"]: c["stats"]["all"]["arrow_avg_12m"] for c in doc["categories"]}
+    assert (by_key["RM70"]["arrows"], by_key["RM70"]["elimination_included"]) == (72, False)
+    assert (by_key["CM50"]["arrows"], by_key["CM50"]["elimination_included"]) == (87, True)
+
+
 def test_no_birth_date_means_no_age():
     doc = build_archer_document(
         Person("PROV-0001", "Chirag", None, "Male", None, True),

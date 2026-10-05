@@ -33,6 +33,11 @@ def category_key(bow_style: str | None, gender: str | None, distance_m) -> str |
     return f"{bow}{sex}{distance}"
 
 
+def bow_of(key: str | None) -> str | None:
+    """``"RM70"`` -> ``"recurve"``, ``"CW50"`` -> ``"compound"``; None for anything else."""
+    return {"R": "recurve", "C": "compound"}.get(key[:1]) if key else None
+
+
 def category_label(key: str) -> str:
     bow = "Recurve" if key[0] == "R" else "Compound"
     sex = "Men" if key[1] == "M" else "Women"

@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date
 
 from webapp_publisher.facts import Match, Round, RoundRobinMatch
-from webapp_publisher.stats import (abroad, by_filter, consistency, conversion, headline, match_play, match_record,
+from webapp_publisher.stats import (abroad, arrow_average, by_filter, consistency, conversion, headline, match_play, match_record,
                                     trend, window_start)
 
 TODAY = date(2026, 9, 23)
@@ -104,6 +104,68 @@ def test_match_record_is_none_without_a_match_and_follows_the_filter():
     assert blocks["all"]["match_record"]["matches"] == 12
     assert (blocks["nrt"]["match_record"]["matches"], blocks["nrt"]["match_record"]["win_pct"]) == (6, 100.0)
     assert (blocks["world_cup"]["match_record"]["matches"], blocks["world_cup"]["match_record"]["win_pct"]) == (6, 0.0)
+
+
+def shot(day, points, arrows, *, category="CM50", walkover=False):
+    return Match(aai_id="A", archive="national", competition_id="n:1", day=date.fromisoformat(day), category=category,
+                 filters=NRT, round="R16", won=True, shoot_off=False, walkover=walkover, points=points, arrows=arrows)
+
+
+def robin(day, score, arrows):
+    return RoundRobinMatch("A", "n:6", date.fromisoformat(day), "CM50", NRT, True, score, arrows)
+
+
+MIXED = dict(rounds=[rnd("2026-03-07", 648.0), rnd("2026-05-15", 684.0)],       # 9.0 and 9.5 per arrow, 72 arrows each
+             matches=[shot("2026-06-01", 147.0, 15)],                           # 9.8
+             rr=[robin("2026-06-02", 144, 15)])                                 # 9.6
+
+
+def test_arrow_average_sums_points_and_arrows_and_divides_once():
+    # 1623 points over 174 arrows. The mean of the four averages would be 9.475.
+    block = arrow_average(**MIXED, today=TODAY, bow="compound")
+    assert block["value"] == 9.33 and block["arrows"] == 174
+    assert (block["rounds"], block["round_robin_matches"], block["elimination_matches"]) == (2, 1, 1)
+
+
+def test_a_two_arrow_shoot_off_does_not_weigh_as_much_as_a_qualification_round():
+    # 648 + 20 points over 72 + 2 arrows is 9.03; averaging the two averages (9.0 and 10.0) would give 9.5.
+    block = arrow_average([rnd("2026-03-07", 648.0)], [shot("2026-06-01", 20.0, 2)], [], today=TODAY, bow="compound")
+    assert block == {"value": 9.03, "arrows": 74, "rounds": 1, "round_robin_matches": 0,
+                     "elimination_matches": 1, "elimination_included": True}
+
+
+def test_recurve_elimination_is_left_out_and_compound_elimination_is_kept():
+    compound = arrow_average(**MIXED, today=TODAY, bow="compound")
+    recurve = arrow_average(**MIXED, today=TODAY, bow="recurve")
+    assert (compound["value"], compound["elimination_matches"], compound["elimination_included"]) == (9.33, 1, True)
+    # 1476 points over 159 arrows: qualification and round robin only
+    assert (recurve["value"], recurve["arrows"], recurve["elimination_matches"], recurve["elimination_included"]) == (
+        9.28, 159, 0, False)
+    assert arrow_average(**MIXED, today=TODAY, bow=None) == recurve         # an unknown bow does not guess
+
+
+def test_arrow_average_looks_back_365_days_and_counts_only_what_can_count():
+    old = dict(rounds=[rnd("2025-09-23", 700.0)], matches=[shot("2025-09-01", 150.0, 15)], rr=[robin("2025-09-01", 150, 15)])
+    assert arrow_average(**old, today=TODAY, bow="compound") is None       # 365 days back is outside, as best_12m has it
+    edge = arrow_average([rnd("2025-09-24", 648.0)], [], [], today=TODAY, bow="compound")
+    assert edge["value"] == 9.0
+    junk = arrow_average([rnd("2026-05-01", 350.0, below_floor=True), rnd("2026-05-02", None, single_distance=True)],
+                         [shot("2026-05-03", None, None), shot("2026-05-04", 150.0, 15, walkover=True), shot("2026-05-05", 150.0, 0)],
+                         [robin("2026-05-06", None, None)], today=TODAY, bow="compound")
+    assert junk is None                                                     # set points only, walkovers, no arrows: nothing
+
+
+def test_arrow_average_is_in_the_headline_per_filter_and_the_qualification_figure_is_unchanged():
+    wc = ("all", "international", "world_cup")
+    rounds = [rnd("2026-03-07", 648.0), rnd("2026-05-15", 684.0, filters=wc)]
+    ms = [shot("2026-06-01", 147.0, 15), shot("2026-06-02", 140.0, 15)]
+    blocks = by_filter(rounds, ms, [], today=TODAY, filters=["all", "nrt", "world_cup"], bow="compound")
+    assert blocks["all"]["arrow_avg_12m"]["arrows"] == 144 + 30
+    assert blocks["nrt"]["arrow_avg_12m"]["arrows"] == 72 + 30 and blocks["world_cup"]["arrow_avg_12m"]["arrows"] == 72
+    assert blocks["all"]["qual_arrow_avg"] == {"value": round((648 + 684) / 2 / 72, 2), "rounds": 2}
+    recurve = by_filter(rounds, ms, [], today=TODAY, filters=["all"], bow="recurve")["all"]
+    assert recurve["arrow_avg_12m"]["arrows"] == 144 and recurve["qual_arrow_avg"] == blocks["all"]["qual_arrow_avg"]
+    assert headline([], [], [], today=TODAY)["arrow_avg_12m"] is None
 
 
 def test_form_line_is_the_mean_of_the_latest_four_at_each_point():

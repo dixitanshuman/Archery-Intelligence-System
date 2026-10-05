@@ -6,7 +6,7 @@ from datetime import date
 from typing import Sequence
 
 from analysis.categories import SENIOR_CATEGORY, U18, U21, age_category, compute_age
-from webapp_publisher.categories import category_label
+from webapp_publisher.categories import bow_of, category_label
 from webapp_publisher.conditions import Conditions
 from webapp_publisher.documents.champions import AGE_CURVE_EVENTS, age_at, age_bins
 from webapp_publisher.context import Person, WorldLines
@@ -93,7 +93,7 @@ def build_archer_document(person: Person, rounds: Sequence[Round], matches: Sequ
         filters = present([*(r.filters for r in own_rounds), *(m.filters for m in own_matches),
                            *(x.filters for x in own_rr)])
         rating = ratings.get((person.aai_id, key))
-        stats = by_filter(own_rounds, own_matches, own_rr, today=today, filters=filters)
+        stats = by_filter(own_rounds, own_matches, own_rr, today=today, filters=filters, bow=bow_of(key))
         for value, block in stats.items():
             block["standing"] = (standing(standings, person.aai_id, key, value)
                                  if standings is not None and value in NATIONAL_FILTERS else None)
