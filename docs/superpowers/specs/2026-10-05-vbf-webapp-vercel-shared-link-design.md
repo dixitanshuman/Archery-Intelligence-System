@@ -129,12 +129,25 @@ exists in exactly two places: the operator's head, and whatever they tell people
 It is never in git, never in the database, and **never typed into chat** — the
 same rule `.env` passwords already follow in this project.
 
-**Setting it.** `node scripts/set-password.mjs` reads the password from the
-operator's own terminal with the echo off, prints only the hash, and writes it to
-`webapp/.env` for local use. The operator pastes that hash into Vercel's
-environment variables. Rotating the password is the same script again: the hash
-changes, and every existing session stays valid, because sessions are rows, not
-signatures over the password.
+**Setting it.** `node scripts/set-password.mjs` **generates** a password by
+default — the operator asked on 2026-10-05 to be able to read it back and to
+rotate it by asking, so it is generated rather than dictated, and no password of
+theirs is ever spoken in chat. It writes the plaintext to
+`webapp/.env.site-password` (git-ignored, added to `.gitignore` by this plan) and
+the `salt:hash` to `webapp/.env` as `SITE_PASSWORD_HASH`, printing only the hash.
+`--from-file` re-hashes a password the operator typed into that file themselves.
+
+The plaintext lives in exactly one place on disk and **never in a memory file**:
+those are plaintext, load into context in later sessions, and reach transcripts.
+What memory records is the path and the rotation command, nothing more.
+
+**Rotating it.** The same script with `--rotate`, then the new hash into Vercel.
+Every existing session stays valid, because sessions are rows in
+`webapp_auth.sessions`, not signatures over the password — so a rotation locks out
+nobody who is already in, and the next new device needs the new password. To end
+the old sessions too, `--rotate --revoke-sessions` stamps `revoked_at` on all of
+them; that one needs the owner connection, since `webapp_site` deliberately holds
+no `update` on that table.
 
 **The exchange.** `POST /api/auth/password` takes `{ password }`, checks it, and
 on success calls the **existing** `store.createSession` and sets the **existing**
@@ -144,25 +157,46 @@ without new code. The session row's `email` column takes the sentinel
 `shared@link` — honest about what it is, and it keeps the column's not-null
 contract.
 
-**Abuse.** With no address to key on, wrong guesses are counted **per IP** from
-`webapp_auth.sign_ins`, which already carries `ip` and `at`: more than ten
-failures in an hour locks that IP out for the rest of it. Three things in the
-schema have to move for that, and they are the whole of migration
-`0003_password_gate.sql`:
+**Abuse.** With no address to key on, wrong guesses are counted **per IP**: more
+than ten failures in an hour locks that address out for the rest of it.
 
-- `sign_ins.outcome`'s **CHECK constraint** admits nine values today and would
-  reject a password outcome, so it is extended with `wrong_password` and
-  `password_locked`. The `Outcome` union in `store.ts` gains the same two.
-- `webapp_site` holds **`insert` only** on `sign_ins` and so cannot count its own
-  rows. It gains `select` on that one table — it may read the attempts it wrote,
-  and nothing more.
-- An index on `(ip, at desc)`, so the hourly count stays a lookup rather than a
-  scan as the log grows.
+The obvious home for the count is `webapp_auth.sign_ins`, which already carries
+`ip` and `at` — but it cannot be. Its `outcome` column has a **CHECK constraint**
+admitting nine values, none of which honestly describes a wrong password, and
+`migrate --site` is **additive-only**: `_DESTRUCTIVE` in `database/migrate.py`
+refuses `drop constraint` outright, so the constraint cannot be replaced on the
+site project without disabling a guard that exists for good reason. Reusing
+`wrong_code` for a password would dodge that at the cost of a log that lies.
 
-`AuthStore` gains one method, `recentFailedPasswords(ip, since)`. Everything else
-in the interface is untouched, so `PgAuthStore` and the test double stay in step.
-A request with no usable IP is not exempt: it is refused rather than allowed
-through uncounted.
+So migration `0003_password_gate.sql` **creates a table** instead, which is
+additive and needs no permission from the old constraint:
+
+```sql
+create table webapp_auth.password_attempts (
+    attempt_id bigserial   primary key,
+    at         timestamptz not null default now(),
+    ip         inet
+);
+create index password_attempts_ip_at on webapp_auth.password_attempts (ip, at desc);
+```
+
+Failed attempts land there and are counted from there, with `ip <<= $1::inet` so
+one IPv6 host cannot walk the limit by changing its suffix — the /64 is computed
+in TypeScript and passed as a network, while the row stores the real address.
+Old rows are pruned on the same path that writes them, as `deleteCodesBefore`
+already does for codes, since a retention migration would need `delete from` and
+meet the same refusal.
+
+**Successful** entry still logs to `sign_ins`, as `signed_in` with email
+`shared@link` — an outcome the existing constraint already allows. So entry stays
+visible in the log it has always been visible in, and only the failures live in
+the new table.
+
+`grants.sql` gains `select, insert, delete on webapp_auth.password_attempts` and
+its sequence. `AuthStore` gains two methods, `recentFailedPasswords(network,
+since)` and `recordFailedPassword(ip, prune)`; everything else in the interface
+is untouched, so `PgAuthStore` and the test double stay in step. A request with no
+usable IP is not exempt: it is refused rather than allowed through uncounted.
 
 **The page.** `src/pages/SignIn.tsx` shows one password field in `password` mode
 and the email-and-code pair in `email` mode. `/api/auth/session` gains a `mode`
