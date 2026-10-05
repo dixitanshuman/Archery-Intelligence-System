@@ -75,4 +75,9 @@ describe("verifyPassword", () => {
       expect(reply.body.error).toBe("password_format");
     }
   });
+
+  it("serialises attempts per network, keyed on the network and not on an email", async () => {
+    await verifyPassword(deps(), { password: "wrong" }, { ...meta, ip: "2001:db8:85a3:1:1111:2222:3333:4444" });
+    expect(store.locks).toEqual(["2001:0db8:85a3:0001::/64"]);
+  });
 });

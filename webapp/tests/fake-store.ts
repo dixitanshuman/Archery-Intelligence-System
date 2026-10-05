@@ -11,6 +11,8 @@ export class FakeAuthStore implements AuthStore {
   log: { email: string; outcome: Outcome }[] = [];
   private nextId = 1;
   passwordAttempts: { at: Date; ip: string }[] = [];
+  /** Keys passed to withAddressLock, so a test can prove which lock a path asked for. */
+  locks: string[] = [];
 
   constructor(private readonly clock: () => Date) {}
 
@@ -87,7 +89,10 @@ export class FakeAuthStore implements AuthStore {
     this.passwordAttempts.push({ at: this.clock(), ip });
     this.passwordAttempts = this.passwordAttempts.filter((a) => a.at >= pruneBefore);
   }
-  async withAddressLock<T>(_email: string, work: (store: AuthStore) => Promise<T>): Promise<T> { return work(this); }
+  async withAddressLock<T>(key: string, work: (store: AuthStore) => Promise<T>): Promise<T> {
+    this.locks.push(key);
+    return work(this);
+  }
 
   private find(codeId: number) { return this.codes.find((c) => c.codeId === codeId); }
 }

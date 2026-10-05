@@ -191,30 +191,38 @@ export async function verifyPassword(deps: PasswordDeps, input: unknown, meta: M
   // allowed through as the one attempt no limit can see.
   if (!meta.ip) return reply(400, { error: "no_ip", message: MESSAGES.no_ip });
 
+  const ip = meta.ip;
   const now = deps.now();
-  const network = rateNetwork(meta.ip);
-  const failures = await deps.store.recentFailedPasswords(network, new Date(now.getTime() - HOUR_MS));
-  if (failures >= MAX_PASSWORD_TRIES) {
-    return reply(429, { error: "password_locked", retry_after: 3600, message: MESSAGES.password_locked },
-      { "retry-after": "3600" });
-  }
+  const network = rateNetwork(ip);
 
-  if (!samePassword(deps.passwordHash, given)) {
-    await deps.store.recordFailedPassword(meta.ip, new Date(now.getTime() - ATTEMPT_RETENTION_MS));
-    const left = MAX_PASSWORD_TRIES - failures - 1;
-    return reply(400, {
-      error: "wrong_password",
-      tries_left: left,
-      message: `That isn't the password. ${left} ${left === 1 ? "try" : "tries"} left.`,
-    });
-  }
+  // One transaction per network, behind an advisory lock: the count, the lock
+  // check, the comparison and the record must not interleave, or a burst of
+  // concurrent guesses would all read the same count and overshoot the cap.
+  // The lock key is the network, not an email; it is only a key.
+  return deps.store.withAddressLock(network, async (store) => {
+    const failures = await store.recentFailedPasswords(network, new Date(now.getTime() - HOUR_MS));
+    if (failures >= MAX_PASSWORD_TRIES) {
+      return reply(429, { error: "password_locked", retry_after: 3600, message: MESSAGES.password_locked },
+        { "retry-after": "3600" });
+    }
 
-  const expiresAt = new Date(now.getTime() + SESSION_SECONDS * 1000);
-  const sessionId = await deps.store.createSession(SHARED_EMAIL, expiresAt);
-  await deps.store.logSignIn(SHARED_EMAIL, "signed_in", meta.ip, meta.userAgent);
-  const value = signSession(deps.sessionSecret, sessionId, Math.floor(expiresAt.getTime() / 1000));
-  return reply(200, { email: null, expires_at: expiresAt.toISOString() },
-    { "set-cookie": setCookieHeader(value, SESSION_SECONDS) });
+    if (!samePassword(deps.passwordHash, given)) {
+      await store.recordFailedPassword(ip, new Date(now.getTime() - ATTEMPT_RETENTION_MS));
+      const left = MAX_PASSWORD_TRIES - failures - 1;
+      return reply(400, {
+        error: "wrong_password",
+        tries_left: left,
+        message: `That isn't the password. ${left} ${left === 1 ? "try" : "tries"} left.`,
+      });
+    }
+
+    const expiresAt = new Date(now.getTime() + SESSION_SECONDS * 1000);
+    const sessionId = await store.createSession(SHARED_EMAIL, expiresAt);
+    await store.logSignIn(SHARED_EMAIL, "signed_in", ip, meta.userAgent);
+    const value = signSession(deps.sessionSecret, sessionId, Math.floor(expiresAt.getTime() / 1000));
+    return reply(200, { email: null, expires_at: expiresAt.toISOString() },
+      { "set-cookie": setCookieHeader(value, SESSION_SECONDS) });
+  });
 }
 
 export async function currentSession(
