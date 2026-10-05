@@ -33,7 +33,18 @@ export function inAge(row: LeaderRow, age: string): boolean {
   return age === "u18" ? row.age < 18 : row.age < 21;
 }
 
-/** Display order only: the Rank column always shows the published rank. */
+/** The Rank column over the rows actually shown: 1..n, archers level on the published rank still level.
+ *  The published rank is per board, so once the age or state filter drops rows it would show gaps (3, 7, 12).
+ *  An archer's rank is one more than the number shown ahead of them, which is the published rank itself when
+ *  nothing was filtered out. A row with no rank (a provisional archer) stays without one. */
+export function renumbered(rows: LeaderRow[]): LeaderRow[] {
+  const shown = rows.flatMap((r) => (r.rank === null ? [] : [r.rank])).sort((a, b) => a - b);
+  const first = new Map<number, number>();
+  shown.forEach((rank, i) => { if (!first.has(rank)) first.set(rank, i + 1); });
+  return rows.map((r) => (r.rank === null ? r : { ...r, rank: first.get(r.rank) as number }));
+}
+
+/** Display order only: the Rank column is the rating's order, whatever the table is sorted by. */
 export function ordered(rows: LeaderRow[], key: SortKey): LeaderRow[] {
   if (key === "rank") return [...rows];
   const up = ASCENDING.has(key);
@@ -130,7 +141,7 @@ export function Leaderboards() {
   const current = matches ? board.data : undefined;
   const boardLoading = board.loading || (!board.error && !matches);
   const keep = (r: LeaderRow) => inAge(r, age) && (!state || r.state === state);
-  const ranked = current ? ordered(current.ranked.filter(keep), sort) : [];
+  const ranked = current ? ordered(renumbered(current.ranked.filter(keep)), sort) : [];
   const provisional = current ? ordered(current.provisional.filter(keep), sort) : [];
   const onSort = (key: SortKey) => update({ sort: key === "rank" ? null : key });
 

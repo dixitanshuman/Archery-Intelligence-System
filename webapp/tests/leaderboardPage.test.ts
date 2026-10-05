@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
-import { Leaderboards } from "../src/pages/Leaderboards";
+import { Leaderboards, renumbered } from "../src/pages/Leaderboards";
 import type { LeaderIndex, LeaderRow, Leaderboard } from "../src/types";
 
 // The only stub is the fetch: the page, its sorting, filtering and formatting are the real code.
@@ -87,5 +87,57 @@ describe("the leaderboard page, item 2: Peak, Consistency and Form after Rating"
     expect(order("peak")).toEqual(["Bb", "Cc", "Aa"]);
     expect(order("consistency")).toEqual(["Cc", "Bb", "Aa"]);
     expect(order("form")).toEqual(["Aa", "Bb", "Cc"]);
+  });
+});
+
+/** A board the way the publisher ranks it: best rating first, level ratings sharing the first of their positions. */
+function published(entries: { id: string; rating: number; state: string; age: number }[]): LeaderRow[] {
+  const sorted = [...entries].sort((a, b) => b.rating - a.rating || a.id.localeCompare(b.id));
+  let rank = 0, previous: number | null = null;
+  return sorted.map((e, i) => {
+    if (e.rating !== previous) { rank = i + 1; previous = e.rating; }
+    return row({ id: e.id, name: e.id, rating: e.rating, state: e.state, age: e.age, rank });
+  });
+}
+const BOARD = published([
+  { id: "A", rating: 90, state: "Delhi", age: 30 }, { id: "B", rating: 80, state: "Goa", age: 17 },
+  { id: "C", rating: 80, state: "Delhi", age: 19 }, { id: "D", rating: 70, state: "Goa", age: 17 },
+  { id: "E", rating: 60, state: "Goa", age: 25 }, { id: "F", rating: 60, state: "Delhi", age: 16 },
+  { id: "G", rating: 60, state: "Goa", age: 40 }, { id: "H", rating: 50, state: "Delhi", age: 22 },
+]);
+const ranksShown = (search: string) => render(BOARD, search).body.map((r) => `${r[0]}:${r[1].replace(/(Delhi|Goa)$/, "")}`);
+
+describe("the leaderboard page, item 5: Rank renumbers 1..n over the rows shown", () => {
+  it("fixture check: the published ranks have ties and gaps after them", () => {
+    expect(BOARD.map((r) => r.rank)).toEqual([1, 2, 2, 4, 5, 5, 5, 8]);
+  });
+
+  it("with no age or state filter the Rank column is exactly the published rank", () => {
+    expect(ranksShown("")).toEqual(["1:A", "2:B", "2:C", "4:D", "5:E", "5:F", "5:G", "8:H"]);
+    expect(renumbered(BOARD).map((r) => r.rank)).toEqual(BOARD.map((r) => r.rank));
+  });
+
+  it("renumbers from 1 under a state filter, with no gaps", () => {
+    // Goa keeps B(2) D(4) E(5) G(5): their places among themselves are 1, 2, 3, 3
+    expect(ranksShown("?state=Goa")).toEqual(["1:B", "2:D", "3:E", "3:G"]);
+  });
+
+  it("keeps archers on the same rating level, and the next one skips as a tie does", () => {
+    // Under 21 keeps B(2) C(2) D(4) F(5): two level at the top, then 3 and 4
+    expect(ranksShown("?age=u18")).toEqual(["1:B", "2:D", "3:F"]);
+    expect(ranksShown("?age=u21")).toEqual(["1:B", "1:C", "3:D", "4:F"]);
+  });
+
+  it("renumbers the rows it keeps even when the table is sorted another way, and leaves a provisional row without a rank", () => {
+    const body = render(BOARD, "?state=Goa&sort=age", [row({ id: "P", name: "Prov", rank: null, provisional: true })]).body;
+    expect(body.map((r) => `${r[0]}:${r[1].replace(/Goa$/, "")}`)).toEqual(["1:B", "2:D", "3:E", "3:G"]);
+    const html = render(BOARD, "", [row({ id: "P", name: "Prov", rank: null, provisional: true })]).html;
+    expect(html).toMatch(/<td class="n">—<\/td><td><a[^>]*>Prov<\/a>/);
+  });
+
+  it("renumbered keeps the order it is given and does not change the rows it is handed", () => {
+    const rows = [row({ id: "x", rank: 7 }), row({ id: "y", rank: 3 }), row({ id: "z", rank: 3 })];
+    expect(renumbered(rows).map((r) => [r.id, r.rank])).toEqual([["x", 3], ["y", 1], ["z", 1]]);
+    expect(rows.map((r) => r.rank)).toEqual([7, 3, 3]);
   });
 });

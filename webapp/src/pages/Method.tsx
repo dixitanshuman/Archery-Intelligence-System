@@ -407,7 +407,12 @@ export function Method() {
             </p>
             <p>
               The age filter uses each archer's age today: <b>Under 18</b>, <b>Under 21</b> or <b>21 and over</b>. Archers with no
-              date of birth on record appear only under All ages.
+              date of birth on record appear only under All ages. The state filter narrows the board to one state.
+            </p>
+            <p>
+              <b>Rank</b> is the place by rating. Archers on the same rating share a place and the next place is skipped (1, 2, 2,
+              4). With the age or state filter on, Rank is counted again from 1 over the archers shown, so the first row is always
+              1; with neither it is the board's own rank. The competition filter loads a different board, with its own ranks.
             </p>
           </Section>
           <Section id="ages" target={target} where="the archer page and Leaderboards">
