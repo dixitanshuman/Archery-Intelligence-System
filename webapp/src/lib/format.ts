@@ -62,6 +62,12 @@ export function safeNext(raw: string | null): string {
   return raw && raw.startsWith("/") && !raw.startsWith("//") && !raw.includes("\\") ? raw : "/";
 }
 
+/** A world line's label as every place that draws one prints it: "#1", "#3", "#8", "#32". The publisher names the
+ *  first line "World #1"; the "World" is dropped so the four read alike, whatever it is called there. */
+export function worldLineLabel(label: string): string {
+  return label.replace(/^World\s+/, "");
+}
+
 /** Which band of the fixed benchmark anchors (50/75/90/100) a rating falls in. */
 export function worldLevel(points: number): string {
   if (points >= 100) return "At the world #1 level";

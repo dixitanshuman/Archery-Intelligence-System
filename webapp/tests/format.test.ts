@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DASH, fmtArrow, fmtDate, fmtGap, fmtPct, fmtScore, fmtWhole, gapPhrase, ordinal, roundLabel, safeNext, worldLevel } from "../src/lib/format";
+import { DASH, fmtArrow, fmtDate, fmtGap, fmtPct, fmtScore, fmtWhole, gapPhrase, worldLineLabel, ordinal, roundLabel, safeNext, worldLevel } from "../src/lib/format";
 import { matchArchers } from "../src/lib/search";
 
 describe("format", () => {
@@ -95,5 +95,15 @@ describe("fmtWhole", () => {
   it("shows a missing value as a dash", () => {
     expect(fmtWhole(null)).toBe(DASH);
     expect(fmtWhole(undefined, true)).toBe(DASH);
+  });
+});
+
+describe("worldLineLabel", () => {
+  it("drops World from the first line so the four read alike", () => {
+    expect(["World #1", "#3", "#8", "#32"].map(worldLineLabel)).toEqual(["#1", "#3", "#8", "#32"]);
+  });
+  it("leaves a label that already reads that way, and any other word, alone", () => {
+    expect(worldLineLabel("#1")).toBe("#1");
+    expect(worldLineLabel("Worldwide #1")).toBe("Worldwide #1");
   });
 });

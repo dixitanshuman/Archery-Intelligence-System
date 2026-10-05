@@ -17,8 +17,8 @@ const models = JSON.parse(readFileSync(new URL("./fixtures/rating-constants.json
   Record<"v1" | "v2", Record<string, unknown>>;
 
 /** The page's text under one model: the real component, rendered to static markup, tags removed. */
-function renderedText(model: "v1" | "v2"): string {
-  (globalThis as unknown as { __methodDoc: unknown }).__methodDoc = { constants: models[model], anchors: [] };
+function renderedText(model: "v1" | "v2", anchors: unknown[] = []): string {
+  (globalThis as unknown as { __methodDoc: unknown }).__methodDoc = { constants: models[model], anchors };
   const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(Method)));
   return html.replace(/<[^>]*>/g, "").replace(/&#x27;/g, "'").replace(/&quot;/g, "\"").replace(/&amp;/g, "&");
 }
@@ -65,5 +65,16 @@ describe("the rendered Method page, under both rating models", () => {
     expect(text).toContain("It is not the rating's Consistency.");
     expect(text).not.toContain("the Consistency tile");
     expect(text).not.toMatch(/except Consistency/);
+  });
+
+  it("heads the world-score table #1, #3, #8, #32 and fills it from the lines the publisher names World #1, #3, #8, #32", () => {
+    const anchors = [{ label: "Recurve men 70 m", lines: [
+      { label: "World #1", score: 678.2 }, { label: "#3", score: 671 }, { label: "#8", score: 662 }, { label: "#32", score: 641 }] }];
+    (globalThis as unknown as { __methodDoc: unknown }).__methodDoc = { constants: models.v2, anchors };
+    const table = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(Method)))
+      .match(/<table class="mini manchors"[\s\S]*?<\/table>/)?.[0] ?? "";
+    expect(table.match(/<th[^>]*>([^<]*)<\/th>/g)?.map((h) => h.replace(/<[^>]*>/g, ""))).toEqual(["Benchmark row", "#1", "#3", "#8", "#32"]);
+    expect(table.match(/<td[^>]*>([^<]*)<\/td>/g)?.map((h) => h.replace(/<[^>]*>/g, ""))).toEqual(["Recurve men 70 m", "678.2", "671", "662", "641"]);
+    expect(table).not.toContain("World #");
   });
 });

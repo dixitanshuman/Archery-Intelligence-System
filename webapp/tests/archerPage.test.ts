@@ -61,3 +61,21 @@ describe("the archer page, item 9: the spread tile is Standard Deviation", () =>
     expect(html).not.toContain("/method#consistency");
   });
 });
+
+describe("the archer page, item 11: the four world lines read alike", () => {
+  const result = {
+    day: "2026-05-01", competition: "Nationals", competition_id: "n:1", archive: "national" as const, filters: ["all"], score: 650,
+    rounds: 1, rank: 3, rank_calculated: false, finish: 3, medal: null, source: null, page: null, single_distance: false,
+    first_distance: null, below_floor: false, gap_leader: null, gap_top8: null, best_other: null, top8_mean: null,
+  };
+  const doc = archer({
+    results: [result, { ...result, day: "2026-06-01", score: 660 }],
+    world_lines: [{ label: "World #1", score: 678.4 }, { label: "#3", score: 671 }, { label: "#8", score: 662 }, { label: "#32", score: 641 }],
+  });
+
+  it("labels them #1 · 678, #3 · 671, #8 · 662, #32 · 641 on the score chart", () => {
+    const { html } = renderArcher(doc);
+    const labels = [...html.matchAll(/<text class="wt"[^>]*>([^<]*)</g)].map((m) => m[1]);
+    expect(labels).toEqual(["#1 · 678", "#3 · 671", "#8 · 662", "#32 · 641"]);
+  });
+});

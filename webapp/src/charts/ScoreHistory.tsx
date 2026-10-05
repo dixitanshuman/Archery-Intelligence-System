@@ -1,7 +1,7 @@
 import { scaleLinear, scaleUtc } from "d3-scale";
 import { line } from "d3-shape";
 import { useEffect, useState } from "react";
-import { MONTHS, fmtDate, fmtScore } from "../lib/format";
+import { MONTHS, fmtDate, fmtScore, worldLineLabel } from "../lib/format";
 import type { BestScore, FormPoint, ResultRow, WorldLine } from "../types";
 
 const W = 760;
@@ -50,7 +50,7 @@ export function ScoreHistory({ results, formLine, worldLines, filter, best }: {
       {worldLines.map((l) => (
         <g key={l.label}>
           <line className="wl" x1={M.l} x2={W - M.r} y1={y(l.score)} y2={y(l.score)} />
-          <text className="wt" x={W - M.r + 8} y={y(l.score) + 4}>{l.label} · {Math.round(l.score)}</text>
+          <text className="wt" x={W - M.r + 8} y={y(l.score) + 4}>{worldLineLabel(l.label)} · {Math.round(l.score)}</text>
         </g>
       ))}
       {formLine.length > 1 && <path className="form" d={formPath} />}

@@ -2,7 +2,7 @@ import { useEffect, type ReactNode } from "react";
 import { Link, useLocation } from "react-router";
 import { FILTER_LABELS } from "../../netlify/lib/filters";
 import { useDoc } from "../lib/api";
-import { fmtGap, fmtScore } from "../lib/format";
+import { fmtGap, fmtScore, worldLineLabel } from "../lib/format";
 import { METHOD_GROUPS, methodTitle, ratingConstants, type MethodId } from "../lib/method";
 import {
   absenceProse, blendProse, consistencyProse, formProse, peakProse, recentVersusForm, tailProse,
@@ -23,7 +23,8 @@ function See({ id, children }: { id: MethodId; children: ReactNode }) {
   return <Link to={{ hash: id }}>{children}</Link>;
 }
 
-const LINE_ORDER = ["World #1", "#3", "#8", "#32"];
+/** The four world lines, by the label they are printed with (see worldLineLabel). */
+const LINE_ORDER = ["#1", "#3", "#8", "#32"];
 
 export function Method() {
   const { data, error, loading } = useDoc<MethodDoc>("page", "method");
@@ -189,7 +190,7 @@ export function Method() {
             <p>
               Each dot is one counted score: filled for national results, a ring for international ones. The solid line is{" "}
               <See id="recent-average">Form line</See>, the mean of the latest {c.recent_n}. The dashed lines are the world qualifying
-              scores for the archer's benchmark row: the Consistency scores that qualified 1st, 3rd, 8th and 32nd at world events.
+              scores for the archer's benchmark row: the scores that qualified 1st, 3rd, 8th and 32nd at world events.
             </p>
             {data.anchors.length > 0 && (
               <div className="table-wrap">
@@ -199,7 +200,7 @@ export function Method() {
                     {data.anchors.map((a) => (
                       <tr key={a.label}>
                         <td>{a.label}</td>
-                        {LINE_ORDER.map((l) => <td key={l} className="n">{fmtScore(a.lines.find((x) => x.label === l)?.score)}</td>)}
+                        {LINE_ORDER.map((l) => <td key={l} className="n">{fmtScore(a.lines.find((x) => worldLineLabel(x.label) === l)?.score)}</td>)}
                       </tr>
                     ))}
                   </tbody>
