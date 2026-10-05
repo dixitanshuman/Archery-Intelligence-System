@@ -23,6 +23,7 @@ from pathlib import Path
 
 import psycopg
 from psycopg import sql
+from psycopg.rows import dict_row
 
 from database.migrate import destructive_statements
 from database.settings import DatabaseSettings
@@ -126,12 +127,55 @@ def ensure_role(url: str, password: str) -> bool:
         return verb == "create"
 
 
+#: Memberships that would make the site's own role far more than a reader. The
+#: Neon console hands out neon_superuser when it creates a role, which is why the
+#: site's role is created with ensure_role instead.
+ELEVATED = ("neon_superuser", "pg_write_all_data", "pg_read_all_data", "rds_superuser")
+
+
+def elevated_memberships(conn: psycopg.Connection) -> list[str]:
+    """The ELEVATED roles *SITE_ROLE* is a member of, directly or by inheritance.
+
+    Rows are read by name, so the connection must use ``row_factory=dict_row``.
+    The walk is recursive: a role granted a role that holds an elevated one is
+    just as elevated as one granted it directly.
+    """
+    rows = conn.execute(
+        """
+        with recursive held(oid) as (
+            select m.roleid
+              from pg_auth_members m
+              join pg_roles r on r.oid = m.member
+             where r.rolname = %s
+            union
+            select m.roleid
+              from pg_auth_members m
+              join held h on h.oid = m.member
+        )
+        select distinct g.rolname
+          from held h
+          join pg_roles g on g.oid = h.oid
+         where g.rolname = any(%s)
+        """,
+        (SITE_ROLE, list(ELEVATED)),
+    ).fetchall()
+    return sorted(row["rolname"] for row in rows)
+
+
 def grant(url: str) -> None:
-    """Apply grants.sql. The role must exist: locally via devenv, on the site via the console."""
-    with psycopg.connect(url) as conn:
+    """Apply grants.sql to a role that holds nothing it should not."""
+    with psycopg.connect(url, row_factory=dict_row) as conn:
         if not _role_exists(conn):
             raise MigrationError(
-                f"Role {SITE_ROLE} does not exist yet. Locally, run "
-                f"`python -m webapp_publisher devenv`; on the site project, "
-                f"create it in the Neon console first.")
+                f"Role {SITE_ROLE} does not exist yet. Create it with "
+                f"`python -m webapp_publisher devenv` locally, or with "
+                f"migrate.ensure_role() on the site project - never in the Neon "
+                f"console, which would add neon_superuser.")
+        elevated = elevated_memberships(conn)
+        if elevated:
+            raise MigrationError(
+                f"Role {SITE_ROLE} is a member of {', '.join(elevated)} and must "
+                f"not be: the site's own connection would inherit far more than "
+                f"reading documents. Drop those memberships, or drop the role and "
+                f"recreate it with migrate.ensure_role(), then grant again.")
         conn.execute(GRANTS_FILE.read_text(encoding="utf-8"))
