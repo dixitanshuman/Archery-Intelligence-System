@@ -4,12 +4,12 @@ import { signInOff } from "../server/testing";
 describe("signInOff", () => {
   it("keeps sign-in on unless AUTH_MODE is exactly off", () => {
     expect(signInOff({})).toBe(false);
-    expect(signInOff({ AUTH_MODE: "on", NETLIFY_DEV: "true" })).toBe(false);
-    expect(signInOff({ AUTH_MODE: "OFF", NETLIFY_DEV: "true" })).toBe(false);
+    expect(signInOff({ AUTH_MODE: "on", VERCEL_ENV: "development" })).toBe(false);
+    expect(signInOff({ AUTH_MODE: "OFF", VERCEL_ENV: "development" })).toBe(false);
   });
-  it("switches sign-in off only under netlify dev, and refuses anywhere else", () => {
-    expect(signInOff({ AUTH_MODE: "off", NETLIFY_DEV: "true" })).toBe(true);
-    expect(() => signInOff({ AUTH_MODE: "off" })).toThrow(/netlify dev/);
-    expect(() => signInOff({ AUTH_MODE: "off", CONTEXT: "production" })).toThrow(/netlify dev/);
+  it("switches sign-in off only under vercel dev, and refuses anywhere else", () => {
+    expect(signInOff({ AUTH_MODE: "off", VERCEL_ENV: "development" })).toBe(true);
+    expect(() => signInOff({ AUTH_MODE: "off" })).toThrow(/vercel dev/);
+    expect(() => signInOff({ AUTH_MODE: "off", VERCEL_ENV: "production" })).toThrow(/vercel dev/);
   });
 });
