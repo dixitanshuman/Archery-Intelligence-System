@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hashCode, looksLikeCode, newCode, sameHash } from "../netlify/lib/codes";
+import { hashCode, looksLikeCode, newCode, sameHash } from "../server/codes";
 
 describe("codes", () => {
   it("are always six digits", () => {

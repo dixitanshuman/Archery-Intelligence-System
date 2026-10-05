@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { currentSession, requestCode, verifyCode, type AuthDeps } from "../netlify/lib/auth";
-import type { Mailer } from "../netlify/lib/mail";
+import { currentSession, requestCode, verifyCode, type AuthDeps } from "../server/auth";
+import type { Mailer } from "../server/mail";
 import { FakeAuthStore } from "./fake-store";
 
 class RecordingMailer implements Mailer {

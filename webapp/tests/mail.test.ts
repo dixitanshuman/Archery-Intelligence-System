@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ConsoleMailer, GmailMailer, mailerFromEnv, rawMessage } from "../netlify/lib/mail";
+import { ConsoleMailer, GmailMailer, mailerFromEnv, rawMessage } from "../server/mail";
 
 describe("mailerFromEnv", () => {
   it("allows console mail only under netlify dev", () => {

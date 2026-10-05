@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SESSION_SECONDS, cookieValue, readSession, setCookieHeader, signSession } from "../netlify/lib/cookie";
+import { SESSION_SECONDS, cookieValue, readSession, setCookieHeader, signSession } from "../server/cookie";
 
 const ID = "3f2b8c1e-9a4d-4c2b-8f1e-2d3c4b5a6e7f";
 const NOW = 1_790_000_000;

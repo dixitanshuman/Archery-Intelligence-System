@@ -1,10 +1,10 @@
 import type { Config, Context } from "@netlify/functions";
-import { currentSession, requestCode, verifyCode, type AuthDeps, type Reply } from "../lib/auth";
-import { getPool } from "../lib/db";
-import { isJsonContentType, jsonResponse } from "../lib/http";
-import { mailerFromEnv, type Mailer } from "../lib/mail";
-import { PgAuthStore } from "../lib/pg-store";
-import { signInOff } from "../lib/testing";
+import { currentSession, requestCode, verifyCode, type AuthDeps, type Reply } from "../../server/auth";
+import { getPool } from "../../server/db";
+import { isJsonContentType, jsonResponse } from "../../server/http";
+import { mailerFromEnv, type Mailer } from "../../server/mail";
+import { PgAuthStore } from "../../server/pg-store";
+import { signInOff } from "../../server/testing";
 
 function need(name: string): string {
   const value = process.env[name];

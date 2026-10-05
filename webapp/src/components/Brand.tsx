@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import { APP_TITLE } from "../../netlify/lib/brand";
+import { APP_TITLE } from "../../server/brand";
 
 /* The BullsAi logo (approved 2026-09-27): BULLS, a drawn recurve bow standing in for the proofreader's
  * caret, a bullseye holding the silent A in its gold, and the I. It is said "Bulls-eye". The geometry

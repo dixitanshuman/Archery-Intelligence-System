@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { signSession } from "../netlify/lib/cookie";
-import { getDocument } from "../netlify/lib/data";
-import { isConnectionError } from "../netlify/lib/db";
+import { signSession } from "../server/cookie";
+import { getDocument } from "../server/data";
+import { isConnectionError } from "../server/db";
 import { FakeDocStore } from "./fake-store";
 
 const LIVE = "00000000-0000-4000-8000-000000000001";

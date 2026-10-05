@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode } from "react";
 import { Link, useLocation } from "react-router";
-import { FILTER_LABELS } from "../../netlify/lib/filters";
+import { FILTER_LABELS } from "../../server/filters";
 import { useDoc } from "../lib/api";
 import { fmtGap, fmtScore, worldLineLabel } from "../lib/format";
 import { METHOD_GROUPS, methodTitle, ratingConstants, type MethodId } from "../lib/method";

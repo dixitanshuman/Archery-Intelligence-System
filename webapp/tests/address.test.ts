@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normaliseAddress } from "../netlify/lib/address";
+import { normaliseAddress } from "../server/address";
 
 describe("normaliseAddress", () => {
   it("accepts a VBF address, trimmed and lowercased", () => {

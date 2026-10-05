@@ -1,4 +1,4 @@
-import type { AuthStore, CodeRow, DocHit, DocStore, Outcome, RecentCodes } from "../netlify/lib/store";
+import type { AuthStore, CodeRow, DocHit, DocStore, Outcome, RecentCodes } from "../server/store";
 
 interface StoredCode extends CodeRow { email: string; createdAt: Date; usedAt: Date | null; voidedAt: Date | null; ip: string | null }
 

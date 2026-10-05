@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router";
-import { APP_SUBLINE, APP_TAGLINE, APP_TITLE } from "../../netlify/lib/brand";
+import { APP_SUBLINE, APP_TAGLINE, APP_TITLE } from "../../server/brand";
 import { Wordmark } from "../components/Brand";
 import { postJson } from "../lib/api";
 import { safeNext } from "../lib/format";

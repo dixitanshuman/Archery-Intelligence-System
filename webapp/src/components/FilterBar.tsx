@@ -1,4 +1,4 @@
-import { FILTER_LABELS, type Filter } from "../../netlify/lib/filters";
+import { FILTER_LABELS, type Filter } from "../../server/filters";
 import { Info } from "./Info";
 
 export function FilterBar({ available, value, onChange }: {

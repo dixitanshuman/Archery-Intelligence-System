@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { signInOff } from "../netlify/lib/testing";
+import { signInOff } from "../server/testing";
 
 describe("signInOff", () => {
   it("keeps sign-in on unless AUTH_MODE is exactly off", () => {

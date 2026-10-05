@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isJsonContentType } from "../netlify/lib/http";
+import { isJsonContentType } from "../server/http";
 
 describe("isJsonContentType", () => {
   it("accepts the JSON media type, case-insensitively and with parameters", () => {
