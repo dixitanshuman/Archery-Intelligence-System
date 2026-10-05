@@ -147,3 +147,55 @@ def test_an_archer_s_curve_names_their_own_age_category_not_the_benchmark_row():
     assert band_for(date(2007, 6, 1)) == "U-21"          # 19
     assert band_for(date(2005, 11, 15)) == "21 or above"  # 20 until November, a senior since 1 January
     assert band_for(date(1998, 1, 1)) == "21 or above"
+
+
+def _curve(born, key, champions):
+    from webapp_publisher.context import Person, world_lines
+    from webapp_publisher.documents.archer import build_archer_document
+    from webapp_publisher.facts import Round
+    rounds = [Round(aai_id="A", archive="national", event_id="n:1", competition_id="n:1", competition="X",
+                    day=date(2026, 5, 1), category=key, filters=("all",), score=640.0, rounds=1, rank=None)]
+    doc = build_archer_document(Person("A", "Archer", "Delhi", "Male", born, False), rounds, [], [], ratings={},
+                                world_rank=None, lines=world_lines([]), medals={"gold": 0, "silver": 0, "bronze": 0},
+                                vbf=False, today=date(2026, 9, 23), champions=champions)
+    return doc["categories"][0]["age_curve"]
+
+
+U18_BORN, U21_BORN, SENIOR_BORN = date(2010, 6, 1), date(2007, 6, 1), date(1998, 1, 1)
+BORROWED = {"band_label", "fallback_from", "fallback_from_label", "fallback_distance_m"}
+
+
+def _both_youth_events():
+    medallists = (MEDALLISTS[:2]
+                  + [youth("Junior", "4", "Junior Gold", date(2006, 3, 1), bow="Recurve", distance=70),
+                     youth("Junior", "4", "Junior Gold", date(2006, 3, 1)),
+                     youth("Sub Junior", "5", "Cadet Gold", date(2009, 3, 1))])
+    return build_champions(medallists, SCORES + YOUTH_SCORES)
+
+
+def test_a_u18_archer_at_70m_borrows_the_u21_champions_and_the_curve_says_so():
+    champions = _both_youth_events()
+    assert champions["RM70"]["bands"]["U-18"]["medallists"] == []            # no Sub Junior recurve at 70 m
+    curve = _curve(U18_BORN, "RM70", champions)
+    assert curve["band"] == "U-21" and curve["band_label"] == "Junior"
+    assert (curve["fallback_from"], curve["fallback_from_label"], curve["fallback_distance_m"]) == ("U-18", "Sub Junior", 70)
+    assert champions["RM70"]["bands"][curve["band"]]["medallists"]           # the band it names holds the set shown
+
+
+def test_a_band_with_its_own_champions_keeps_them_and_carries_no_fallback_fields():
+    champions = _both_youth_events()
+    own = _curve(U18_BORN, "CM50", champions)                                # Sub Junior compound has a podium
+    assert own["band"] == "U-18" and not BORROWED & own.keys()
+    for born, key, band in [(U21_BORN, "RM70", "U-21"), (SENIOR_BORN, "RM70", "21 or above"), (SENIOR_BORN, "CM50", "21 or above")]:
+        curve = _curve(born, key, champions)
+        assert curve["band"] == band and not BORROWED & curve.keys()
+    assert set(own) == {"band", "curve", "points"}
+
+
+def test_the_fallback_is_one_step_only_and_never_reaches_the_senior_set_or_happens_unasked():
+    only_senior = build_champions(MEDALLISTS[:2], SCORES)                    # RM70: senior set alone
+    stuck = _curve(U18_BORN, "RM70", only_senior)
+    assert stuck["band"] == "U-18" and not BORROWED & stuck.keys()           # U-21 is empty too: no chain to senior
+    junior = _curve(U21_BORN, "RM70", only_senior)                           # a U-21 archer with an empty set borrows nothing
+    assert junior["band"] == "U-21" and not BORROWED & junior.keys()
+    assert _curve(U18_BORN, "RM70", None)["band"] == "U-18"                  # no champions given: nothing substituted

@@ -39,6 +39,27 @@ BANDS = (U18, U21, SENIOR_CATEGORY)
 BAND_LABELS = {U18: "Sub Junior", U21: "Junior", SENIOR_CATEGORY: "Senior"}
 
 
+#: A band with no medallists at an event's distance may borrow another band's set, and only these.
+#: Sub Junior recurve is shot at 60 m, so a U-18 archer at 70 m has no champions of their own; the
+#: rating does the same, measuring a U-18 archer at 70 m against the U-21 70 m benchmark.
+FALLBACK_BAND = {U18: U21}
+
+
+def curve_band(champions: dict | None, key: str, own: str | None) -> tuple[str | None, str | None]:
+    """(band whose champions are shown, band the archer is really in when that differs).
+
+    The archer's own band stands whenever it has medallists. Only an empty own band with an entry in
+    FALLBACK_BAND whose target has medallists is substituted - never a chain, never silently: the
+    second value names the band the archer is in."""
+    bands = ((champions or {}).get(key) or {}).get("bands") or {}
+    if own is None or bands.get(own, {}).get("medallists", True):
+        return own, None
+    target = FALLBACK_BAND.get(own)
+    if target is not None and bands.get(target, {}).get("medallists"):
+        return target, own
+    return own, None
+
+
 def band_of(age_level: str | None) -> str:
     """The archer category a medallist's event age level belongs to. No level recorded is read as
     senior, as the senior query always has."""

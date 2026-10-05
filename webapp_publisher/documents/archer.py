@@ -8,7 +8,7 @@ from typing import Sequence
 from analysis.categories import age_category, compute_age
 from webapp_publisher.categories import bow_of, category_label
 from webapp_publisher.conditions import Conditions
-from webapp_publisher.documents.champions import AGE_CURVE_EVENTS, BAND_LABELS, age_at, age_bins
+from webapp_publisher.documents.champions import AGE_CURVE_EVENTS, BAND_LABELS, age_at, age_bins, curve_band
 from webapp_publisher.context import Person, WorldLines
 from webapp_publisher.facts import Match, Round, RoundRobinMatch
 from webapp_publisher.filters import present
@@ -65,17 +65,24 @@ def head_to_head(matches: Sequence[Match]) -> dict:
     return out
 
 
-def _age_curve(rounds: Sequence[Round], dob: date | None, band: str | None = None) -> dict | None:
+def _age_curve(rounds: Sequence[Round], dob: date | None, band: str | None = None,
+               fallback_from: str | None = None, distance_m: int | None = None) -> dict | None:
     """Their counted scores by age, and per year of age, to set against the champions' curves.
-    `band` is their own age category now (U-18, U-21 or 21 or above), which names the champions'
-    set the page draws beside it."""
+    `band` names the champions' set the page draws beside it: their own age category (U-18, U-21 or
+    21 or above) unless that has no medallists at this distance. Then `band` is the borrowed set and
+    the curve says so: `fallback_from` is their own band, the labels and the distance let the page
+    write the sentence. These keys are present only when the set is borrowed."""
     if dob is None:
         return None
     points = [(age_at(dob, r.day), r.score) for r in rounds if r.counts]
     if not points:
         return None
-    return {"band": band, "curve": age_bins(points),
-            "points": [{"age": round(a, 2), "score": s} for a, s in sorted(points)]}
+    out = {"band": band, "curve": age_bins(points),
+           "points": [{"age": round(a, 2), "score": s} for a, s in sorted(points)]}
+    if fallback_from is not None:
+        out.update(band_label=BAND_LABELS[band], fallback_from=fallback_from,
+                   fallback_from_label=BAND_LABELS[fallback_from], fallback_distance_m=distance_m)
+    return out
 
 
 def _category_order(category: dict) -> tuple:
@@ -86,7 +93,8 @@ def _category_order(category: dict) -> tuple:
 def build_archer_document(person: Person, rounds: Sequence[Round], matches: Sequence[Match],
                           rr: Sequence[RoundRobinMatch], *, ratings: dict, world_rank: dict | None,
                           lines: WorldLines, medals: dict, vbf: bool, today: date,
-                          standings: Standings | None = None, conditions: Conditions | None = None) -> dict:
+                          standings: Standings | None = None, conditions: Conditions | None = None,
+                          champions: dict | None = None) -> dict:
     categories = []
     own_band = age_category(person.date_of_birth, today)      # the category the rating itself uses
     for key in sorted({x.category for x in (*rounds, *matches, *rr)}):
@@ -100,6 +108,7 @@ def build_archer_document(person: Person, rounds: Sequence[Round], matches: Sequ
         for value, block in stats.items():
             block["standing"] = (standing(standings, person.aai_id, key, value)
                                  if standings is not None and value in NATIONAL_FILTERS else None)
+        shown, fallback_from = curve_band(champions, key, own_band)
         categories.append({
             "key": key,
             "label": category_label(key),
@@ -111,7 +120,8 @@ def build_archer_document(person: Person, rounds: Sequence[Round], matches: Sequ
                         sorted(own_rounds, key=lambda r: (r.day, r.event_id), reverse=True)],
             "matches": [match_row(m) for m in sorted(own_matches, key=_match_order, reverse=True)],
             "h2h": head_to_head(own_matches),
-            "age_curve": _age_curve(own_rounds, person.date_of_birth, own_band) if key in AGE_CURVE_EVENTS else None,
+            "age_curve": (_age_curve(own_rounds, person.date_of_birth, shown, fallback_from, int(key[2:]))
+                          if key in AGE_CURVE_EVENTS else None),
         })
     categories.sort(key=_category_order)
 

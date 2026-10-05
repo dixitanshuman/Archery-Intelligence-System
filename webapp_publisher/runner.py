@@ -133,12 +133,13 @@ def build_documents(today: date) -> tuple[list[Document], dict, set[tuple[str, s
     standings = build_standings(facts.rounds)
     conditions = measure(facts.rounds)
 
+    champions = load_champions()
     no_medals = {"gold": 0, "silver": 0, "bronze": 0}
     archer_docs = [
         build_archer_document(person, rounds[aai], matches[aai], rr[aai], ratings=ratings,
                               world_rank=ranks.get(aai), lines=lines,
                               medals=facts.medals.get(aai, no_medals), vbf=aai in vbf, today=today,
-                              standings=standings, conditions=conditions)
+                              standings=standings, conditions=conditions, champions=champions)
         for aai, person in sorted(people.items())
     ]
     photos = add_photos(archer_docs)
@@ -155,7 +156,7 @@ def build_documents(today: date) -> tuple[list[Document], dict, set[tuple[str, s
     squad["lineup"] = build_lineup(archer_docs, boards)
     documents.append(Document("page", "squad", "all", squad))
     documents.append(Document("page", "method", "all", build_method(lines)))
-    documents.append(Document("page", "champions", "all", load_champions()))
+    documents.append(Document("page", "champions", "all", champions))
     documents.append(Document("page", "arrow-benchmarks", "all", load_arrow_benchmarks()))
     cards = build_cards(archer_docs, boards)
     documents.append(Document("page", "cards", "all", cards))
