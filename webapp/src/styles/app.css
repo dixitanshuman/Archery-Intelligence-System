@@ -28,9 +28,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, [tabindex]:focus-vis
 .bar-tools { display: flex; align-items: center; gap: 12px; margin-left: auto; }
 .nav a { white-space: nowrap; }
 /* One row on a desktop in either theme: the night font (Inter) runs wider than the light one, so the
-   search box, not the layout, gives up the difference. Narrow screens still stack (see 980px below). */
+   search box, not the layout, gives up the difference. Narrow screens still stack (see 980px below).
+   The nav wraps (above) only where it has to: on one nowrap line it must not shrink, or flexbox shrinks it
+   to its wrapped minimum before it touches the search box. */
 @media (min-width: 1440px) {
   .bar { flex-wrap: nowrap; }
+  .nav { flex-shrink: 0; }
   .bar-tools { flex: 1 1 auto; min-width: 0; justify-content: flex-end; }
   .bar-tools .search { flex: 0 1 240px; min-width: 150px; }
   .bar-tools .search input { width: 100%; }
