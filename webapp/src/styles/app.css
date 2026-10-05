@@ -598,6 +598,21 @@ tr.squad-row td { background: color-mix(in srgb, var(--accent) 9%, transparent);
 :root[data-theme="light"] .kpi .v { font-weight: 800; }
 .kpi .v small { font-size: .5em; margin-left: 2px; }
 .kpi .s { font-size: 12px; color: var(--ink2); line-height: 1.35; }
+/* The Trend tile opens a year-by-year list. The list floats under the tile (outside the .kpi, which the light theme clips), so opening it
+   moves no other tile. It hangs from the tile's right edge so it stays on screen from any column. */
+.kpi-pop { position: relative; display: flex; }
+.kpi-pop > .kpi { flex: 1; min-width: 0; }
+.kpi-pop.open { z-index: 20; }
+.kpi .v-btn { background: none; border: 0; padding: 0; margin: 0; font: inherit; font-style: inherit; color: inherit; cursor: pointer; text-align: left; }
+.kpi .v-btn:hover, .kpi .v-btn:focus-visible { text-decoration: underline dotted; text-underline-offset: 6px; }
+.kpi .v-btn .tri, .kpi-pop .pop .tri { font-size: .55em; font-style: normal; margin-right: 6px; vertical-align: middle; }
+.kpi .v-btn .caret { font-size: .4em; margin-left: 6px; vertical-align: middle; color: var(--ink2); font-style: normal; }
+.kpi-pop .pop { position: absolute; top: calc(100% + 6px); right: 0; width: max-content; min-width: 100%; max-width: min(380px, calc(100vw - 32px)); max-height: 60vh; overflow-y: auto; overflow-x: hidden; box-sizing: border-box;
+  background: var(--card); color: var(--card-ink); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 10px 30px rgba(0, 0, 0, .35); padding: 8px 14px; }
+.kpi-pop .pop table.years { width: 100%; margin: 0; }
+.kpi-pop .pop table.years th, .kpi-pop .pop table.years td { padding: 5px 10px 5px 0; white-space: nowrap; }
+.kpi-pop .pop table.years td:last-child { white-space: normal; min-width: 9em; }
+.kpi-pop .pop table.years tbody th { font-weight: 700; }
 .row2 { display: grid; grid-template-columns: 1.75fr 1fr; gap: 14px; padding: 14px 24px 0; }
 .row2.even { grid-template-columns: 1fr 1fr; }
 .row1 { padding: 14px 24px 0; }

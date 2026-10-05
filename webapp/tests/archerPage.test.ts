@@ -17,7 +17,7 @@ vi.mock("../src/lib/api", () => ({
 export function stats(over: Partial<Stats> = {}): Stats {
   return {
     competitions: 6, best_12m: null, best_all: null, recent_avg: null, qual_arrow_avg: null, elimination: null,
-    round_robin: null, gap: null, form_line: [], trend: null, consistency: null, conversion: null, match_play: null,
+    round_robin: null, gap: null, form_line: [], yearly: [], trend: null, consistency: null, conversion: null, match_play: null,
     abroad: null, standing: null, ...over,
   };
 }
@@ -77,5 +77,16 @@ describe("the archer page, item 11: the four world lines read alike", () => {
     const { html } = renderArcher(doc);
     const labels = [...html.matchAll(/<text class="wt"[^>]*>([^<]*)</g)].map((m) => m[1]);
     expect(labels).toEqual(["#1 · 678", "#3 · 671", "#8 · 662", "#32 · 641"]);
+  });
+});
+
+describe("the archer page, item 10: the Trend tile sits in the stat grid and goes year by year", () => {
+  it("is one of the grid's tiles, in its old place, between Recent average and Standard Deviation", () => {
+    const { html } = renderArcher(archer({ stats: { all: stats({ yearly: [
+      { year: 2025, mean: 640, rounds: 4, change: null, since: null }, { year: 2026, mean: 652, rounds: 5, change: 12, since: 2025 }] }) } }));
+    const grid = html.match(/<section class="kpis">([\s\S]*?)<\/section>/)?.[1] ?? "";
+    const labels = [...grid.matchAll(/<div class="k">([^<]*)</g)].map((m) => m[1]);
+    expect(labels.slice(0, 5)).toEqual(["Best · 12 months", "Best ever", "Recent average", "Trend", "Standard Deviation"]);
+    expect(grid).toContain("2026 vs 2025 · 5 rounds");
   });
 });

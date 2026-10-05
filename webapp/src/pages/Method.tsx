@@ -147,14 +147,23 @@ export function Method() {
           </Section>
           <Section id="trend" target={target} where="the Trend tile and Compare">
             <p>
-              Trend is how fast the scores are moving, in points a year, over the counted scores of the last {c.gap_years} years.
-              It uses the Theil–Sen method: it takes the slope between every pair of rounds and quotes the median. Because it's a
-              median, one unusually good or bad round cannot drag it.
+              On the archer page the <b>Trend tile</b> is year by year. Each calendar year with a counted round has a mean score and
+              the number of rounds behind it. The tile shows the latest year's change from the year before it that had rounds, as
+              ▲ (up), ▼ (down) or ▬ (level) with the points, and says which two years it compares. Click it to list every year,
+              newest first.
             </p>
             <p>
-              A rate a year needs {c.min_rounds_trend} rounds spanning {c.min_months_trend} months or more. With fewer, from{" "}
-              {c.min_rounds_change} rounds, the tile shows the change actually seen instead: the mean of the last 3 rounds minus the
-              mean of the first 3, with no "/yr". Compare highlights the better Trend only between two rates a year.
+              Every year with a round is listed, however few: a year of one round shows its one round, so a thin year is seen as
+              thin and not hidden. If a year in between had no rounds, the change is measured from the last year that did and the
+              list says so ("vs 2021 · no rounds in 2022"). The first year has nothing before it, so it has no change.
+            </p>
+            <p>
+              <b>Compare</b> keeps a rate: how fast the scores are moving, in points a year, over the counted scores of the last{" "}
+              {c.gap_years} years. It uses the Theil–Sen method: it takes the slope between every pair of rounds and quotes the
+              median, so one unusually good or bad round cannot drag it. A rate a year needs {c.min_rounds_trend} rounds spanning{" "}
+              {c.min_months_trend} months or more. With fewer, from {c.min_rounds_change} rounds, it shows the change actually seen
+              instead: the mean of the last 3 rounds minus the mean of the first 3, with no "/yr". Compare highlights the better
+              Trend only between two rates a year.
             </p>
           </Section>
           <Section id="standard-deviation" target={target} where="the Standard Deviation tile and Compare">

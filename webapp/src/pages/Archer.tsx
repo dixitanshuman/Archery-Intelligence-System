@@ -14,6 +14,7 @@ import { MatchPlayCard } from "../components/MatchPlayCard";
 import { RatingBlock } from "../components/RatingBlock";
 import { ResultsTable } from "../components/ResultsTable";
 import { StatTile } from "../components/StatTile";
+import { TrendTile } from "../components/TrendTile";
 import { useDoc } from "../lib/api";
 import { DASH, fmtArrow, fmtDate, fmtGap, fmtPct, fmtScore, ordinal } from "../lib/format";
 import type { MethodId } from "../lib/method";
@@ -50,7 +51,6 @@ export function Archer() {
   const e = stats?.elimination ?? null;
   const rr = stats?.round_robin ?? null;
   const g = stats?.gap ?? null;
-  const t = stats?.trend ?? null;
   const cons = stats?.consistency ?? null;
   const conv = stats?.conversion ?? null;
   const gapSub = !g ? "none measured in the last 2 years"
@@ -117,11 +117,7 @@ export function Archer() {
           sub={stats?.best_all ? fmtDate(stats.best_all.day) : undefined} />
         <StatTile label="Recent average" info="recent-average" value={fmtScore(stats?.recent_avg?.value)}
           sub={stats?.recent_avg ? `latest ${stats.recent_avg.n} round${stats.recent_avg.n === 1 ? "" : "s"}` : undefined} />
-        <StatTile label="Trend" info="trend" value={t ? fmtGap(t.per_year ?? t.observed) : DASH}
-          unit={t && t.per_year !== null ? "/yr" : undefined}
-          sub={!t ? "needs 4 rounds in 2 years" : t.per_year !== null
-            ? `points a year · ${t.rounds} rounds over ${fmtScore(t.months)} months`
-            : "change seen, first 3 rounds to last 3"} />
+        <TrendTile key={`${category.key}:${filter}`} yearly={stats?.yearly ?? []} />
         <StatTile label="Standard Deviation" info="standard-deviation" value={cons ? `±${fmtScore(cons.sd)}` : DASH}
           sub={cons ? `points · latest ${cons.rounds} rounds · ${fmtScore(cons.cv)}% of the mean` : "needs 4 rounds"} />
         <StatTile label="Qual. arrow avg" info="arrow-average" value={fmtArrow(stats?.qual_arrow_avg?.value)}

@@ -22,6 +22,9 @@ export interface RoundRobin {
   arrow_avg: { value: number; arrows: number } | null;
 }
 export interface FormPoint { day: string; value: number }
+/** One calendar year's counted scores: the mean, the rounds behind it, and the change from the previous year that had
+ *  rounds (`since`). Both are null for the first year. */
+export interface YearMean { year: number; mean: number; rounds: number; change: number | null; since: number | null }
 export interface Trend { per_year: number | null; observed: number; rounds: number; months: number }
 export interface Consistency { sd: number; cv: number; rounds: number }
 export interface Conversion { n: number; better: number; same: number; worse: number; median_move: number }
@@ -55,6 +58,8 @@ export interface Stats {
   round_robin: RoundRobin | null;
   gap: { leader: number | null; top8: number | null; led: number; n: number } | null;
   form_line: FormPoint[];
+  /** Per calendar year with a counted round, oldest first. */
+  yearly: YearMean[];
   trend: Trend | null;
   consistency: Consistency | null;
   conversion: Conversion | null;
