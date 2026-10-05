@@ -24,6 +24,8 @@ const COLUMNS: { key: SortKey; label: string; title?: string; info?: MethodId }[
   { key: "gap", label: "Gap to leader", title: "Median gap to the field's leader, last 2 years", info: "gap-to-leader" },
 ];
 const ASCENDING = new Set<SortKey>(["rank", "name", "age"]);
+/** Headings of more than one word may wrap, so the board fits a laptop screen without squeezing the names. */
+const WRAPS = new Set<SortKey>(["best_12m", "recent_avg", "competitions", "arrow_avg", "gap"]);
 const AGES = [["all", "All ages"], ["u21", "Under 21"], ["u18", "Under 18"], ["21plus", "21 and over"]] as const;
 
 export function inAge(row: LeaderRow, age: string): boolean {
@@ -64,7 +66,7 @@ function Row({ r, cat, filter }: { r: LeaderRow; cat: string; filter: string }) 
   return (
     <tr>
       <td className="n">{r.rank ?? DASH}</td>
-      <td>
+      <td className="nm">
         <Link to={href}>{r.name}</Link>
         {r.vbf && <VbfMark />}
         {r.prov_id && <span className="tag">not on roster</span>}
@@ -94,11 +96,11 @@ function BoardTable({ rows, cat, filter, sort, onSort, label }: {
   if (rows.length === 0) return <p className="empty">No archer matches these filters.</p>;
   return (
     <div className="table-wrap">
-      <table aria-label={label}>
+      <table className="board" aria-label={label}>
         <thead>
           <tr>
             {COLUMNS.map((c) => (
-              <th key={c.key} className={c.key === "name" ? "" : "n"} title={c.title}
+              <th key={c.key} className={c.key === "name" ? "nm" : WRAPS.has(c.key) ? "n wrap" : "n"} title={c.title}
                 aria-sort={sort === c.key ? (ASCENDING.has(c.key) ? "ascending" : "descending") : "none"}>
                 <button type="button" className="sort" onClick={() => onSort(c.key)}>{c.label}</button>{c.info && <Info id={c.info} />}
               </th>

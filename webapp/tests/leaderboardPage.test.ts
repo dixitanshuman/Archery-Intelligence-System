@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
@@ -27,7 +28,7 @@ function render(ranked: LeaderRow[], search = "", provisional: LeaderRow[] = [])
   store.index = { categories: [{ key: "RM70", label: "Recurve Men · 70 m", filters: ["all"], ranked: ranked.length, provisional: provisional.length }] } satisfies LeaderIndex;
   store.board = { category: "RM70", label: "Recurve Men · 70 m", filter: "all", ranked, provisional, states: ["Delhi", "Goa"] } satisfies Leaderboard;
   const html = renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: [`/leaderboards${search}`] }, createElement(Leaderboards)));
-  const table = html.match(/<table aria-label="Ranked"[\s\S]*?<\/table>/)?.[0] ?? "";
+  const table = html.match(/<table[^>]*aria-label="Ranked"[\s\S]*?<\/table>/)?.[0] ?? "";
   const text = (cell: string) => cell.replace(/<[^>]*>/g, "").replace(/&#x27;/g, "'").replace(/\s+/g, " ").trim();
   const cells = (tr: string, tag: string) => [...tr.matchAll(new RegExp(`<${tag}[^>]*>([^]*?)</${tag}>`, "g"))].map((m) => text(m[1]));
   const trs = [...table.matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map((m) => m[1]);
@@ -132,12 +133,33 @@ describe("the leaderboard page, item 5: Rank renumbers 1..n over the rows shown"
     const body = render(BOARD, "?state=Goa&sort=age", [row({ id: "P", name: "Prov", rank: null, provisional: true })]).body;
     expect(body.map((r) => `${r[0]}:${r[1].replace(/Goa$/, "")}`)).toEqual(["1:B", "2:D", "3:E", "3:G"]);
     const html = render(BOARD, "", [row({ id: "P", name: "Prov", rank: null, provisional: true })]).html;
-    expect(html).toMatch(/<td class="n">—<\/td><td><a[^>]*>Prov<\/a>/);
+    expect(html).toMatch(/<td class="n">—<\/td><td class="nm"><a[^>]*>Prov<\/a>/);
   });
 
   it("renumbered keeps the order it is given and does not change the rows it is handed", () => {
     const rows = [row({ id: "x", rank: 7 }), row({ id: "y", rank: 3 }), row({ id: "z", rank: 3 })];
     expect(renumbered(rows).map((r) => [r.id, r.rank])).toEqual([["x", 3], ["y", 1], ["z", 1]]);
     expect(rows.map((r) => r.rank)).toEqual([7, 3, 3]);
+  });
+});
+
+describe("the leaderboard page, item 8: value columns centred, the archer column left", () => {
+  const css = readFileSync(new URL("../src/styles/app.css", import.meta.url), "utf-8");
+  const rule = (selector: string) => css.split(String.fromCharCode(10)).map((l) => l.trim()).find((l) => l.startsWith(selector + " {")) ?? "";
+
+  it("marks every column but the archer's as a value column, on a table the stylesheet centres", () => {
+    const { html } = render([row()]);
+    expect(html).toMatch(/<table class="board" aria-label="Ranked">/);
+    const headers = [...html.matchAll(/<th class="([^"]*)"[^>]*><button[^>]*>([^<]*)</g)].map((m) => [m[2], m[1]]);
+    expect(headers.filter(([, cls]) => !cls.split(" ").includes("n")).map(([label]) => label)).toEqual(["Archer"]);
+    const cells = html.match(/<tbody><tr>([\s\S]*?)<\/tr>/)?.[1] ?? "";
+    expect([...cells.matchAll(/<td class="(n|nm)"/g)].map((m) => m[1] === "n")).toEqual(
+      [true, false, true, true, true, true, true, true, true, true, true, true, true, true]);
+  });
+
+  it("centres the value cells and headings of the board table, and never the name column", () => {
+    expect(rule("table.board td.n, table.board th.n")).toMatch(/text-align:\s*center/);
+    expect(css).not.toMatch(/table\.board\s+td\s*[,{]|table\.board\s+td:first/);   // no rule that would reach the name cell
+    expect(rule("td.n, th.n")).toMatch(/text-align:\s*right/);                       // every other table keeps its right alignment
   });
 });
