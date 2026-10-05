@@ -64,3 +64,28 @@ describe("the leaderboard page, item 1: whole numbers on the board, full precisi
     expect(body.map((r) => r[1].replace(/Delhi$/, ""))).toEqual(["Higher", "Lower"]);
   });
 });
+
+describe("the leaderboard page, item 2: Peak, Consistency and Form after Rating", () => {
+  it("puts them straight after Rating, in that order, and shows a missing one as the dash", () => {
+    const { head, body } = render([
+      row({ id: "AAI-1", rating: 94.4, peak: 98.6, consistency: 80.1, form: 99.6 }),
+      row({ id: "AAI-2", rating: 70, peak: 71.5, consistency: null, form: 66.2, rank: 2 }),
+    ]);
+    const at = head.findIndex((h) => h.startsWith("Rating"));
+    expect(head.slice(at, at + 4).map((h) => h.replace(/Rating.*/, "Rating"))).toEqual(["Rating", "Peak", "Consistency", "Form"]);
+    expect(body[0].slice(at, at + 4)).toEqual(["94", "99", "80", "100"]);
+    expect(body[1].slice(at, at + 4)).toEqual(["70", "72", "—", "66"]);
+  });
+
+  it("sorts on each of them, a missing value last", () => {
+    const rows = [
+      row({ id: "AAI-1", name: "Aa", peak: 60, consistency: null, form: 90 }),
+      row({ id: "AAI-2", name: "Bb", peak: 80, consistency: 70, form: 50, rank: 2 }),
+      row({ id: "AAI-3", name: "Cc", peak: 70, consistency: 75, form: null, rank: 3 }),
+    ];
+    const order = (sort: string) => render(rows, `?sort=${sort}`).body.map((r) => r[1].replace(/Delhi$/, ""));
+    expect(order("peak")).toEqual(["Bb", "Cc", "Aa"]);
+    expect(order("consistency")).toEqual(["Cc", "Bb", "Aa"]);
+    expect(order("form")).toEqual(["Aa", "Bb", "Cc"]);
+  });
+});

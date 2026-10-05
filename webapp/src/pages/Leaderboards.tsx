@@ -7,12 +7,15 @@ import { DASH, fmtArrow, fmtWhole } from "../lib/format";
 import type { MethodId } from "../lib/method";
 import type { LeaderIndex, LeaderRow, Leaderboard } from "../types";
 
-type SortKey = "rank" | "name" | "age" | "rating" | "best_12m" | "recent_avg" | "competitions" | "win_pct" | "arrow_avg" | "gap";
+type SortKey = "rank" | "name" | "age" | "rating" | "peak" | "consistency" | "form" | "best_12m" | "recent_avg" | "competitions" | "win_pct" | "arrow_avg" | "gap";
 const COLUMNS: { key: SortKey; label: string; title?: string; info?: MethodId }[] = [
   { key: "rank", label: "Rank" },
   { key: "name", label: "Archer" },
   { key: "age", label: "Age", info: "ages" },
   { key: "rating", label: "Rating", title: "Final Points: the BullsAi rating, which ignores the competition filter", info: "rating" },
+  { key: "peak", label: "Peak", title: "Peak points of the rating: their best scores against the world benchmark", info: "rating" },
+  { key: "consistency", label: "Consistency", title: "Consistency points of the rating: how their typical scores compare with the world benchmark; blank with too few rounds", info: "rating" },
+  { key: "form", label: "Form", title: "Form points of the rating: how their recent scores compare with the world benchmark", info: "rating" },
   { key: "best_12m", label: "Best · 12 mo", info: "best" },
   { key: "recent_avg", label: "Recent avg", title: "Mean of the latest 4 rounds", info: "recent-average" },
   { key: "competitions", label: "Rated comps", title: "Competitions in the rating's 2-year window", info: "provisional" },
@@ -58,6 +61,9 @@ function Row({ r, cat, filter }: { r: LeaderRow; cat: string; filter: string }) 
       </td>
       <td className="n">{r.age ?? DASH}</td>
       <td className="n"><b>{fmtWhole(r.rating)}</b></td>
+      <td className="n">{fmtWhole(r.peak)}</td>
+      <td className="n">{fmtWhole(r.consistency)}</td>
+      <td className="n">{fmtWhole(r.form)}</td>
       <td className="n">{fmtWhole(r.best_12m)}</td>
       <td className="n">{fmtWhole(r.recent_avg)}</td>
       <td className="n">{r.competitions}</td>
@@ -133,9 +139,9 @@ export function Leaderboards() {
       <section className="board-head">
         <h1>Leaderboards</h1>
         <p>
-          The BullsAi rating (Final Points), not the AAI ranking. The rating, its competition count and the ranked or
-          provisional split ignore the competition filter, and medals are national, all categories; every other
-          column follows the filter.<Info id="leaderboards" />
+          The BullsAi rating (Final Points), not the AAI ranking. The rating, its Peak, Consistency and Form points, its
+          competition count and the ranked or provisional split ignore the competition filter, and medals are national, all
+          categories; every other column follows the filter.<Info id="leaderboards" />
         </p>
       </section>
       <div className="tabs" role="group" aria-label="Categories">

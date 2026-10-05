@@ -394,7 +394,10 @@ export function Method() {
             <p>
               One board per category, with archers placed by their <See id="rating">rating</See>. A filtered board lists only the
               archers with a counted result of that type in the last {c.rating_years} years. Each column follows the filter except
-              the rating, Rated comps (the rating's own competition count) and Medals (national, all categories).
+              the rating and its three parts (Peak, Consistency and Form points, which sit beside it and can be sorted like any
+              other column), Rated comps (the rating's own competition count) and Medals (national, all categories). A part the
+              rating could not compute shows as a dash. The values are rounded to whole numbers on this page only (a gap of
+              2.5 behind the leader shows as −3); the Arrow avg keeps its two decimals and the sort uses the unrounded values.
             </p>
             <p>
               The age filter uses each archer's age today: <b>Under 18</b>, <b>Under 21</b> or <b>21 and over</b>. Archers with no
