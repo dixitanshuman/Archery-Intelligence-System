@@ -36,6 +36,19 @@ def test_best_scores_recent_average_and_arrow_average():
     assert block["qual_arrow_avg"] == {"value": round((677 + 688 + 677 + 682) / 4 / 72, 2), "rounds": 4}
 
 
+def test_headline_and_arrow_average_share_one_window(monkeypatch):
+    """best_12m, the headline's qualification arrow average and arrow_average() all look back ARROW_AVERAGE_DAYS: one constant."""
+    from webapp_publisher import stats
+    rounds = [rnd("2026-03-07", 677.0), rnd("2026-08-01", 648.0)]          # 200 days and 53 days before TODAY
+    monkeypatch.setattr(stats, "ARROW_AVERAGE_DAYS", 100)
+    block = headline(rounds, [], [], today=TODAY)
+    assert block["best_12m"]["score"] == 648.0                              # the 200-day-old round is outside a 100-day window
+    assert block["qual_arrow_avg"] == {"value": 9.0, "rounds": 1}
+    assert arrow_average(rounds, [], [], today=TODAY, bow="compound")["value"] == 9.0
+    monkeypatch.setattr(stats, "ARROW_AVERAGE_DAYS", 300)
+    assert headline(rounds, [], [], today=TODAY)["best_12m"]["score"] == 677.0
+
+
 def test_rounds_that_do_not_count_are_ignored():
     rounds = [rnd("2026-05-15", 682.0), rnd("2026-06-01", 350.0, below_floor=True),
               rnd("2026-07-01", None, single_distance=True, first_distance=331)]

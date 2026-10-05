@@ -16,7 +16,7 @@ from webapp_publisher.facts import Match, Round, RoundRobinMatch
 
 RECENT_N = 4
 QUAL_ARROWS = 72
-#: The arrow average looks back this many days.
+#: The arrow average looks back this many days; so do best_12m and the headline's qualification arrow average (one window).
 ARROW_AVERAGE_DAYS = 365
 #: Elimination arrow points are only comparable to qualification arrows for the bow that shoots
 #: totals: recurve elimination is set play, which records set points, not arrow scores.
@@ -277,7 +277,7 @@ def headline(rounds: Iterable[Round], matches: Iterable[Match],
     matches = list(matches)
     rr = list(rr)
     counted = _counted(rounds)
-    last_year = [r for r in counted if r.day > today - timedelta(days=365)]
+    last_year = [r for r in counted if r.day > today - timedelta(days=ARROW_AVERAGE_DAYS)]
     recent = counted[-RECENT_N:]
     trend_window = [r for r in counted if r.day >= window_start(today)]
     return {
