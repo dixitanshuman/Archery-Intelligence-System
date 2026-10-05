@@ -72,3 +72,78 @@ def test_champions_are_listed_per_event_gold_first_with_their_curves():
     kim = rm70["medallists"][0]
     assert (kim["rounds"], [b["n"] for b in kim["curve"]], kim["born"]) == (3, [2, 1], "1992-06-20")
     assert kim["curve"][0]["score"] == 685.0
+
+
+YOUTH_SCORES = [{"wa_athlete_id": "4", "day": date(2025, 7, 1), "total": 650}, {"wa_athlete_id": "4", "day": date(2025, 9, 1), "total": 660},
+                {"wa_athlete_id": "5", "day": date(2025, 7, 1), "total": 640}]
+
+
+def youth(level, athlete, name, born, *, bow="Compound", gender="Male", distance=50, medal="Gold"):
+    return {"competition": "Winnipeg 2025 World Archery Youth Championships", "start_date": date(2025, 8, 17),
+            "level": "World Championships", "age_level": level, "bow": bow, "gender": gender, "distance_m": distance,
+            "medal": medal, "wa_athlete_id": athlete, "name": name, "noc": "IND", "date_of_birth": born}
+
+
+def test_an_event_age_level_maps_onto_the_archers_own_category():
+    from analysis.categories import SENIOR_CATEGORY, U18, U21
+    from webapp_publisher.documents.champions import band_of
+    assert (band_of("Sub Junior"), band_of("Junior"), band_of("Senior")) == (U18, U21, SENIOR_CATEGORY)
+    assert band_of(None) == SENIOR_CATEGORY and band_of("Senior Masters") == SENIOR_CATEGORY    # unrecorded reads as senior
+
+
+def test_each_age_band_has_its_own_champions_and_the_senior_fields_stay_as_they_were():
+    cm_senior = {"competition": "Gwangju 2025", "start_date": date(2025, 9, 5), "level": "World Championships",
+                 "age_level": "Senior", "bow": "Compound", "gender": "Male", "distance_m": 50, "medal": "Gold",
+                 "wa_athlete_id": "6", "name": "Senior Gold", "noc": "USA", "date_of_birth": date(1995, 1, 1)}
+    medallists = [cm_senior, youth("Junior", "4", "Junior Gold", date(2006, 3, 1)),
+                  youth("Sub Junior", "5", "Cadet Gold", date(2009, 3, 1))]
+    scores = SCORES + YOUTH_SCORES + [{"wa_athlete_id": "6", "day": date(2025, 7, 1), "total": 700}]
+    cm = build_champions(medallists, scores)["CM50"]
+    senior_only = build_champions([cm_senior], scores)["CM50"]
+    assert {k: v for k, v in cm.items() if k != "bands"} == {k: v for k, v in senior_only.items() if k != "bands"}
+    assert cm["source"] == "Gwangju 2025" and [m["name"] for m in cm["medallists"]] == ["Senior Gold"]
+    bands = cm["bands"]
+    assert list(bands) == ["U-18", "U-21", "21 or above"]
+    assert [m["name"] for m in bands["U-18"]["medallists"]] == ["Cadet Gold"]
+    assert [m["name"] for m in bands["U-21"]["medallists"]] == ["Junior Gold"]
+    assert [m["name"] for m in bands["21 or above"]["medallists"]] == ["Senior Gold"]
+    assert bands["U-21"]["source"] == "Winnipeg 2025 World Archery Youth Championships" and bands["U-21"]["label"] == "Junior"
+    assert bands["21 or above"]["medallists"] == cm["medallists"]
+
+
+def test_a_band_without_medallists_is_empty_and_never_filled_from_another_band():
+    # Sub Junior recurve is shot at 60 m, which has no age curve: only a senior and a junior reach RM70.
+    medallists = MEDALLISTS[:2] + [youth("Junior", "4", "Junior Gold", date(2006, 3, 1), bow="Recurve", distance=70)]
+    rm = build_champions(medallists, SCORES + YOUTH_SCORES)["RM70"]
+    cadets = rm["bands"]["U-18"]
+    assert cadets["medallists"] == [] and cadets["source"] is None and cadets["year"] is None
+    assert cadets["coverage"] == {"medallists": 0, "rounds": 0, "ages": None}
+    juniors = rm["bands"]["U-21"]
+    assert juniors["coverage"] == {"medallists": 1, "rounds": 2, "ages": [19.42, 19.42]}
+    assert [m["name"] for m in rm["bands"]["21 or above"]["medallists"]] == ["Kim Woojin", "Brady Ellison"]
+
+
+def test_an_event_with_only_youth_medallists_keeps_its_page_and_an_empty_senior_set():
+    only = build_champions([youth("Junior", "4", "Junior Gold", date(2006, 3, 1))], YOUTH_SCORES)["CM50"]
+    assert only["medallists"] == [] and only["source"] is None
+    assert [m["name"] for m in only["bands"]["U-21"]["medallists"]] == ["Junior Gold"]
+
+
+def test_an_archer_s_curve_names_their_own_age_category_not_the_benchmark_row():
+    from webapp_publisher.context import Person, world_lines
+    from webapp_publisher.documents.archer import build_archer_document
+    from webapp_publisher.facts import Round
+    today = date(2026, 9, 23)
+
+    def band_for(born):
+        rounds = [Round(aai_id="A", archive="national", event_id="n:1", competition_id="n:1", competition="X",
+                        day=date(2026, 5, 1), category="RM70", filters=("all",), score=640.0, rounds=1, rank=None)]
+        doc = build_archer_document(Person("A", "Archer", "Delhi", "Male", born, False), rounds, [], [], ratings={},
+                                    world_rank=None, lines=world_lines([]), medals={"gold": 0, "silver": 0, "bronze": 0},
+                                    vbf=False, today=today)
+        return doc["categories"][0]["age_curve"]["band"]
+    # A 16-year-old shooting 70 m is U-18 here, though the rating measures them against the U-21 70 m benchmark.
+    assert band_for(date(2010, 6, 1)) == "U-18"
+    assert band_for(date(2007, 6, 1)) == "U-21"          # 19
+    assert band_for(date(2005, 11, 15)) == "21 or above"  # 20 until November, a senior since 1 January
+    assert band_for(date(1998, 1, 1)) == "21 or above"

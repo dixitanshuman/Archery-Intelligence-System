@@ -7,7 +7,16 @@ curve is a medallist's full 720 rounds in the World Archery archive (2016 on), a
 above the 400 floor, averaged per year of age; the page draws a spline through them.
 An archer's own curve is built the same way from their counted rounds.
 
-Published once as page "champions"; each archer document carries its own curve.
+One set of curves is built per age band, so an archer is set against the champions of their own
+category. A medallist's event age level maps onto the archer's categories (analysis.categories):
+Sub Junior -> U-18, Junior -> U-21, Senior (or none recorded) -> 21 or above. The band's benchmark
+championship is the latest World Archery Youth Championships podium for U-18 and U-21, in
+place of the Olympic Games / senior World Championships the senior band uses. Sub Junior recurve
+is shot at 60 m, which has no age curve, so the U-18 band has no recurve medallists: it is published
+empty, with its coverage, and never filled from another band.
+
+Published once as page "champions"; each archer document carries its own curve and the band it
+belongs to. Each event's own fields are the senior band's, unchanged; "bands" holds all three.
 """
 
 from __future__ import annotations
@@ -17,6 +26,7 @@ from datetime import date
 from statistics import fmean
 from typing import Iterable
 
+from analysis.categories import SENIOR_CATEGORY, U18, U21
 from database.connection import fetch_all
 from webapp_publisher.categories import category_key
 from webapp_publisher.facts import FLOOR
@@ -24,20 +34,42 @@ from webapp_publisher.facts import FLOOR
 #: The events an age curve is drawn for: the Olympic distances.
 AGE_CURVE_EVENTS = ("RM70", "RW70", "CM50", "CW50")
 _MEDAL_ORDER = {"Gold": 0, "Silver": 1, "Bronze": 2}
+#: The age bands, youngest first, and how the page names them.
+BANDS = (U18, U21, SENIOR_CATEGORY)
+BAND_LABELS = {U18: "Sub Junior", U21: "Junior", SENIOR_CATEGORY: "Senior"}
+
+
+def band_of(age_level: str | None) -> str:
+    """The archer category a medallist's event age level belongs to. No level recorded is read as
+    senior, as the senior query always has."""
+    level = (age_level or "").strip().casefold()
+    if level.startswith("sub junior"):
+        return U18
+    if level.startswith("junior"):
+        return U21
+    return SENIOR_CATEGORY
+
 
 MEDALLISTS_SQL = """
-    select distinct on (e.bow_style, e.gender, f.medal) c.name as competition, c.start_date, c.level,
-           e.bow_style::text as bow, e.gender::text as gender, e.distance_m, f.medal,
-           w.wa_athlete_id, w.name, w.noc, w.date_of_birth
+    select distinct on (band, e.bow_style, e.gender, f.medal) c.name as competition, c.start_date, c.level,
+           e.age_level, e.bow_style::text as bow, e.gender::text as gender, e.distance_m, f.medal,
+           w.wa_athlete_id, w.name, w.noc, w.date_of_birth,
+           case when e.age_level ilike 'sub junior%%' then 'U-18' when e.age_level ilike 'junior%%' then 'U-21'
+                else '21 or above' end as band
     from wa_final_ranks f
     join wa_events e using (wa_event_id)
     join wa_competitions c using (wa_competition_id)
     join wa_athletes w using (wa_athlete_id)
-    where f.medal is not null and e.distance_m in (50, 70) and (e.age_level is null or e.age_level ilike 'senior%%')
-      and ((e.bow_style = 'Recurve' and e.distance_m = 70 and c.level = 'Olympic Games')
-           or (e.bow_style = 'Compound' and e.distance_m = 50 and c.level = 'World Championships'
-               and c.name not ilike '%%youth%%'))
-    order by e.bow_style, e.gender, f.medal, c.start_date desc
+    where f.medal is not null and e.distance_m in (50, 70)
+      and (
+        ((e.age_level is null or e.age_level ilike 'senior%%')
+         and ((e.bow_style = 'Recurve' and e.distance_m = 70 and c.level = 'Olympic Games')
+              or (e.bow_style = 'Compound' and e.distance_m = 50 and c.level = 'World Championships'
+                  and c.name not ilike '%%youth%%')))
+        or ((e.age_level ilike 'junior%%' or e.age_level ilike 'sub junior%%')
+            and c.level = 'World Championships' and c.name ilike '%%youth%%'
+            and ((e.bow_style = 'Recurve' and e.distance_m = 70) or (e.bow_style = 'Compound' and e.distance_m = 50))))
+    order by band, e.bow_style, e.gender, f.medal, c.start_date desc
 """
 SCORES_SQL = """
     select q.wa_athlete_id, c.start_date as day, q.total
@@ -62,11 +94,29 @@ def age_bins(points: Iterable[tuple[float, float]]) -> list[dict]:
             for _, pts in sorted(years.items())]
 
 
+def _coverage(medallists: list[dict]) -> dict:
+    """How much a band's curves rest on: medallists, their rounds, and the ages the curves reach."""
+    ages = [b["age"] for m in medallists for b in m["curve"]]
+    return {"medallists": len(medallists), "rounds": sum(m["rounds"] for m in medallists),
+            "ages": [min(ages), max(ages)] if ages else None}
+
+
+def _empty_event() -> dict:
+    return {"source": None, "year": None, "olympic": False, "medallists": []}
+
+
+def _band(band: str, event: dict | None) -> dict:
+    event = event or _empty_event()
+    return {"band": band, "label": BAND_LABELS[band], **event, "coverage": _coverage(event["medallists"])}
+
+
 def build_champions(medallists: list[dict], scores: list[dict]) -> dict:
+    """Per event, the senior band's source, year, olympic flag and medallists, as ever, plus "bands":
+    all three age bands in the same shape with their coverage. A band with no medallists is empty."""
     by_athlete: dict[str, list[dict]] = defaultdict(list)
     for s in scores:
         by_athlete[s["wa_athlete_id"]].append(s)
-    out: dict[str, dict] = {}
+    events: dict[tuple[str, str], dict] = {}
     for m in sorted(medallists, key=lambda m: _MEDAL_ORDER.get(m["medal"], 9)):
         key = category_key(m["bow"], m["gender"], m["distance_m"])
         if key not in AGE_CURVE_EVENTS or m["date_of_birth"] is None:
@@ -74,10 +124,17 @@ def build_champions(medallists: list[dict], scores: list[dict]) -> dict:
         pts = [(age_at(m["date_of_birth"], s["day"]), float(s["total"])) for s in by_athlete[m["wa_athlete_id"]]]
         if not pts:
             continue
-        event = out.setdefault(key, {"source": m["competition"], "year": m["start_date"].year,
-                                     "olympic": m["level"] == "Olympic Games", "medallists": []})
+        event = events.setdefault((key, band_of(m.get("age_level"))), {
+            "source": m["competition"], "year": m["start_date"].year,
+            "olympic": m["level"] == "Olympic Games", "medallists": []})
         event["medallists"].append({"name": m["name"], "noc": m["noc"], "medal": m["medal"],
                                     "born": m["date_of_birth"].isoformat(), "rounds": len(pts), "curve": age_bins(pts)})
+    out: dict[str, dict] = {}
+    for key in AGE_CURVE_EVENTS:
+        if not any(k == key for k, _ in events):
+            continue
+        out[key] = {**(events.get((key, SENIOR_CATEGORY)) or _empty_event()),
+                    "bands": {band: _band(band, events.get((key, band))) for band in BANDS}}
     return out
 
 

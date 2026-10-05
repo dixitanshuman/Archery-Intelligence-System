@@ -5,17 +5,17 @@ from __future__ import annotations
 from datetime import date
 from typing import Sequence
 
-from analysis.categories import SENIOR_CATEGORY, U18, U21, age_category, compute_age
+from analysis.categories import age_category, compute_age
 from webapp_publisher.categories import bow_of, category_label
 from webapp_publisher.conditions import Conditions
-from webapp_publisher.documents.champions import AGE_CURVE_EVENTS, age_at, age_bins
+from webapp_publisher.documents.champions import AGE_CURVE_EVENTS, BAND_LABELS, age_at, age_bins
 from webapp_publisher.context import Person, WorldLines
 from webapp_publisher.facts import Match, Round, RoundRobinMatch
 from webapp_publisher.filters import present
 from webapp_publisher.standing import NATIONAL_FILTERS, Standings, standing
 from webapp_publisher.stats import by_filter
 
-AGE_LABELS = {U18: "Sub Junior", U21: "Junior", SENIOR_CATEGORY: "Senior"}
+AGE_LABELS = BAND_LABELS
 
 
 def result_row(r: Round, conditions: Conditions | None = None) -> dict:
@@ -65,14 +65,16 @@ def head_to_head(matches: Sequence[Match]) -> dict:
     return out
 
 
-def _age_curve(rounds: Sequence[Round], dob: date | None) -> dict | None:
-    """Their counted scores by age, and per year of age, to set against the champions' curves."""
+def _age_curve(rounds: Sequence[Round], dob: date | None, band: str | None = None) -> dict | None:
+    """Their counted scores by age, and per year of age, to set against the champions' curves.
+    `band` is their own age category now (U-18, U-21 or 21 or above), which names the champions'
+    set the page draws beside it."""
     if dob is None:
         return None
     points = [(age_at(dob, r.day), r.score) for r in rounds if r.counts]
     if not points:
         return None
-    return {"curve": age_bins(points),
+    return {"band": band, "curve": age_bins(points),
             "points": [{"age": round(a, 2), "score": s} for a, s in sorted(points)]}
 
 
@@ -86,6 +88,7 @@ def build_archer_document(person: Person, rounds: Sequence[Round], matches: Sequ
                           lines: WorldLines, medals: dict, vbf: bool, today: date,
                           standings: Standings | None = None, conditions: Conditions | None = None) -> dict:
     categories = []
+    own_band = age_category(person.date_of_birth, today)      # the category the rating itself uses
     for key in sorted({x.category for x in (*rounds, *matches, *rr)}):
         own_rounds = [r for r in rounds if r.category == key]
         own_matches = [m for m in matches if m.category == key]
@@ -108,7 +111,7 @@ def build_archer_document(person: Person, rounds: Sequence[Round], matches: Sequ
                         sorted(own_rounds, key=lambda r: (r.day, r.event_id), reverse=True)],
             "matches": [match_row(m) for m in sorted(own_matches, key=_match_order, reverse=True)],
             "h2h": head_to_head(own_matches),
-            "age_curve": _age_curve(own_rounds, person.date_of_birth) if key in AGE_CURVE_EVENTS else None,
+            "age_curve": _age_curve(own_rounds, person.date_of_birth, own_band) if key in AGE_CURVE_EVENTS else None,
         })
     categories.sort(key=_category_order)
 
