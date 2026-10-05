@@ -3,7 +3,7 @@ import { Link, useSearchParams } from "react-router";
 import { FilterBar } from "../components/FilterBar";
 import { Info } from "../components/Info";
 import { useDoc } from "../lib/api";
-import { DASH, fmtArrow, fmtGap, fmtPct, fmtScore } from "../lib/format";
+import { DASH, fmtArrow, fmtWhole } from "../lib/format";
 import type { MethodId } from "../lib/method";
 import type { LeaderIndex, LeaderRow, Leaderboard } from "../types";
 
@@ -57,13 +57,13 @@ function Row({ r, cat, filter }: { r: LeaderRow; cat: string; filter: string }) 
         <div className="dt">{r.state ?? DASH}</div>
       </td>
       <td className="n">{r.age ?? DASH}</td>
-      <td className="n"><b>{fmtScore(r.rating)}</b></td>
-      <td className="n">{fmtScore(r.best_12m)}</td>
-      <td className="n">{fmtScore(r.recent_avg)}</td>
+      <td className="n"><b>{fmtWhole(r.rating)}</b></td>
+      <td className="n">{fmtWhole(r.best_12m)}</td>
+      <td className="n">{fmtWhole(r.recent_avg)}</td>
       <td className="n">{r.competitions}</td>
-      <td className="n">{fmtPct(r.win_pct)}{r.win_pct !== null ? "%" : ""}</td>
+      <td className="n">{fmtWhole(r.win_pct)}{r.win_pct !== null ? "%" : ""}</td>
       <td className="n">{fmtArrow(r.arrow_avg)}</td>
-      <td className="n">{fmtGap(r.gap)}</td>
+      <td className="n">{fmtWhole(r.gap, true)}</td>
       <td className="n" title="National medals: gold · silver · bronze">
         {r.medals.gold}<span className="vh"> gold</span> · {r.medals.silver}<span className="vh"> silver</span> · {r.medals.bronze}<span className="vh"> bronze</span>
       </td>

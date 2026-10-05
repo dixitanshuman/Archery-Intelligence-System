@@ -23,6 +23,17 @@ export function fmtGap(v: number | null | undefined): string {
   return `${v > 0 ? "+" : "−"}${text}`;
 }
 
+/** A whole number for a dense table: .5 rounds away from zero, so -64.5 is -65 as 64.5 is 65 (Math.round would
+ *  give -64). Display only. A value that rounds to nothing is "0", never "-0". With `signed`, a positive reads "+4". */
+export function fmtWhole(v: number | null | undefined, signed = false): string {
+  if (missing(v)) return DASH;
+  const magnitude = Math.abs(v);
+  const floor = Math.floor(magnitude);
+  const whole = magnitude - floor >= 0.5 ? floor + 1 : floor;
+  if (whole === 0) return "0";
+  return `${v < 0 ? "−" : signed ? "+" : ""}${whole}`;
+}
+
 /** A gap to the leader in words: "led by 3", "tied for the lead", "10.3 behind the leader". */
 export function gapPhrase(v: number | null | undefined): string {
   if (missing(v)) return DASH;

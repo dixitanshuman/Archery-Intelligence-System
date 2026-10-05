@@ -144,6 +144,8 @@ export interface SearchIndex { archers: SearchEntry[] }
 export interface LeaderRow {
   id: string; name: string; state: string | null; age: number | null; vbf: boolean; prov_id: boolean;
   rating: number; competitions: number; provisional: boolean; rank: number | null;
+  /** The rating's own measures, in points. Any may be null: Consistency needs enough rounds. */
+  peak: number | null; consistency: number | null; form: number | null;
   best_12m: number | null; recent_avg: number | null; medals: { gold: number; silver: number; bronze: number };
   win_pct: number | null; arrow_avg: number | null; gap: number | null;
 }

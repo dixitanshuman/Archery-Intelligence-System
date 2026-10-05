@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DASH, fmtArrow, fmtDate, fmtGap, fmtPct, fmtScore, gapPhrase, ordinal, roundLabel, safeNext, worldLevel } from "../src/lib/format";
+import { DASH, fmtArrow, fmtDate, fmtGap, fmtPct, fmtScore, fmtWhole, gapPhrase, ordinal, roundLabel, safeNext, worldLevel } from "../src/lib/format";
 import { matchArchers } from "../src/lib/search";
 
 describe("format", () => {
@@ -69,5 +69,31 @@ describe("matchArchers", () => {
     expect(matchArchers(index, "dhi").map((a) => a.id)).toEqual(["AAI-2416"]);
     expect(matchArchers(index, "aai-65").map((a) => a.id)).toEqual(["AAI-6563"]);
     expect(matchArchers(index, "d")).toEqual([]);
+  });
+});
+
+describe("fmtWhole", () => {
+  it("rounds half up on the magnitude, the same distance from zero for either sign", () => {
+    expect(fmtWhole(64.5)).toBe("65");
+    expect(fmtWhole(64.4)).toBe("64");
+    expect(fmtWhole(-64.5)).toBe("−65");       // Math.round(-64.5) is -64
+    expect(fmtWhole(-64.4)).toBe("−64");
+    expect(fmtWhole(0.5, true)).toBe("+1");
+    expect(fmtWhole(-0.5, true)).toBe("−1");
+    expect(fmtWhole(-2.5, true)).toBe("−3");
+    expect(fmtWhole(2.5, true)).toBe("+3");
+  });
+  it("shows a value that rounds to nothing as a bare 0, never -0 or +0", () => {
+    expect(fmtWhole(0, true)).toBe("0");
+    expect(fmtWhole(-0.4, true)).toBe("0");
+    expect(fmtWhole(0.4, true)).toBe("0");
+    expect(fmtWhole(-0.4)).toBe("0");
+  });
+  it("does not push a value just under .5 up", () => {
+    expect(fmtWhole(0.49999999999999994)).toBe("0");
+  });
+  it("shows a missing value as a dash", () => {
+    expect(fmtWhole(null)).toBe(DASH);
+    expect(fmtWhole(undefined, true)).toBe(DASH);
   });
 });
