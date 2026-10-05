@@ -58,6 +58,18 @@ describe("the rendered Method page, under both rating models", () => {
     expect(text).not.toMatch(/\d+% of the model/);
   });
 
+  it("explains the merged Win % under Leaderboards, the section the Win % heading's (i) opens", () => {
+    const text = renderedText("v2");
+    expect(text).toContain("Win % here counts elimination and round-robin matches together");
+  });
+
+  it("names both statistics behind the word Trend: the tile's year-on-year change and Compare's Trend (pts/yr) rate", () => {
+    const text = renderedText("v2");
+    expect(text).toContain("the Trend tile is year by year");
+    expect(text).toContain("Compare's Trend (pts/yr) row is a different statistic from the tile: a rate");
+    expect(text).toContain("in points a year");
+  });
+
   it("calls the spread measure Standard Deviation, and says it is not the rating's Consistency", () => {
     const text = renderedText("v2");
     expect(text).toContain("Standard deviation");

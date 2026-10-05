@@ -158,7 +158,7 @@ export function Method() {
               list says so ("vs 2021 · no rounds in 2022"). The first year has nothing before it, so it has no change.
             </p>
             <p>
-              <b>Compare</b> keeps a rate: how fast the scores are moving, in points a year, over the counted scores of the last{" "}
+              <b>Compare</b>'s <b>Trend (pts/yr)</b> row is a different statistic from the tile: a rate, how fast the scores are moving, in points a year, over the counted scores of the last{" "}
               {c.gap_years} years. It uses the Theil–Sen method: it takes the slope between every pair of rounds and quotes the
               median, so one unusually good or bad round cannot drag it. A rate a year needs {c.min_rounds_trend} rounds spanning{" "}
               {c.min_months_trend} months or more. With fewer, from {c.min_rounds_change} rounds, it shows the change actually seen

@@ -16,13 +16,14 @@ type Cell = (c: ArcherCategory, s: Stats | undefined) => string;
 type Value = (c: ArcherCategory, s: Stats | undefined) => number | null | undefined;
 interface Row { label: string; show: Cell; value: Value; better: Direction; info: MethodId }
 /** Higher is better except Standard Deviation (a smaller spread); Competitions is a count, not a merit.
- *  Trend compares only per-year rates: an observed change is a different measure. */
+ *  Trend compares only per-year rates: an observed change is a different measure. The row says "(pts/yr)" because
+ *  the archer page's Trend tile is a different statistic (year-on-year change in the mean score). */
 const ROWS: Row[] = [
   { label: "Rating · Final Points", show: (c) => fmtScore(c.rating?.final_points), value: (c) => c.rating?.final_points, better: "high", info: "rating" },
   { label: "Best · 12 months", show: (_c, s) => fmtScore(s?.best_12m?.score), value: (_c, s) => s?.best_12m?.score, better: "high", info: "best" },
   { label: "Best ever", show: (_c, s) => fmtScore(s?.best_all?.score), value: (_c, s) => s?.best_all?.score, better: "high", info: "best" },
   { label: "Recent average", show: (_c, s) => fmtScore(s?.recent_avg?.value), value: (_c, s) => s?.recent_avg?.value, better: "high", info: "recent-average" },
-  { label: "Trend", show: (_c, s) => (s?.trend ? `${fmtGap(s.trend.per_year ?? s.trend.observed)}${s.trend.per_year !== null ? "/yr" : ""}` : DASH),
+  { label: "Trend (pts/yr)", show: (_c, s) => (s?.trend ? `${fmtGap(s.trend.per_year ?? s.trend.observed)}${s.trend.per_year !== null ? "/yr" : ""}` : DASH),
     value: (_c, s) => s?.trend?.per_year, better: "high", info: "trend" },
   { label: "Standard Deviation", show: (_c, s) => (s?.consistency ? `±${fmtScore(s.consistency.sd)}` : DASH), value: (_c, s) => s?.consistency?.sd, better: "low", info: "standard-deviation" },
   { label: "Qual. arrow avg", show: (_c, s) => fmtArrow(s?.qual_arrow_avg?.value), value: (_c, s) => s?.qual_arrow_avg?.value, better: "high", info: "arrow-average" },
