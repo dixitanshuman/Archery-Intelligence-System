@@ -183,7 +183,7 @@ describe("the leaderboard's width design, written down: columns on show and the 
       const regime = regimeAt(band.from);
       const parts = band.columns.map((c) => COLUMN_BUDGET[c][regime]);
       expect(parts.every((p) => typeof p === "number"), `${band.from}px: every column shown has a budget in the ${regime} regime`).toBe(true);
-      const sum = parts.reduce((total, p) => total + (p as number), 0);
+      const sum = parts.reduce<number>((total, p) => total + (p as number), 0);
       expect(Math.abs(sum - band.budget), `${band.from}px: columns sum to ${sum}`).toBeLessThanOrEqual(1);   // 1px of rounding in the measurement
     }
   });
