@@ -99,6 +99,19 @@ def round_robin(matches: Iterable[RoundRobinMatch]) -> dict | None:
     }
 
 
+def match_record(matches: Iterable[Match], rr: Iterable[RoundRobinMatch]) -> dict | None:
+    """Elimination and round-robin matches as one record: the elimination matches played (walkovers
+    out, as elimination() has it) plus the round-robin matches decided (as round_robin() has it).
+    The minimum for a percentage applies to the combined count. None when there are no matches."""
+    played = [m for m in matches if not m.walkover]
+    decided = [m for m in rr if m.won is not None]
+    total = len(played) + len(decided)
+    if not total:
+        return None
+    wins = sum(m.won for m in played) + sum(bool(m.won) for m in decided)
+    return {"matches": total, "wins": wins, "losses": total - wins, "win_pct": _pct(wins, total)}
+
+
 def gap(counted: Sequence[Round], *, today: date) -> dict | None:
     start = window_start(today)
     measured = [r for r in counted if r.gap_leader is not None and r.day >= start]
@@ -217,6 +230,7 @@ def headline(rounds: Iterable[Round], matches: Iterable[Match],
              rr: Iterable[RoundRobinMatch], *, today: date) -> dict:
     rounds = list(rounds)
     matches = list(matches)
+    rr = list(rr)
     counted = _counted(rounds)
     last_year = [r for r in counted if r.day > today - timedelta(days=365)]
     recent = counted[-RECENT_N:]
@@ -231,6 +245,7 @@ def headline(rounds: Iterable[Round], matches: Iterable[Match],
                             "rounds": len(last_year)} if last_year else None),
         "elimination": elimination(matches),
         "round_robin": round_robin(rr),
+        "match_record": match_record(matches, rr),
         "gap": gap(counted, today=today),
         "form_line": form_line(counted),
         "trend": trend(trend_window), "consistency": consistency(counted), "conversion": conversion(counted),

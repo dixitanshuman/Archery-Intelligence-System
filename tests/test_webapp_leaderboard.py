@@ -13,9 +13,11 @@ NRT = ("all", "national", "nrt")
 
 
 def block(best=None, recent=None, win=None, arrow=None, gap=None):
+    # The elimination block carries a win_pct of its own, which the leaderboard must not read.
     return {"best_12m": {"score": best, "day": "2026-05-15", "competition": "C"} if best else None,
             "recent_avg": {"value": recent, "n": 4} if recent else None,
-            "elimination": {"win_pct": win} if win is not None else None,
+            "elimination": {"win_pct": 99.9},
+            "match_record": {"matches": 12, "wins": 7, "losses": 5, "win_pct": win} if win is not None else None,
             "qual_arrow_avg": {"value": arrow, "rounds": 4} if arrow else None,
             "gap": {"leader": gap, "top8": 1.0, "led": 1, "n": 3} if gap is not None else None}
 

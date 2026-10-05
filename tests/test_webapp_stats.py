@@ -5,7 +5,8 @@ from __future__ import annotations
 from datetime import date
 
 from webapp_publisher.facts import Match, Round, RoundRobinMatch
-from webapp_publisher.stats import abroad, by_filter, consistency, conversion, headline, match_play, trend, window_start
+from webapp_publisher.stats import (abroad, by_filter, consistency, conversion, headline, match_play, match_record,
+                                    trend, window_start)
 
 TODAY = date(2026, 9, 23)
 NRT = ("all", "national", "nrt")
@@ -70,6 +71,39 @@ def test_round_robin_block():
     block = headline([], [], rr, today=TODAY)["round_robin"]
     assert block == {"matches": 6, "wins": 6, "losses": 0, "win_pct": 100.0,
                      "arrow_avg": {"value": 9.6, "arrows": 90}}
+
+
+def rrm(won, *, score=None, arrows=None, filters=NRT):
+    return RoundRobinMatch("A", "n:6", TODAY, "RM70", filters, won, score, arrows)
+
+
+def test_match_record_pools_matches_played_and_matches_decided():
+    # Elimination: 3 won, 1 lost, plus a walkover that is not played. Round robin: 2 won, 1 lost,
+    # plus one undecided. Neither source reaches the six-match minimum alone (4 and 3).
+    ms = [match(True)] * 3 + [match(False), match(True, walkover=True)]
+    rr = [rrm(True)] * 2 + [rrm(False), rrm(None)]
+    assert match_record(ms, rr) == {"matches": 7, "wins": 5, "losses": 2, "win_pct": 71.4}
+    block = headline([], ms, rr, today=TODAY)
+    assert block["match_record"] == {"matches": 7, "wins": 5, "losses": 2, "win_pct": 71.4}
+    # the separate blocks are untouched, and still withhold their own percentage
+    assert (block["elimination"]["matches"], block["elimination"]["win_pct"]) == (4, None)
+    assert (block["round_robin"]["matches"], block["round_robin"]["win_pct"]) == (3, None)
+
+
+def test_match_record_applies_the_minimum_to_the_combined_count():
+    ms = [match(True)] * 3
+    assert match_record(ms, [rrm(True)] * 2)["win_pct"] is None          # 5 matches
+    assert match_record(ms, [rrm(True)] * 3)["win_pct"] == 100.0         # 6 matches
+    assert match_record([], [rrm(True)] * 6)["win_pct"] == 100.0         # round robin alone counts
+
+
+def test_match_record_is_none_without_a_match_and_follows_the_filter():
+    assert match_record([], []) is None and match_record([match(True, walkover=True)], [rrm(None)]) is None
+    wc = ("all", "international", "world_cup")
+    blocks = by_filter([], [match(True)] * 6, [rrm(False, filters=wc)] * 6, today=TODAY, filters=["all", "nrt", "world_cup"])
+    assert blocks["all"]["match_record"]["matches"] == 12
+    assert (blocks["nrt"]["match_record"]["matches"], blocks["nrt"]["match_record"]["win_pct"]) == (6, 100.0)
+    assert (blocks["world_cup"]["match_record"]["matches"], blocks["world_cup"]["match_record"]["win_pct"]) == (6, 0.0)
 
 
 def test_form_line_is_the_mean_of_the_latest_four_at_each_point():
