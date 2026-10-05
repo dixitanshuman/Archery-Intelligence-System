@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import pytest
+from psycopg.rows import dict_row
 
 from database.migrate import destructive_statements
+from webapp_publisher import migrate
 from webapp_publisher.migrate import Migration, MigrationError, discover, pending
 
 
@@ -35,16 +37,11 @@ def test_the_site_target_refuses_a_destructive_migration():
 
 def test_the_real_migrations_are_additive_and_numbered():
     found = discover()
-    assert [m.version for m in found] == ["0001_webapp", "0002_webapp_auth"]
+    assert [m.version for m in found] == ["0001_webapp", "0002_webapp_auth", "0003_password_gate"]
     assert all(not destructive_statements(m.sql) for m in found)
 
 
 # --- grant() refuses a role that holds more than it should ---------------------
-
-from psycopg.rows import dict_row
-
-from webapp_publisher import migrate
-
 
 class _FakeCursor:
     def __init__(self, rows): self._rows = rows
