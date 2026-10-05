@@ -6,13 +6,14 @@ import { isIP } from "node:net";
  * Netlify handed this over as `context.ip`; Vercel puts it in `x-forwarded-for`,
  * whose first hop is the client and whose later hops are proxies. Validated with
  * `net.isIP` because the value reaches an `inet` column, where anything else is a
- * 500 rather than a refusal.
+ * 500 rather than a refusal. `net.isIP` accepts IPv6 zone identifiers (fe80::1%eth0),
+ * which `inet` rejects, so we must guard against them.
  */
 export function clientIp(headers: Headers): string | null {
   const first = (headers.get("x-forwarded-for") ?? "").split(",")[0].trim();
-  if (first && isIP(first)) return first;
+  if (first && isIP(first) && !first.includes("%")) return first;
   const real = (headers.get("x-real-ip") ?? "").trim();
-  return real && isIP(real) ? real : null;
+  return real && isIP(real) && !real.includes("%") ? real : null;
 }
 
 /** Every group written out in full, so the first four can be taken off the front. */

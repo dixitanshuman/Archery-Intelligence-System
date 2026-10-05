@@ -21,6 +21,10 @@ describe("clientIp", () => {
   it("is null when the proxy said nothing", () => {
     expect(clientIp(headers({}))).toBeNull();
   });
+
+  it("rejects IPv6 zone identifiers, which inet does not accept", () => {
+    expect(clientIp(headers({ "x-forwarded-for": "fe80::1%eth0" }))).toBeNull();
+  });
 });
 
 describe("rateNetwork", () => {
@@ -41,5 +45,21 @@ describe("rateNetwork", () => {
 
   it("leaves an IPv4-mapped address alone", () => {
     expect(rateNetwork("::ffff:203.0.113.5")).toBe("::ffff:203.0.113.5");
+  });
+
+  it("handles loopback address", () => {
+    expect(rateNetwork("::1")).toBe("0000:0000:0000:0000::/64");
+  });
+
+  it("handles eight-group IPv6 address without compression", () => {
+    expect(rateNetwork("1:2:3:4:5:6:7:8")).toBe("0001:0002:0003:0004::/64");
+  });
+
+  it("handles IPv6 address with :: at the end", () => {
+    expect(rateNetwork("1:2:3:4:5:6:7::")).toBe("0001:0002:0003:0004::/64");
+  });
+
+  it("handles IPv6 address with :: at the start", () => {
+    expect(rateNetwork("::2:3:4:5:6:7:8")).toBe("0000:0002:0003:0004::/64");
   });
 });
