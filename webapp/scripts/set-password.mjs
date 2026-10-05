@@ -49,10 +49,22 @@ export function generatePassword(words = 4) {
 const KEY_BYTES = 32;
 const SALT_BYTES = 16;
 const COST = { N: 16_384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
+/** Must track MAX_PASSWORD_LENGTH in server/password.ts: samePassword rejects anything longer. */
+const MAX_PASSWORD_LENGTH = 200;
 
 /** `<salt>:<key>`, both hex. */
 export function hashPassword(password, salt = randomBytes(SALT_BYTES).toString("hex")) {
   return `${salt}:${scryptSync(password, salt, KEY_BYTES, COST).toString("hex")}`;
+}
+
+/**
+ * An error message when the site could never accept this password, else null. Without it,
+ * --from-file would hash a long passphrase that samePassword then always rejects.
+ */
+export function refuseIfTooLong(password) {
+  if (password.length <= MAX_PASSWORD_LENGTH) return null;
+  return `  That password is ${password.length} characters; the longest the site accepts is ${MAX_PASSWORD_LENGTH}. `
+    + "The site could not accept a longer one, so nothing was written. Shorten it in .env.site-password and run again.";
 }
 
 export function upsertEnvLine(text, key, value) {
@@ -72,6 +84,11 @@ function main() {
   const password = fromFile ? read(PLAINTEXT).trim() : generatePassword();
   if (!password) {
     console.error("  .env.site-password is empty. Type the password you want into it, or drop --from-file.");
+    process.exit(2);
+  }
+  const tooLong = refuseIfTooLong(password);
+  if (tooLong) {
+    console.error(tooLong);
     process.exit(2);
   }
   const hash = hashPassword(password);

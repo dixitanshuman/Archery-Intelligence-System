@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { generatePassword, hashPassword as scriptHash, upsertEnvLine } from "../scripts/set-password.mjs";
-import { hashPassword, samePassword } from "../server/password";
+import { generatePassword, hashPassword as scriptHash, refuseIfTooLong, upsertEnvLine } from "../scripts/set-password.mjs";
+import { hashPassword, MAX_PASSWORD_LENGTH, samePassword } from "../server/password";
 
 describe("generatePassword", () => {
   // 4 words from 24 (log2 24^4 = 18.3 bits) plus 5 characters from a 31-character
@@ -35,6 +35,39 @@ describe("the script's own hash", () => {
 
   it("is rejected by the server's checker for a different password", () => {
     expect(samePassword(scriptHash(generatePassword()), generatePassword())).toBe(false);
+  });
+});
+
+describe("the script's hash shape", () => {
+  // samePassword reads the key length from the stored value and takes the salt as
+  // given, so it cannot notice drift in KEY_BYTES or SALT_BYTES; this pins 16 and 32 bytes.
+  it("is 32 hex characters of salt and 64 of key", () => {
+    expect(scriptHash("x")).toMatch(/^[0-9a-f]{32}:[0-9a-f]{64}$/);
+  });
+});
+
+describe("refuseIfTooLong", () => {
+  it("accepts a password at the server's limit, and the server accepts its hash", () => {
+    const password = "a".repeat(MAX_PASSWORD_LENGTH);
+    expect(refuseIfTooLong(password)).toBeNull();
+    expect(samePassword(scriptHash(password), password)).toBe(true);
+  });
+
+  it("refuses one character over, naming the limit, because the site could not accept it", () => {
+    const password = "a".repeat(MAX_PASSWORD_LENGTH + 1);
+    expect(samePassword(scriptHash(password), password)).toBe(false);
+    const message = refuseIfTooLong(password);
+    expect(message).toContain(String(MAX_PASSWORD_LENGTH));
+    expect(message).toMatch(/could not accept|cannot accept/);
+  });
+
+  it("never echoes the password", () => {
+    const password = "secretsecret".repeat(30);
+    expect(refuseIfTooLong(password)).not.toContain("secretsecret");
+  });
+
+  it("accepts a generated password", () => {
+    expect(refuseIfTooLong(generatePassword())).toBeNull();
   });
 });
 
