@@ -220,9 +220,16 @@ export function Method() {
 
           <Section id="age-curve" target={target} where="the archer page, for recurve at 70 m and compound at 50 m">
             <p>
-              How an archer's qualification scores have moved with age, set against the same ages of champions. The benchmarks
-              are each event's latest medallists: the Paris 2024 Olympic Games for recurve and, because compound joins the
-              Olympics only in 2028, the latest senior World Championships for compound.
+              How an archer's qualification scores have moved with age, set against the same ages of champions. The champions
+              are those of the archer's own age band, and the card says which: <b>Sub Junior (U-18)</b> and <b>Junior (U-21)</b>
+              archers are set against the latest World Archery Youth Championships medallists, and <b>Senior</b> archers against the
+              latest senior medallists: the Paris 2024 Olympic Games for recurve and, because compound joins the Olympics only in
+              2028, the latest senior World Championships for compound.
+            </p>
+            <p>
+              Sub Junior recurve is shot at 60 m, so there are no Sub Junior medallists at 70 m. Where that leaves a band with no
+              champions the card says so. Where the publisher has chosen another band's champions in their place, the card names the
+              archer's real band, says these are not that band's champions, and says whose they are.
             </p>
             <ul>
               <li>
@@ -412,6 +419,12 @@ export function Method() {
               other column), Rated comps (the rating's own competition count) and Medals (national, all categories). A part the
               rating could not compute shows as a dash. The values are rounded to whole numbers on this page only (a gap of
               2.5 behind the leader shows as −3); the Arrow avg keeps its two decimals and the sort uses the unrounded values.
+            </p>
+            <p>
+              The board never scrolls sideways. As the screen narrows, whole columns drop out, in this order: Medals, Gap to
+              leader, Rated comps, Recent avg, Age, Best · 12 mo, Arrow avg and Win %. Rank, Archer, Rating, Peak, Consistency
+              and Form always stay. Below about 1040 px the (i) links in the headings go and Consistency is written "Cons.". A
+              column that has dropped out is on the archer page; the age filter still works without the Age column.
             </p>
             <p>
               <b>Win %</b> here counts elimination and round-robin matches together, with the minimum of {c.min_matches_win_pct} on

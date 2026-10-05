@@ -19,7 +19,7 @@ import { useDoc } from "../lib/api";
 import { DASH, fmtArrow, fmtDate, fmtGap, fmtPct, fmtScore, ordinal } from "../lib/format";
 import type { MethodId } from "../lib/method";
 import type { ArcherDoc, ArrowBenchmarksDoc, ChampionsDoc } from "../types";
-import { AgeCurve } from "../charts/AgeCurve";
+import { AgeChampions } from "../components/AgeChampions";
 import { NotFound } from "./NotFound";
 
 const HEADINGS: Record<string, string> = {
@@ -195,12 +195,7 @@ export function Archer() {
         <section className="row1">
           <div className="card">
             <h3>Age and the champions<Info id="age-curve" /></h3>
-            <p className="sub">
-              Qualification score by age, averaged per year of age, against the {champions.data[category.key].source} medallists at
-              the same ages · faint dots are {data.name.split(" ").slice(-1)[0]}'s single rounds · click a medallist to hide or show them
-            </p>
-            <AgeCurve name={data.name} curve={category.age_curve.curve} points={category.age_curve.points}
-              champions={champions.data[category.key]} />
+            <AgeChampions name={data.name} eventKey={category.key} age={category.age_curve} champions={champions.data[category.key]} />
           </div>
         </section>
       )}

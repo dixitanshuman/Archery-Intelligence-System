@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { Archer } from "../src/pages/Archer";
+import { RM70, age } from "./championFixtures";
 import type { ArcherCategory, ArcherDoc, ChampionsDoc, Stats } from "../src/types";
 
 // The only stub is the fetch: the page and every chart on it are the real code.
@@ -88,5 +89,18 @@ describe("the archer page, item 10: the Trend tile sits in the stat grid and goe
     const labels = [...grid.matchAll(/<div class="k">([^<]*)</g)].map((m) => m[1]);
     expect(labels.slice(0, 5)).toEqual(["Best · 12 months", "Best ever", "Recent average", "Trend", "Standard Deviation"]);
     expect(grid).toContain("2026 vs 2025 · 5 rounds");
+  });
+});
+
+describe("the archer page's Age and the champions card", () => {
+  const category = (band: "U-18" | "U-21" | "21 or above") => archer({ stats: { all: stats() }, age_curve: age(band) });
+  it("shows the explanation for a U-18 archer at 70 m inside the card, under its heading", () => {
+    const { text: t } = renderArcher(category("U-18"), { RM70 });
+    expect(t).toContain("Age and the champions");
+    expect(t).toContain("No Sub Junior (U-18) champions to compare with at 70 m.");
+  });
+  it("names the Junior champions for a U-21 archer", () => {
+    const { text: t } = renderArcher(category("U-21"), { RM70 });
+    expect(t).toContain("so the champions shown are the Junior (U-21) medallists");
   });
 });

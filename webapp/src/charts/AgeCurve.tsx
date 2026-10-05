@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { fmtScore } from "../lib/format";
-import type { AgePoint, ChampionsDoc } from "../types";
+import type { AgePoint, ChampionBand } from "../types";
 
 type Pt = [number, number];
 
@@ -16,6 +16,11 @@ export function splinePath(pts: Pt[]): string {
     d += ` C${c1[0].toFixed(1)},${c1[1].toFixed(1)} ${c2[0].toFixed(1)},${c2[1].toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`;
   }
   return d;
+}
+
+/** Which championship a set of medallists won at: Olympic, World, or (for the junior bands) World Youth. */
+export function championKind(set: { olympic: boolean; source: string | null }): string {
+  return set.olympic ? "Olympic" : /youth/i.test(set.source ?? "") ? "World Youth" : "World";
 }
 
 const MEDAL_CLASS: Record<string, string> = { Gold: "gold", Silver: "silver", Bronze: "bronze" };
@@ -73,7 +78,7 @@ export function AgeDuo({ a, b }: { a: Series; b: Series }) {
 }
 
 export function AgeCurve({ name, curve, points, champions }: {
-  name: string; curve: AgePoint[]; points: { age: number; score: number }[]; champions: ChampionsDoc[string];
+  name: string; curve: AgePoint[]; points: { age: number; score: number }[]; champions: Pick<ChampionBand, "source" | "year" | "olympic" | "medallists">;
 }) {
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [hover, setHover] = useState<{ x: number; y: number; text: string } | null>(null);
@@ -140,7 +145,7 @@ export function AgeCurve({ name, curve, points, champions }: {
         {champions.medallists.map((m) => (
           <button key={m.name} type="button" className={`champ-key ${MEDAL_CLASS[m.medal] ?? ""}`} aria-pressed={!hidden.has(m.name)}
             onClick={() => toggle(m.name)} title="Show or hide this medallist">
-            <i />{m.name} ({m.noc}) · {champions.olympic ? "Olympic" : "World"} {m.medal.toLowerCase()} {champions.year} · born {m.born.slice(0, 4)}
+            <i />{m.name} ({m.noc}) · {championKind(champions)} {m.medal.toLowerCase()} {champions.year} · born {m.born.slice(0, 4)}
           </button>
         ))}
       </div>

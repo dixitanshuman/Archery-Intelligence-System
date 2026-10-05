@@ -121,8 +121,16 @@ export interface ArcherCategory {
   matches: MatchRow[];
   h2h: Record<string, { national: [number, number]; international: [number, number]; total?: [number, number] }>;
   /** Olympic distances only: their scores by age and per year of age. */
-  age_curve?: { curve: AgePoint[]; points: { age: number; score: number }[] } | null;
+  age_curve?: {
+    curve: AgePoint[]; points: { age: number; score: number }[];
+    /** The age band whose champions to set it against: "U-18", "U-21" or "21 or above". */
+    band: AgeBand | null;
+    /** Present only when `band` is not the archer's own: their own band has no medallists at this distance, so the
+     *  publisher set the curve against another band's, and says which, here. */
+    band_label?: string; fallback_from?: AgeBand; fallback_from_label?: string; fallback_distance_m?: number;
+  } | null;
 }
+export type AgeBand = "U-18" | "U-21" | "21 or above";
 export interface AgePoint { age: number; score: number; n: number }
 /** Page "arrow-benchmarks": per event, each championship's medallists' arrow averages there. */
 export interface ArrowBenchmark {
@@ -130,10 +138,19 @@ export interface ArrowBenchmark {
   medallists: { name: string; medal: string; qual: number | null; elim: number | null }[];
 }
 export type ArrowBenchmarksDoc = Record<string, ArrowBenchmark[]>;
-/** Page "champions": each Olympic-distance event's latest medallists and their age curves. */
+/** Page "champions": each Olympic-distance event's latest medallists and their age curves. The event's own fields are the
+ *  senior band's; `bands` holds all three age bands in one shape, a band with no medallists published empty. */
+export interface ChampionMedallist { name: string; noc: string; medal: string; born: string; rounds: number; curve: AgePoint[] }
+export interface ChampionBand {
+  band: AgeBand; label: string; year: number | null; source: string | null; olympic: boolean;
+  /** What the band's curves rest on: medallists, their rounds, and the ages those reach (null when there are none). */
+  coverage: { medallists: number; rounds: number; ages: [number, number] | null };
+  medallists: ChampionMedallist[];
+}
 export type ChampionsDoc = Record<string, {
   source: string; year: number; olympic: boolean;
-  medallists: { name: string; noc: string; medal: string; born: string; rounds: number; curve: AgePoint[] }[];
+  medallists: ChampionMedallist[];
+  bands?: Record<string, ChampionBand>;
 }>;
 export interface ArcherDoc {
   aai_id: string; name: string; state: string | null; gender: string | null;
