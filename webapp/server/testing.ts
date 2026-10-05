@@ -7,7 +7,8 @@
  * the archive to anyone. Sign-in comes back by deleting the line.
  */
 export function signInOff(env: Record<string, string | undefined> = process.env): boolean {
-  if (env.AUTH_MODE !== "off") return false;
+  // Normalised exactly as authMode() does, so the two routes cannot disagree.
+  if ((env.AUTH_MODE ?? "").trim().toLowerCase() !== "off") return false;
   if (env.VERCEL_ENV !== "development") {
     throw new Error("AUTH_MODE=off works only under vercel dev.");
   }

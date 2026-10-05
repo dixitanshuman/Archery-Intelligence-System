@@ -1,10 +1,10 @@
-import type { Config, Context } from "@netlify/functions";
-import { currentSession, requestCode, verifyCode, type AuthDeps, type Reply } from "../../server/auth";
+import { currentSession, requestCode, verifyCode, verifyPassword, type AuthDeps, type PasswordDeps, type Reply } from "../../server/auth";
 import { getPool } from "../../server/db";
 import { isJsonContentType, jsonResponse } from "../../server/http";
+import { clientIp } from "../../server/ip";
 import { mailerFromEnv, type Mailer } from "../../server/mail";
+import { authMode } from "../../server/mode";
 import { PgAuthStore } from "../../server/pg-store";
-import { signInOff } from "../../server/testing";
 
 function need(name: string): string {
   const value = process.env[name];
@@ -12,9 +12,9 @@ function need(name: string): string {
   return value;
 }
 
-// Built once per warm instance, and only once actually sending is needed: the token cache
-// would be pointless rebuilt per request, and GET /session and verify never send mail, so
-// they shouldn't need GMAIL_* set at all.
+// Built once per warm instance, and only when sending is actually needed: GET
+// /session, verify and the password path never send mail, so they should not
+// need GMAIL_* set at all.
 let mailer: Mailer | null = null;
 const lazyMailer: Mailer = {
   async sendCode(to, code) {
@@ -34,16 +34,27 @@ function deps(): AuthDeps {
   };
 }
 
-const send = (r: Reply) => jsonResponse(r.status, r.body, r.headers);
-const IP = /^[0-9a-fA-F:.]{2,45}$/;
+function passwordDeps(): PasswordDeps {
+  const pool = getPool();
+  return {
+    store: new PgAuthStore(pool, pool),
+    passwordHash: need("SITE_PASSWORD_HASH"),
+    sessionSecret: need("SESSION_SECRET"),
+    now: () => new Date(),
+  };
+}
 
-export default async (req: Request, context: Context): Promise<Response> => {
+const send = (r: Reply) => jsonResponse(r.status, r.body, r.headers);
+
+export default async function handler(req: Request): Promise<Response> {
   const path = new URL(req.url).pathname;
-  const meta = { ip: IP.test(context.ip ?? "") ? context.ip : null, userAgent: req.headers.get("user-agent") };
+  const meta = { ip: clientIp(req.headers), userAgent: req.headers.get("user-agent") };
   try {
+    const mode = authMode();
     if (path === "/api/auth/session" && req.method === "GET") {
-      if (signInOff()) return jsonResponse(200, { email: null, expires_at: null, testing: true });
-      return send(await currentSession(deps(), req.headers.get("cookie")));
+      if (mode === "off") return jsonResponse(200, { email: null, expires_at: null, testing: true, mode });
+      const reply = await currentSession(deps(), req.headers.get("cookie"));
+      return jsonResponse(reply.status, { ...reply.body, mode }, reply.headers);
     }
     if (req.method !== "POST") return jsonResponse(405, { error: "method" });
     // JSON only: a cross-site form cannot send it without a preflight.
@@ -51,6 +62,11 @@ export default async (req: Request, context: Context): Promise<Response> => {
       return jsonResponse(415, { error: "content_type" });
     }
     const body = await req.json().catch(() => null);
+    if (path === "/api/auth/password") {
+      if (mode !== "password") return jsonResponse(404, { error: "not_found" });
+      return send(await verifyPassword(passwordDeps(), body, meta));
+    }
+    if (mode === "password") return jsonResponse(404, { error: "not_found" });
     if (path === "/api/auth/request-code") return send(await requestCode(deps(), body, meta));
     if (path === "/api/auth/verify") return send(await verifyCode(deps(), body, meta));
     return jsonResponse(404, { error: "not_found" });
@@ -58,6 +74,4 @@ export default async (req: Request, context: Context): Promise<Response> => {
     console.error("auth failed:", error instanceof Error ? error.message : "unknown error");
     return jsonResponse(500, { error: "server", message: "Something went wrong. Try again in a minute." });
   }
-};
-
-export const config: Config = { path: ["/api/auth/request-code", "/api/auth/verify", "/api/auth/session"] };
+}

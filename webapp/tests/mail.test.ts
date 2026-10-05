@@ -2,9 +2,9 @@ import { describe, expect, it, vi } from "vitest";
 import { ConsoleMailer, GmailMailer, mailerFromEnv, rawMessage } from "../server/mail";
 
 describe("mailerFromEnv", () => {
-  it("allows console mail only under netlify dev", () => {
-    expect(() => mailerFromEnv({ MAIL_MODE: "console" })).toThrow(/netlify dev/);
-    expect(mailerFromEnv({ MAIL_MODE: "console", NETLIFY_DEV: "true" })).toBeInstanceOf(ConsoleMailer);
+  it("allows console mail only under vercel dev", () => {
+    expect(() => mailerFromEnv({ MAIL_MODE: "console" })).toThrow(/vercel dev/);
+    expect(mailerFromEnv({ MAIL_MODE: "console", VERCEL_ENV: "development" })).toBeInstanceOf(ConsoleMailer);
   });
   it("needs every Gmail setting", () => {
     expect(() => mailerFromEnv({ GMAIL_CLIENT_ID: "a" })).toThrow(/GMAIL_CLIENT_SECRET/);

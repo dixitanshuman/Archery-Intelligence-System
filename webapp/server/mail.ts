@@ -87,8 +87,8 @@ export class GmailMailer implements Mailer {
 
 export function mailerFromEnv(env: Record<string, string | undefined> = process.env): Mailer {
   if (env.MAIL_MODE === "console") {
-    if (env.NETLIFY_DEV !== "true" && env.CONTEXT !== "dev") {
-      throw new Error("MAIL_MODE=console works only under netlify dev.");
+    if (env.VERCEL_ENV !== "development") {
+      throw new Error("MAIL_MODE=console works only under vercel dev.");
     }
     return new ConsoleMailer();
   }
