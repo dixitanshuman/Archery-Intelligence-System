@@ -4,7 +4,9 @@ import {
   MAX_CODES_SITE_PER_HOUR, SEND_GAP_MS, hashCode, looksLikeCode, newCode, sameHash,
 } from "./codes";
 import { SESSION_SECONDS, readSession, setCookieHeader, signSession } from "./cookie";
+import { rateNetwork } from "./ip";
 import type { Mailer } from "./mail";
+import { MAX_PASSWORD_LENGTH, samePassword } from "./password";
 import type { AuthStore } from "./store";
 
 export interface AuthDeps {
@@ -27,6 +29,9 @@ const MESSAGES = {
   expired: "That code has expired. Ask for a new one.",
   locked: "Too many wrong tries. Ask for a new code.",
   send_failed: "The email couldn't be sent. Try again in a minute.",
+  password_format: "Enter the site password.",
+  no_ip: "Couldn't read your connection. Try again, or use another network.",
+  password_locked: "Too many wrong tries from this connection. Try again in an hour.",
 } as const;
 
 const reply = (status: number, body: Record<string, unknown>, headers?: Record<string, string>): Reply =>
@@ -161,6 +166,55 @@ export async function verifyCode(deps: AuthDeps, input: unknown, meta: Meta): Pr
   await log("signed_in");
   const value = signSession(deps.sessionSecret, sessionId, Math.floor(expiresAt.getTime() / 1000));
   return reply(200, { email, expires_at: expiresAt.toISOString() }, { "set-cookie": setCookieHeader(value, SESSION_SECONDS) });
+}
+
+/** Every shared-password session is this address: honest, and the column is not null. */
+export const SHARED_EMAIL = "shared@link";
+/** Wrong guesses allowed from one address (an IPv6 /64) per hour. */
+export const MAX_PASSWORD_TRIES = 10;
+/** Failures older than this are pruned on the path that writes them. */
+export const ATTEMPT_RETENTION_MS = 7 * HOUR_MS * 24;
+
+export interface PasswordDeps {
+  store: AuthStore;
+  passwordHash: string;
+  sessionSecret: string;
+  now: () => Date;
+}
+
+export async function verifyPassword(deps: PasswordDeps, input: unknown, meta: Meta): Promise<Reply> {
+  const given = field(input, "password");
+  if (typeof given !== "string" || given.length === 0 || given.length > MAX_PASSWORD_LENGTH) {
+    return reply(400, { error: "password_format", message: MESSAGES.password_format });
+  }
+  // No address means no way to count this guess, so it is refused rather than
+  // allowed through as the one attempt no limit can see.
+  if (!meta.ip) return reply(400, { error: "no_ip", message: MESSAGES.no_ip });
+
+  const now = deps.now();
+  const network = rateNetwork(meta.ip);
+  const failures = await deps.store.recentFailedPasswords(network, new Date(now.getTime() - HOUR_MS));
+  if (failures >= MAX_PASSWORD_TRIES) {
+    return reply(429, { error: "password_locked", retry_after: 3600, message: MESSAGES.password_locked },
+      { "retry-after": "3600" });
+  }
+
+  if (!samePassword(deps.passwordHash, given)) {
+    await deps.store.recordFailedPassword(meta.ip, new Date(now.getTime() - ATTEMPT_RETENTION_MS));
+    const left = MAX_PASSWORD_TRIES - failures - 1;
+    return reply(400, {
+      error: "wrong_password",
+      tries_left: left,
+      message: `That isn't the password. ${left} ${left === 1 ? "try" : "tries"} left.`,
+    });
+  }
+
+  const expiresAt = new Date(now.getTime() + SESSION_SECONDS * 1000);
+  const sessionId = await deps.store.createSession(SHARED_EMAIL, expiresAt);
+  await deps.store.logSignIn(SHARED_EMAIL, "signed_in", meta.ip, meta.userAgent);
+  const value = signSession(deps.sessionSecret, sessionId, Math.floor(expiresAt.getTime() / 1000));
+  return reply(200, { email: null, expires_at: expiresAt.toISOString() },
+    { "set-cookie": setCookieHeader(value, SESSION_SECONDS) });
 }
 
 export async function currentSession(
