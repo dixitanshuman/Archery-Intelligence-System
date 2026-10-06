@@ -16,7 +16,7 @@ Checks, in order:
 5. each category took the number of competitions its sources ask for, or the
    shortfall is explained;
 6. competitions rejected for a non-standard round are absent from the scores;
-7. Potential, Average and Form in the benchmark workbook equal the values
+7. Peak, Consistency and Form in the benchmark workbook equal the values
    recomputed here from the raw scores, cell by cell.
 
 Exit code 0 means every check passed.

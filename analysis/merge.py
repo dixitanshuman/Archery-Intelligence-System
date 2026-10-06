@@ -15,7 +15,7 @@ competition is their mean. Single-round competitions are unaffected.
 *Implausibly low scores are dropped.* The national data contains a handful of
 scores in the single and double digits out of 720 - retirements and abandoned
 rounds rather than performances. Left in, one of them halves an athlete's
-Average Score while leaving Potential untouched. They are excluded above a
+Consistency Score while leaving Peak untouched. They are excluded above a
 documented threshold and every exclusion is reported, so nothing disappears
 silently.
 

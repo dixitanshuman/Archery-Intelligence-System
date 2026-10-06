@@ -22,9 +22,10 @@ disagree with the screen a coach checks it against.
 from __future__ import annotations
 
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 
+from analysis.categories import age_category
 from analysis.sources import VBF_PROFILE_SPEC, read_sheet, resolve_sources
 from archery_intel.analytics.metrics import CategoryProfile, Round, build_profile
 from archery_intel.analytics.talent import TalentScore, score_talent
@@ -386,6 +387,9 @@ def load_squad_dossiers() -> list[Dossier]:
                     (profile.bow_style, profile.gender,
                      _AGE_BAND.get(age_level, "")))
                 own_rounds = rebuilt.rounds
+                national, international, combined = _segment_blocks(
+                    own_rounds, code, bench, dob=dob, roster_age=dossier.age,
+                    age_level=age_level, today=today)
                 dossier.segments.append(Segment(
                     bow_style=profile.bow_style, age_level=age_level,
                     distance_m=profile.distance_m, profile=rebuilt,
@@ -394,9 +398,8 @@ def load_squad_dossiers() -> list[Dossier]:
                     world_top=stats_field.quantile(0.90, "international"),
                     world_median=stats_field.quantile(0.50, "international"),
                     category_code=code or "",
-                    national=_block("national", own_rounds, code, bench),
-                    international=_block("international", own_rounds, code, bench),
-                    combined=_block_all(own_rounds, code, bench),
+                    national=national, international=international,
+                    combined=combined,
                 ))
 
         dossier.segments.sort(
@@ -421,17 +424,19 @@ def _titlecase(name: str) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Benchmark points: Potential, Average, Form and Final, each out of 100
+# Benchmark points: Peak, Consistency, Form and Final, each out of 100
 # ---------------------------------------------------------------------------
 #
 # These are the federation's own tables - `benchmark_anchors`, keyed by a
 # category code that carries the distance (60 m for U-18 recurve, 70 m for U-21
 # and senior recurve, 50 m for every compound category). Each measure has its
-# own anchor set, because the score that is worth 100 as a *best-four average*
-# is not the score worth 100 as a *career average*. Scoring all three against
-# one measure's anchors would flatter Form and punish Average.
+# own anchor set, because the score that is worth 100 as a *Peak* (the mean of
+# the best few) is not the score worth 100 as a *Consistency* (a trimmed mean of
+# all of them). Scoring all three against one measure's anchors would flatter
+# Form and punish Consistency.
 
-from analysis.scoring import (BenchmarkRow, MEASURES, score_to_points)
+from analysis.scoring import (BenchmarkRow, MEASURES, PerformanceMetrics, compute_metrics,
+                              resolve_tail, score_to_points)
 
 #: Age section on a result -> the age band the benchmark tables use.
 _AGE_BAND = {"Sub Junior": "U-18", "Junior": "U-21", "Senior": "21 or above"}
@@ -453,8 +458,8 @@ class ArchiveBlock:
     rounds: int = 0
     competitions: int = 0
     best: int | None = None
-    potential: Measured = field(default_factory=Measured)
-    average: Measured = field(default_factory=Measured)
+    peak: Measured = field(default_factory=Measured)
+    consistency: Measured = field(default_factory=Measured)
     form: Measured = field(default_factory=Measured)
     final_points: float | None = None
     first: date | None = None
@@ -473,10 +478,11 @@ def _benchmark_rows() -> dict[str, BenchmarkRow]:
         key = f"{row['category_code']}|{row['measure']}"
         grouped[key][float(row["anchor"])] = float(row["score"])
 
+    tail, zero_below = resolve_tail()
     out: dict[str, BenchmarkRow] = {}
     for key, anchors in grouped.items():
         try:
-            out[key] = BenchmarkRow.from_mapping(key, anchors)
+            out[key] = BenchmarkRow.from_mapping(key, anchors, tail, zero_below)
         except ValueError:
             continue                      # a defective row scores nobody
     return out
@@ -491,40 +497,97 @@ def _category_codes() -> dict[tuple[str, str, str], str]:
     }
 
 
-def _measure(scores_newest_first: list[float], code: str | None,
-             rows: dict[str, BenchmarkRow]) -> tuple[Measured, Measured, Measured,
-                                                     float | None]:
-    """Potential, Average, Form and their equal-weight Final.
+def _rating_category(dob: date | None, roster_age: int | None, age_level: str,
+                     today: date) -> str | None:
+    """The athlete's own age category, decided as ``analysis.pipeline`` decides it.
 
-    Potential is the mean of the best four, Form the mean of the latest four,
-    Average the mean of all - the project's own definitions, not new ones. With
-    fewer than four rounds each falls back to every round available, so a new
-    archer gets real numbers rather than blanks.
+    The rating counts a different number of scores for a senior than for an
+    under-18, so the category has to be the athlete's, not the section a
+    particular round was shot in: a junior who has just turned 21 is rated as a
+    senior on every page, exactly as the workbooks rate them. The category follows
+    World Archery's calendar-year rule (see :func:`analysis.categories.age_category`),
+    read from the date of birth. The roster's own age stands in only when there is
+    no date of birth: it fixes the year of birth as ``today.year - roster_age``,
+    which is all the calendar rule needs, and it can be a year out for an archer
+    whose birthday has not yet come round. The section the rounds were shot in
+    stands in only when the age is unknown altogether, and then only as a ceiling.
     """
-    from statistics import fmean
-    if not scores_newest_first:
+    if dob is None and roster_age is not None:
+        dob = date(today.year - roster_age, 1, 1)
+    return age_category(dob, today, age_level)
+
+
+def _segment_blocks(rounds: list[Round], code: str | None,
+                    rows: dict[str, BenchmarkRow], *, dob: date | None,
+                    roster_age: int | None, age_level: str,
+                    today: date) -> tuple[ArchiveBlock, ArchiveBlock, ArchiveBlock]:
+    """The national, international and combined blocks for one segment.
+
+    Split out of ``load_squad_dossiers`` so the step that carries the archer's
+    own category into the rating can be driven without a database: this is the
+    one place the category reaches ``compute_metrics``.
+    """
+    category = _rating_category(dob, roster_age, age_level, today)
+    return (_block("national", rounds, code, rows, category=category, today=today),
+            _block("international", rounds, code, rows, category=category, today=today),
+            _block_all(rounds, code, rows, category=category, today=today))
+
+
+def _metrics(scores_newest_first: list[float], days_newest_first: list[date],
+             code: str | None, rows: dict[str, BenchmarkRow], *,
+             category: str | None, today: date) -> PerformanceMetrics:
+    """Peak, Consistency and Form, each converted on its own anchors.
+
+    The arithmetic is ``analysis.scoring.compute_metrics``, the same call the
+    workbooks and the report make, so the dossier cannot rate an archer
+    differently from the rest of the system. Only the anchors differ in where
+    they are read from (the database here). ``replace`` carries the model along
+    with the scores, so Final is blended under the model that produced them.
+    """
+    base = compute_metrics(scores_newest_first, None,
+                           days_newest_first=days_newest_first,
+                           category=category, today=today)
+    anchors = {m: rows[f"{code}|{m}"] for m, _label in MEASURES
+               if code and f"{code}|{m}" in rows}
+    if not anchors:
+        return base
+    return replace(
+        base,
+        peak_points=score_to_points(base.peak, anchors["P"]) if "P" in anchors else None,
+        consistency_points=(score_to_points(base.consistency, anchors["A"])
+                            if "A" in anchors else None),
+        form_points=score_to_points(base.form, anchors["F"]) if "F" in anchors else None,
+    )
+
+
+def _measure(rounds_newest_first: list[Round], code: str | None,
+             rows: dict[str, BenchmarkRow], *, category: str | None,
+             today: date) -> tuple[Measured, Measured, Measured, float | None]:
+    """Peak, Consistency, Form and the blended Final, from ``compute_metrics``.
+
+    The definitions are the selected rating model's, not this module's: Peak is
+    the best few scores (how many depends on the athlete's category), Consistency
+    a trimmed mean that is **absent** below the category's minimum, and Form the
+    best few of the last twelve months, absent when nothing falls inside them.
+    An absent measure stays ``None`` here - it is never shown as 0 - and Final is
+    blended from the measures that exist, their weights rescaled to fit.
+    """
+    if not rounds_newest_first:
         return Measured(), Measured(), Measured(), None
 
-    values = {
-        "P": fmean(sorted(scores_newest_first, reverse=True)[:4]),
-        "A": fmean(scores_newest_first),
-        "F": fmean(scores_newest_first[:4]),
-    }
-    out: dict[str, Measured] = {}
-    for measure_code, _label in MEASURES:
-        row = rows.get(f"{code}|{measure_code}") if code else None
-        score = values[measure_code]
-        out[measure_code] = Measured(
-            score=score,
-            points=score_to_points(score, row) if row else None)
-
-    earned = [m.points for m in out.values() if m.points is not None]
-    final = fmean(earned) if earned else None
-    return out["P"], out["A"], out["F"], final
+    metrics = _metrics(
+        [float(r.total) for r in rounds_newest_first],
+        [r.day for r in rounds_newest_first],
+        code, rows, category=category, today=today)
+    return (Measured(metrics.peak, metrics.peak_points),
+            Measured(metrics.consistency, metrics.consistency_points),
+            Measured(metrics.form, metrics.form_points),
+            metrics.final_points)
 
 
 def _block(archive: str, rounds: list[Round], code: str | None,
-           rows: dict[str, BenchmarkRow]) -> ArchiveBlock:
+           rows: dict[str, BenchmarkRow], *, category: str | None,
+           today: date) -> ArchiveBlock:
     own = [r for r in rounds if r.archive.casefold() == archive.casefold()]
     block = ArchiveBlock(archive=archive)
     if not own:
@@ -535,13 +598,14 @@ def _block(archive: str, rounds: list[Round], code: str | None,
     block.best = max(r.total for r in own)
     block.first = min(r.day for r in own)
     block.last = max(r.day for r in own)
-    p, a, f, final = _measure([float(r.total) for r in ordered], code, rows)
-    block.potential, block.average, block.form, block.final_points = p, a, f, final
+    p, a, f, final = _measure(ordered, code, rows, category=category, today=today)
+    block.peak, block.consistency, block.form, block.final_points = p, a, f, final
     return block
 
 
 def _block_all(rounds: list[Round], code: str | None,
-               rows: dict[str, BenchmarkRow]) -> ArchiveBlock:
+               rows: dict[str, BenchmarkRow], *, category: str | None,
+               today: date) -> ArchiveBlock:
     """Both archives together - the section's overall standing."""
     block = ArchiveBlock(archive="combined")
     if not rounds:
@@ -551,6 +615,6 @@ def _block_all(rounds: list[Round], code: str | None,
     block.competitions = len({r.competition for r in rounds})
     block.best = max(r.total for r in rounds)
     block.first, block.last = ordered[-1].day, ordered[0].day
-    p, a, f, final = _measure([float(r.total) for r in ordered], code, rows)
-    block.potential, block.average, block.form, block.final_points = p, a, f, final
+    p, a, f, final = _measure(ordered, code, rows, category=category, today=today)
+    block.peak, block.consistency, block.form, block.final_points = p, a, f, final
     return block

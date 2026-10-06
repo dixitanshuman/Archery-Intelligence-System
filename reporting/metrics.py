@@ -24,7 +24,7 @@ difference toward zero and getting worse the fewer prior results an athlete has.
 
 What is computed, and why the numbers agree with the workbooks
 -------------------------------------------------------------
-Potential, Average and Form come from :func:`analysis.scoring.compute_metrics`
+Peak, Consistency and Form come from :func:`analysis.scoring.compute_metrics`
 and their points from :func:`analysis.scoring.score_to_points`, each measure
 against its own anchors, exactly as ``analysis.pipeline`` does. That is
 deliberate: a coach holding this report and the 70m workbook must not find two
@@ -311,9 +311,9 @@ class EntryAnalysis:
     season_on_season: Comparison | None = None
 
     metrics: PerformanceMetrics | None = None
-    potential_comparison: Comparison | None = None
+    peak_comparison: Comparison | None = None
     form_comparison: Comparison | None = None
-    average_comparison: Comparison | None = None
+    consistency_comparison: Comparison | None = None
 
     personal_best: float | None = None
     personal_best_competition: str = ""
@@ -374,7 +374,7 @@ def analyse_entry(
     scores_newest_first = [s.score for s in ordered]
 
     age = member.age_on(today)
-    category = age_category(age, entry.level)
+    category = age_category(member.profile.dob, today, entry.level)
     bench_category = benchmark_category(category, group) if group and category else None
     gender = member.profile.gender or entry.gender
     label = (
@@ -407,7 +407,13 @@ def analyse_entry(
         )
 
     rows = _benchmark_rows(benchmarks, label)
-    analysis.metrics = _metrics(scores_newest_first, rows)
+    analysis.metrics = _metrics(
+        scores_newest_first,
+        rows,
+        days_newest_first=[s.competition.day for s in ordered],
+        category=category,
+        today=today,
+    )
     analysis.benchmark = _benchmark(entry.score, label, rows)
 
     _fill_windows(analysis, ordered, day)
@@ -437,7 +443,7 @@ def analyse_entry(
 def _benchmark_rows(
     benchmarks: dict[str, BenchmarkRow], label: str | None
 ) -> dict[str, BenchmarkRow]:
-    """The Potential/Average/Form anchor rows for *label*."""
+    """The Peak/Consistency/Form anchor rows for *label*."""
     if not label:
         return {}
     return {
@@ -448,24 +454,36 @@ def _benchmark_rows(
 
 
 def _metrics(
-    scores_newest_first: Sequence[float], rows: dict[str, BenchmarkRow]
+    scores_newest_first: Sequence[float],
+    rows: dict[str, BenchmarkRow],
+    *,
+    days_newest_first: Sequence[date],
+    category: str | None,
+    today: date,
 ) -> PerformanceMetrics:
-    """Potential/Average/Form, each converted on its own anchors.
+    """Peak/Consistency/Form, each converted on its own anchors.
 
     Identical in construction to ``analysis.pipeline._metrics_for`` so the report
     and the performance workbooks cannot disagree.
     """
-    base = compute_metrics(scores_newest_first, None)
+    base = compute_metrics(
+        scores_newest_first,
+        None,
+        days_newest_first=days_newest_first,
+        category=category,
+        today=today,
+    )
     if not rows:
         return base
     return PerformanceMetrics(
-        potential=base.potential,
-        average=base.average,
+        peak=base.peak,
+        consistency=base.consistency,
         form=base.form,
-        potential_points=score_to_points(base.potential, rows["P"]) if "P" in rows else None,
-        average_points=score_to_points(base.average, rows["A"]) if "A" in rows else None,
+        peak_points=score_to_points(base.peak, rows["P"]) if "P" in rows else None,
+        consistency_points=score_to_points(base.consistency, rows["A"]) if "A" in rows else None,
         form_points=score_to_points(base.form, rows["F"]) if "F" in rows else None,
         competition_count=base.competition_count,
+        model=base.model,
     )
 
 
@@ -558,12 +576,12 @@ def _fill_measures(analysis: EntryAnalysis) -> None:
     current, count = analysis.current_score, analysis.competition_count
     if metrics is None:
         return
-    analysis.potential_comparison = Comparison(
-        "Potential score", metrics.potential, current, count
+    analysis.peak_comparison = Comparison(
+        "Peak score", metrics.peak, current, count
     )
     analysis.form_comparison = Comparison("Form score", metrics.form, current, count)
-    analysis.average_comparison = Comparison(
-        "Average score", metrics.average, current, count
+    analysis.consistency_comparison = Comparison(
+        "Consistency score", metrics.consistency, current, count
     )
 
 

@@ -140,11 +140,11 @@ class PerformancePipeline:
     ) -> Sequence[AthleteScore]:
         """Only the last :data:`RECENT_YEARS` years, national and international.
 
-        Potential, Average and Form all answer a question about an archer *now*,
+        Peak, Consistency and Form all answer a question about an archer *now*,
         and an archive that keeps growing answers it less well every year.
-        Average is the clearest case: it is the mean of every score kept, so a
+        Consistency is the clearest case: it is a mean over every score kept, so a
         season shot four years ago went on dragging a current archer's number
-        down for as long as the archive held it. Potential took its best four
+        down for as long as the archive held it. Peak took its best scores
         from all of history, which could be a peak the archer has not been near
         since. Only Form was already time-bounded, and only by count.
 
@@ -223,9 +223,14 @@ class PerformancePipeline:
         dob = profile.dob if profile else None
         age = compute_age(dob, self._today)
         level_fallback = _most_common(s.level for s in ordered)
-        category = age_category(age, level_fallback)
-        if age is None and category is not None:
+        category = age_category(dob, self._today, level_fallback)
+        if dob is None and category is not None:
             notes.append(f"no date of birth; category inferred from {level_fallback} entries")
+        elif dob is None:
+            notes.append(
+                f"no date of birth, and a {level_fallback or 'Senior'} entry places no "
+                "ceiling on age; no category and so no rating"
+            )
 
         gender = (profile.gender if profile and profile.gender else "") or _most_common(
             s.gender for s in ordered if s.gender
@@ -245,7 +250,7 @@ class PerformancePipeline:
             output.missing_benchmarks.append(label)
             notes.append(f"no benchmark row named {label!r}")
 
-        metrics = _metrics_for(ordered, row)
+        metrics = _metrics_for(ordered, row, category=category, today=self._today)
 
         return AthleteRow(
             aai_id=aai_id,
@@ -276,26 +281,32 @@ class PerformancePipeline:
 
 
 def _metrics_for(
-    ordered: Sequence[AthleteScore], rows: dict[str, BenchmarkRow] | None
+    ordered: Sequence[AthleteScore],
+    rows: dict[str, BenchmarkRow] | None,
+    *,
+    category: str | None,
+    today: date,
 ) -> PerformanceMetrics:
     """Metrics using each measure's own benchmark row.
 
-    Potential, Average and Form each have their own anchors in the benchmark
+    Peak, Consistency and Form each have their own anchors in the benchmark
     table, so each is converted against its own row rather than a shared one.
     """
     values = [s.score for s in ordered]
-    base = compute_metrics(values, None)
+    days = [s.competition.day for s in ordered]
+    base = compute_metrics(values, None, days_newest_first=days, category=category, today=today)
     if not rows:
         return base
 
     return PerformanceMetrics(
-        potential=base.potential,
-        average=base.average,
+        peak=base.peak,
+        consistency=base.consistency,
         form=base.form,
-        potential_points=score_to_points(base.potential, rows["P"]) if "P" in rows else None,
-        average_points=score_to_points(base.average, rows["A"]) if "A" in rows else None,
+        peak_points=score_to_points(base.peak, rows["P"]) if "P" in rows else None,
+        consistency_points=score_to_points(base.consistency, rows["A"]) if "A" in rows else None,
         form_points=score_to_points(base.form, rows["F"]) if "F" in rows else None,
         competition_count=base.competition_count,
+        model=base.model,
     )
 
 

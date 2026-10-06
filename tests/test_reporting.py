@@ -9,10 +9,11 @@ wrong, which is the failure mode worth testing for.
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 
+from analysis.categories import SENIOR_CATEGORY, U18
 from analysis.merge import merge_qualifications
 from analysis.records import AthleteScore, CompetitionKey
 from analysis.scoring import BenchmarkRow
@@ -27,6 +28,32 @@ from reporting.metrics import Comparison, Season, analyse_entry, season_of
 from reporting.render import _cell_delta
 from reporting.ranking import RankKey, rank_competitions
 from reporting.squad import MatchOutcome, find_squad_entries, load_squad
+
+
+# ---------------------------------------------------------------------------
+# The rating model is pinned, never inherited from the environment
+# ---------------------------------------------------------------------------
+#
+# Report prose and the metrics it describes both read `current_model()`. A test
+# that pins a model's strings without pinning the model passes or fails by
+# whatever DOCEX_RATING_MODEL happens to be, so each such test takes one of
+# these fixtures.
+
+
+@pytest.fixture
+def v2(monkeypatch):
+    import analysis.scoring as scoring
+
+    monkeypatch.setattr(scoring, "current_model", lambda: scoring.V2)
+    return scoring.V2
+
+
+@pytest.fixture
+def v1(monkeypatch):
+    import analysis.scoring as scoring
+
+    monkeypatch.setattr(scoring, "current_model", lambda: scoring.V1)
+    return scoring.V1
 
 
 # ---------------------------------------------------------------------------
@@ -359,7 +386,7 @@ def test_season_label_and_previous():
 # ---------------------------------------------------------------------------
 
 
-def _analyse(prior_scores, current=670.0, today=date(2026, 8, 6), rivals=()):
+def _analyse(prior_scores, current=670.0, today=date(2026, 8, 6), rivals=(), dob="1998-01-01"):
     """Analyse one synthetic entry.
 
     *rivals* are other athletes in the same current competition. Without at least
@@ -368,7 +395,7 @@ def _analyse(prior_scores, current=670.0, today=date(2026, 8, 6), rivals=()):
     tests are about.
     """
     member = load_squad(
-        [{"aai_member_id": "AAI-1", "player_name": "A", "dob": "1998-01-01",
+        [{"aai_member_id": "AAI-1", "player_name": "A", "dob": dob,
           "gender": "Male", "state_association": "X"}]
     ).members[0]
     entry = _score("AAI-1", "A", date(2026, 7, 23), current)
@@ -389,7 +416,7 @@ def _analyse(prior_scores, current=670.0, today=date(2026, 8, 6), rivals=()):
     )
 
 
-def test_potential_form_and_average_match_the_project_definitions():
+def test_peak_form_and_consistency_match_the_project_definitions(v2):
     prior = [
         (date(2026, 6, 1), 660.0),
         (date(2026, 5, 1), 650.0),
@@ -399,10 +426,204 @@ def test_potential_form_and_average_match_the_project_definitions():
     ]
     analysis = _analyse(prior)
     metrics = analysis.metrics
-    assert metrics.potential == pytest.approx((660 + 650 + 640 + 630) / 4)
+    # A senior's Peak takes up to their best eight; five scores means all five.
+    assert metrics.peak == pytest.approx((660 + 650 + 640 + 630 + 620) / 5)
     assert metrics.form == pytest.approx((660 + 650 + 640 + 630) / 4)
-    assert metrics.average == pytest.approx(640.0)
+    assert metrics.consistency == pytest.approx(640.0)
     assert metrics.competition_count == 5
+
+
+# -- the prose says how many scores, for the athlete it is about -----------
+
+_TEN_PRIOR = [(date(2026, 6, 1) - timedelta(days=30 * i), 600.0 + 10 * i) for i in range(10)]
+
+
+def test_a_junior_report_tile_states_their_own_peak_count_not_the_seniors(v2):
+    from reporting.render import _entry_section
+
+    senior = _analyse(_TEN_PRIOR)
+    under_18 = _analyse(_TEN_PRIOR, dob="2011-01-01")
+    assert senior.category == SENIOR_CATEGORY and under_18.category == U18
+
+    assert ">best 8<" in _entry_section(senior)
+    html = _entry_section(under_18)
+    assert ">best 4<" in html
+    assert ">best 8<" not in html
+
+
+def test_the_measures_chart_caption_follows_the_athletes_category(v2):
+    from reporting.charts import measures_chart
+
+    assert "Peak = best 8" in measures_chart(_analyse(_TEN_PRIOR))
+    junior = measures_chart(_analyse(_TEN_PRIOR, dob="2011-01-01"))
+    assert "Peak = best 4" in junior
+    assert "best 8" not in junior
+
+
+def test_the_squad_wide_definitions_state_the_rule_not_one_number(v2):
+    from reporting.charts import rule_by_category
+
+    assert rule_by_category("peak") == "8 for a senior, 6 for under-21, 4 for under-18"
+
+
+def test_the_rule_wording_is_read_from_the_model(monkeypatch):
+    import analysis.scoring as scoring
+    from reporting.charts import rule_by_category
+
+    monkeypatch.setattr(scoring, "current_model", lambda: scoring.V1)
+    assert rule_by_category("peak") == "4"  # v1: one count for everybody
+
+
+def test_the_form_wording_follows_the_model(v2, monkeypatch):
+    import analysis.scoring as scoring
+    from reporting.charts import form_rule, form_rule_by_category
+
+    assert form_rule() == "best 4 in the last 12 months"
+    assert form_rule(U18) == "best 3 in the last 12 months"
+    assert form_rule_by_category() == (
+        "best 4 for a senior and under-21, 3 for under-18 in the last 12 months"
+    )
+
+    monkeypatch.setattr(scoring, "current_model", lambda: scoring.V1)
+    assert form_rule() == "latest 4"  # v1: no window, and the most recent scores
+    assert form_rule_by_category() == "latest 4"
+
+
+def test_the_consistency_wording_follows_the_model(v2, monkeypatch):
+    import analysis.scoring as scoring
+    from reporting.charts import (
+        consistency_caption,
+        consistency_rule,
+        consistency_rule_by_category,
+    )
+
+    trimmed = "the scores left after the highest and lowest 10% are dropped"
+    assert consistency_rule() == f"{trimmed}, and not reported below 4 scores"
+    assert consistency_rule(U18) == f"{trimmed}, and not reported below 3 scores"
+    assert consistency_rule_by_category() == (
+        f"{trimmed}, and not reported without enough scores: "
+        "4 for a senior and under-21, 3 for under-18"
+    )
+    assert consistency_caption(SENIOR_CATEGORY, 12) == (
+        "mean without the highest and lowest 10%, blank below 4"
+    )
+
+    monkeypatch.setattr(scoring, "current_model", lambda: scoring.V1)
+    assert consistency_rule() == "every score"  # v1: no trim, never absent
+    assert consistency_rule_by_category() == "every score"
+    assert consistency_caption(SENIOR_CATEGORY, 12) == "all 12 prior result(s)"
+
+
+def test_the_method_note_states_the_trim_and_the_form_window_under_v2(v2, monkeypatch):
+    import analysis.scoring as scoring
+    from datetime import datetime
+    from types import SimpleNamespace
+
+    from reporting.render import _athlete_method
+
+    document = SimpleNamespace(display_name="d.pdf", page_count=1)
+    html = _athlete_method(document, datetime(2026, 9, 29))
+    assert "highest and lowest 10% are dropped" in html
+    assert "best 4 for a senior and under-21, 3 for under-18 in the last 12 months" in html
+    assert "and all of them" not in html
+
+    monkeypatch.setattr(scoring, "current_model", lambda: scoring.V1)
+    v1 = _athlete_method(document, datetime(2026, 9, 29))
+    assert "highest and lowest" not in v1
+    assert "every score" in v1 and "latest 4" in v1
+
+
+def test_the_v1_report_prose_states_the_v1_rules(v1):
+    """Under v1 every phrase is the old rule, whatever the environment says.
+
+    The v2 wording is pinned test by test above; this is the same defence for
+    the model a revert would bring back, so the prose cannot drift from v1's
+    arithmetic without a test going red.
+    """
+    from reporting.charts import (
+        consistency_caption,
+        consistency_minimum,
+        consistency_rule,
+        form_absent_note,
+        form_rule,
+        form_rule_by_category,
+        rule_by_category,
+    )
+
+    assert form_rule() == "latest 4"
+    assert form_rule(U18) == "latest 4"  # v1 has one count for every age category
+    assert form_rule_by_category() == "latest 4"
+    assert consistency_rule() == "every score"
+    assert consistency_caption(SENIOR_CATEGORY, 12) == "all 12 prior result(s)"
+    assert rule_by_category("peak") == "4"
+    assert form_absent_note() == "no prior results"
+    assert consistency_minimum() == 1
+    assert consistency_minimum(U18) == 1
+
+
+def test_an_absent_consistency_reads_as_a_dash_not_a_zero(v2):
+    """Two prior scores: too few for Consistency, so it is blank everywhere."""
+    from reporting.charts import measures_chart
+    from reporting.render import _entry_section
+
+    entry = _analyse([(date(2026, 6, 1), 660.0), (date(2026, 5, 1), 650.0)])
+    assert entry.metrics.consistency is None and entry.metrics.consistency_points is None
+
+    html = _entry_section(entry)
+    assert (
+        '<div class="label">Consistency</div><div class="value">&ndash;</div>'
+        '<div class="sub">needs 4 scores</div>'
+    ) in html
+    assert "too few results to report" in html
+
+    # The bar is left out rather than drawn at zero; only the caption names it.
+    chart = measures_chart(entry)
+    assert chart.count("Consistency") == 1
+    assert "blank below 4" in chart
+
+
+def test_the_form_phrase_is_not_half_translated_in_the_korean_edition(v2):
+    """`best N of` is a catalogue pattern; the Form phrase must not match it.
+
+    A half-translated phrase ("top 4 the last 12 months") is worse than plain
+    English, so the wording says "in", which the pattern does not touch.
+    """
+    from reporting.charts import form_rule
+    from reporting.i18n import localise
+
+    html = f'<html lang="en"><body><div class="sub">{form_rule()}</div></body></html>'
+    assert f'<div class="sub">{form_rule()}</div>' in localise(html, "ko")
+
+
+def test_an_absent_form_says_why_on_its_tile(v2):
+    """Nothing in the last twelve months: Form is blank and the tile says so."""
+    from reporting.render import _entry_section
+
+    old = [(date(2024, 6, 1), 660.0), (date(2024, 5, 1), 650.0),
+           (date(2024, 4, 1), 640.0), (date(2024, 3, 1), 630.0)]
+    entry = _analyse(old)
+    assert entry.metrics.form is None
+    html = _entry_section(entry)
+    assert (
+        '<div class="label">Form</div><div class="value">&ndash;</div>'
+        '<div class="sub">no result in 12 months</div>'
+    ) in html
+    assert ">best 4 in the last 12 months<" not in html
+
+
+def test_the_insight_text_names_the_measures_as_they_are_computed(v2):
+    from reporting.insights import _rule_below_average, _rule_versus_form
+
+    entry = _analyse(_TEN_PRIOR, current=560.0)
+    text = " ".join(
+        f"{i.observation} {i.evidence}"
+        for i in (_rule_versus_form(entry), _rule_below_average(entry))
+        if i
+    )
+    assert "best 4 in the last 12 months" in text
+    assert "four most recent" not in text
+    assert "career average" not in text and "historical average" not in text
+    assert "Consistency score" in text
 
 
 def test_personal_best_is_detected_and_excludes_the_current_result():
@@ -452,7 +673,7 @@ def test_trend_is_not_claimed_on_too_few_competitions():
 
 
 def test_rating_renormalises_rather_than_defaulting_a_missing_component():
-    """A first-timer has no form, potential or season; they must not score 50 there.
+    """A first-timer has no form, peak or season; they must not score 50 there.
 
     Alone in the analysed field they also have no usable finishing position, so
     only the benchmark component survives - and the rating says so through
@@ -465,7 +686,7 @@ def test_rating_renormalises_rather_than_defaulting_a_missing_component():
     assert rating.coverage == pytest.approx(rules.RATING_WEIGHTS["benchmark"])
 
     unavailable = {c.key for c in rating.components if not c.available}
-    assert unavailable == {"potential", "form", "season", "rank"}
+    assert unavailable == {"peak", "form", "season", "rank"}
 
 
 def test_a_field_of_one_is_not_a_finishing_position():

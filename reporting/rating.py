@@ -19,7 +19,7 @@ the total, so the number is never a black box - a reader who disagrees with the
 weighting can see exactly what produced it and change the weights in one place.
 
 **Missing components are renormalised, never defaulted.** A first-time competitor
-has no form, no potential and no last season. Substituting a neutral 50 for each
+has no form, no peak and no last season. Substituting a neutral 50 for each
 would rate them as average on three of five components - an opinion the data does
 not support. Instead the available weights are rescaled to sum to one, and the
 report states how much of the model was actually used.
@@ -119,6 +119,8 @@ def _rank_percentile(rank: int, field_size: int) -> float | None:
 
 def rate_entry(entry: "EntryAnalysis") -> PerformanceRating:
     """Rate one competition entry out of 100."""
+    from reporting import charts  # local: charts imports metrics, which imports this
+
     weights = rules.RATING_WEIGHTS
     current = entry.current_score
     metrics = entry.metrics
@@ -152,15 +154,15 @@ def rate_entry(entry: "EntryAnalysis") -> PerformanceRating:
             ),
         ),
         RatingComponent(
-            key="potential",
-            label="Against own potential",
-            value=_relative(current, metrics.potential if metrics else None),
-            weight=weights["potential"],
+            key="peak",
+            label="Against own peak",
+            value=_relative(current, metrics.peak if metrics else None),
+            weight=weights["peak"],
             explanation=(
-                f"{current:.0f} against a potential of {metrics.potential:.0f}, "
-                "the mean of the athlete's best four rounds"
-                if metrics and metrics.potential is not None
-                else "no prior results, so no potential to compare against"
+                f"{current:.0f} against a peak of {metrics.peak:.0f}, "
+                f"the mean of the athlete's {charts.rules_best(entry.category)} best rounds"
+                if metrics and metrics.peak is not None
+                else "no prior results, so no peak to compare against"
             ),
         ),
         RatingComponent(
@@ -170,7 +172,7 @@ def rate_entry(entry: "EntryAnalysis") -> PerformanceRating:
             weight=weights["form"],
             explanation=(
                 f"{current:.0f} against a form score of {metrics.form:.0f}, "
-                "the mean of the athlete's latest four rounds"
+                f"the mean of the athlete's rounds ({charts.form_rule(entry.category)})"
                 if metrics and metrics.form is not None
                 else "no prior results, so no form to compare against"
             ),

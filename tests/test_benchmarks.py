@@ -24,7 +24,7 @@ from benchmarks.rules import (
     RANKS,
     CompetitionSource,
 )
-from benchmarks.statistics import compute_benchmarks
+from benchmarks.statistics import MEASURES, compute_benchmarks
 from benchmarks.workbook import benchmark_columns, write_benchmark_workbook
 from scrapers.worldarchery.api import Competition
 from scrapers.worldarchery.categories import ELIGIBLE_CODES
@@ -236,7 +236,7 @@ def _record(score: int, date: str, rank: int = 1, code: str = "RM") -> ScoreReco
     )
 
 
-def test_potential_average_and_form_match_the_worked_example():
+def test_peak_consistency_and_form_match_the_worked_example():
     """The brief's example: 684 682 687 680 685 688 686."""
     scores = [684, 682, 687, 680, 685, 688, 686]
     dates = [f"2020-01-{day:02d}" for day in range(1, len(scores) + 1)]
@@ -245,12 +245,26 @@ def test_potential_average_and_form_match_the_worked_example():
     benchmark = compute_benchmarks(records)["RM"].by_rank[1]
 
     # Best four: 688 687 686 685
-    assert benchmark.potential == pytest.approx(686.5)
-    assert benchmark.average == pytest.approx(round(sum(scores) / len(scores), 2))
+    assert benchmark.peak == pytest.approx(686.5)
+    assert benchmark.consistency == pytest.approx(round(sum(scores) / len(scores), 2))
     # Latest four by date: 680 685 688 686
     assert benchmark.form == pytest.approx(684.75)
     assert benchmark.sample_size == 7
     assert not benchmark.short_sample
+
+
+def test_value_still_keys_on_the_stored_measure_codes():
+    """P, A and F are the workbook's and the database's contract; the names moved, the codes did not."""
+    scores = [684, 682, 687, 680, 685, 688, 686]
+    records = [_record(s, f"2020-01-{day:02d}") for day, s in enumerate(scores, start=1)]
+    benchmark = compute_benchmarks(records)["RM"].by_rank[1]
+    # Three different numbers, so a swapped pair of codes cannot pass.
+    assert (benchmark.value("P"), benchmark.value("A"), benchmark.value("F")) == (
+        pytest.approx(686.5), pytest.approx(round(sum(scores) / 7, 2)), pytest.approx(684.75))
+    assert len({benchmark.value("P"), benchmark.value("A"), benchmark.value("F")}) == 3
+    assert not hasattr(benchmark, "potential") and not hasattr(benchmark, "average")
+    assert [name for _, name in MEASURES] == ["Peak", "Consistency", "Form"]
+    assert [code for code, _ in MEASURES] == ["P", "A", "F"]
 
 
 def test_form_follows_competition_date_not_input_order():
@@ -272,14 +286,14 @@ def test_a_sample_shorter_than_the_window_is_flagged_not_padded():
         "RM"
     ].by_rank[1]
     assert benchmark.short_sample
-    assert benchmark.potential == pytest.approx(685.0)
+    assert benchmark.peak == pytest.approx(685.0)
     assert benchmark.form == pytest.approx(685.0)
     assert benchmark.sample_size == 2
 
 
 def test_a_rank_with_no_scores_yields_blanks_rather_than_zero():
     benchmark = compute_benchmarks([_record(690, "2025-01-01")])["RM"].by_rank[32]
-    assert benchmark.potential is None and benchmark.average is None and benchmark.form is None
+    assert benchmark.peak is None and benchmark.consistency is None and benchmark.form is None
     assert benchmark.sample_size == 0
 
 

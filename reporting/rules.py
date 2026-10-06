@@ -54,7 +54,7 @@ __all__ = [
     "BENCHMARK_AT_ELITE_POINTS",
     "BENCHMARK_APPROACHING_POINTS",
     "BENCHMARK_NEAR_ELITE_SCORE",
-    "FORM_BELOW_POTENTIAL",
+    "FORM_BELOW_PEAK",
     "EMERGING_MAX_COMPETITIONS",
     "EXPOSURE_MAX_COMPETITIONS",
     "MEASURE_FOR_SINGLE_SCORE",
@@ -176,14 +176,15 @@ BENCHMARK_NEAR_ELITE_SCORE: Final[float] = 15.0
 
 #: Retained for callers that want the measure, but **no report uses it**.
 #:
-#: Form is the mean of the latest four *prior* competitions and Potential the
-#: mean of the best four *prior* ones, so comparing them to each other describes
+#: Form is the mean of the best few *prior* scores of the last twelve months
+#: (the latest four before v2) and Peak the mean of the best *prior* ones
+#: (four for everyone before v2, now by age category), so comparing them to each other describes
 #: only what an archer did before this competition - it says nothing about the
 #: result being reported, and it fired for most of the squad because any archer
 #: not currently at their peak satisfies it. The comparisons that do relate these
-#: measures to the competition, "vs form" and "vs potential", are reported per
+#: measures to the competition, "vs form" and "vs peak", are reported per
 #: entry instead.
-FORM_BELOW_POTENTIAL: Final[float] = 15.0
+FORM_BELOW_PEAK: Final[float] = 15.0
 
 # ---------------------------------------------------------------------------
 # Squad-level recommendation bands
@@ -218,8 +219,8 @@ EXPOSURE_MAX_COMPETITIONS: Final[int] = 3
 #
 # Three relative components ask how good it was *for this athlete*:
 #
-#   potential  against the mean of their best four rounds - their ceiling
-#   form       against the mean of their latest four - their current level
+#   peak       against the mean of their best rounds - their ceiling
+#   form       against the mean of their best recent rounds - their current level
 #   season     against last season's mean - their year-on-year progression
 #
 # Absolute components carry more weight than relative ones, because a report used
@@ -227,7 +228,7 @@ EXPOSURE_MAX_COMPETITIONS: Final[int] = 3
 # improvement. Relative components still carry a third of the weight between
 # them, because a coach needs to see who is moving.
 #
-# Where a component cannot be computed - a new athlete has no form, no potential
+# Where a component cannot be computed - a new athlete has no form, no peak
 # and no last season - the remaining weights are renormalised and the report
 # states which components were available. Substituting a neutral 50 for a missing
 # component would quietly rate an unknown athlete as average.
@@ -236,7 +237,7 @@ EXPOSURE_MAX_COMPETITIONS: Final[int] = 3
 RATING_WEIGHTS: Final[dict[str, float]] = {
     "benchmark": 0.35,
     "rank": 0.25,
-    "potential": 0.15,
+    "peak": 0.15,
     "form": 0.15,
     "season": 0.10,
 }
@@ -269,11 +270,11 @@ def _check_rating_weights() -> None:
 _check_rating_weights()
 
 
-#: The benchmark table holds three sets of anchors per category - Potential,
-#: Average and Form. A single competition score is one observation, so it is
-#: converted on the ``A`` (Average) anchors: those are the mean scores of the
-#: chosen ranks, which is the like-for-like comparison for one result. Potential
-#: and Form anchors are still used for the athlete's Potential and Form scores,
+#: The benchmark table holds three sets of anchors per category - Peak,
+#: Consistency and Form. A single competition score is one observation, so it is
+#: converted on the ``A`` (Consistency) anchors: those are the mean scores of the
+#: chosen ranks, which is the like-for-like comparison for one result. Peak
+#: and Form anchors are still used for the athlete's Peak and Form scores,
 #: exactly as ``analysis.pipeline`` does, so the report reconciles with the
 #: performance workbooks rather than quietly disagreeing with them.
 MEASURE_FOR_SINGLE_SCORE: Final[str] = "A"

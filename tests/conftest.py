@@ -100,3 +100,7 @@ def make_document(settings: Settings):
         return path
 
     return _make
+
+
+def pytest_configure(config):
+    config.addinivalue_line("markers", "slow: runs the whole pipeline over the real corpus")

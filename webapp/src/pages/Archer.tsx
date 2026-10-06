@@ -1,0 +1,265 @@
+import { VbfMark } from "../components/VbfMark";
+import { Link, useParams, useSearchParams } from "react-router";
+import { ArrowTarget } from "../charts/ArrowTarget";
+import { GapHistory } from "../charts/GapHistory";
+import { LeaderLines } from "../charts/LeaderLines";
+import { ScoreHistory } from "../charts/ScoreHistory";
+import { SeedFinish } from "../charts/SeedFinish";
+import { StandingChart } from "../charts/StandingChart";
+import { AbroadCard } from "../components/AbroadCard";
+import { FilterBar } from "../components/FilterBar";
+import { Info } from "../components/Info";
+import { MatchesTable } from "../components/MatchesTable";
+import { MatchPlayCard } from "../components/MatchPlayCard";
+import { RatingBlock } from "../components/RatingBlock";
+import { ResultsTable } from "../components/ResultsTable";
+import { StatTile } from "../components/StatTile";
+import { TrendTile } from "../components/TrendTile";
+import { useDoc } from "../lib/api";
+import { DASH, fmtArrow, fmtDate, fmtGap, fmtPct, fmtScore, ordinal } from "../lib/format";
+import type { MethodId } from "../lib/method";
+import type { ArcherDoc, ArrowBenchmarksDoc, ChampionsDoc } from "../types";
+import { AgeChampions } from "../components/AgeChampions";
+import { NotFound } from "./NotFound";
+
+const HEADINGS: Record<string, string> = {
+  score: "Score history",
+  field: "Score and the leader",
+  leader: "Gap to the leader",
+  top8: "Against the top 8",
+};
+const HEADING_INFO: Record<string, MethodId> = {
+  score: "score-history", field: "leader-lines", leader: "gap-to-leader", top8: "vs-top-8",
+};
+
+export function Archer() {
+  const { aai } = useParams();
+  const [params, setParams] = useSearchParams();
+  const { data, error, loading } = useDoc<ArcherDoc>("archer", aai);
+  const champions = useDoc<ChampionsDoc>("page", "champions");
+  const arrowBench = useDoc<ArrowBenchmarksDoc>("page", "arrow-benchmarks");
+
+  if (loading) return <div className="loading">Loading the archer…</div>;
+  if (error === "not_found") return <NotFound />;
+  if (error || !data) return <div className="problem">The archer couldn't be loaded. Try again in a minute.</div>;
+
+  const category = data.categories.find((c) => c.key === params.get("cat")) ?? data.categories[0];
+  if (!category) return <div className="problem">No results on record for this archer.</div>;
+  const requested = params.get("filter") ?? "all";
+  const filter = category.filters.includes(requested) ? requested : "all";
+  const stats = category.stats[filter];
+  const e = stats?.elimination ?? null;
+  const rr = stats?.round_robin ?? null;
+  const g = stats?.gap ?? null;
+  const cons = stats?.consistency ?? null;
+  const conv = stats?.conversion ?? null;
+  const gapSub = !g ? "none measured in the last 2 years"
+    : g.leader === null ? `${g.n} competition${g.n === 1 ? "" : "s"} in 2 years · needs 3`
+    : `led ${g.led} of ${g.n} · last 2 years`;
+  const chartParam = params.get("chart");
+  const view = chartParam === "leader" || chartParam === "top8" || chartParam === "field" ? chartParam : "score";
+  const gapMedian = view === "leader" ? g?.leader ?? null : view === "top8" ? g?.top8 ?? null : null;
+
+  const update = (changes: Record<string, string | null>) => {
+    const next = new URLSearchParams(params);
+    for (const [k, v] of Object.entries(changes)) {
+      if (v === null) next.delete(k); else next.set(k, v);
+    }
+    setParams(next, { replace: true });
+  };
+
+  const words = data.name.split(" ");
+  const last = words.pop() ?? data.name;
+  const lead = words.join(" ");
+
+  return (
+    <>
+      <section className="hero">
+        <div className={data.photo ? "who with-photo" : "who"}>
+          {data.photo && <img className="portrait" src={data.photo} alt={`Photo of ${data.name}`} width={150} height={190} />}
+          <div className="who-text">
+          <div className="kicker">{category.label}{data.age_category ? ` · ${data.age_category}` : ""}{data.age_category && <Info id="ages" />}</div>
+          <h1>{lead && <span className="first">{lead} </span>}<span className="last">{last}</span></h1>
+          <div className="chips">
+            <span>{data.aai_id}</span>
+            {data.state && <span>{data.state}</span>}
+            {data.age !== null && <span>Age {data.age}{data.date_of_birth ? ` · born ${fmtDate(data.date_of_birth)}` : ""}</span>}
+            {data.world_rank && <span className="accent">World #{data.world_rank.rank}</span>}
+            {data.vbf && <span className="accent vbf-chip"><VbfMark size={18} decorative />VBF squad</span>}
+            {data.provisional_id && <span>Not on the AAI roster</span>}
+            <Link className="chip-link" to={`/compare?a=${data.aai_id}&cat=${category.key}`}>Compare…</Link>
+          </div>
+          <div className="medals">
+            <i className="g" />{data.medals.gold}<i className="s" />{data.medals.silver}<i className="b" />{data.medals.bronze}
+            <em>national medals<Info id="medals" />{data.last_competed ? ` · last competed ${fmtDate(data.last_competed)}` : ""}</em>
+          </div>
+          </div>
+        </div>
+        <RatingBlock rating={category.rating} ageCategory={data.age_category} />
+      </section>
+
+      {data.categories.length > 1 && (
+        <div className="tabs" role="group" aria-label="Categories">
+          {data.categories.map((c) => (
+            <button key={c.key} type="button" className="pill" aria-pressed={c.key === category.key}
+              onClick={() => update({ cat: c.key, filter: null })}>{c.label}</button>
+          ))}
+        </div>
+      )}
+
+      <FilterBar available={category.filters} value={filter}
+        onChange={(f) => update({ filter: f === "all" ? null : f })} />
+
+      <section className="kpis">
+        <StatTile label="Best · 12 months" info="best" value={fmtScore(stats?.best_12m?.score)}
+          sub={stats?.best_12m ? `${stats.best_12m.competition} · ${fmtDate(stats.best_12m.day)}` : "no full round in 12 months"} />
+        <StatTile label="Best ever" info="best" value={fmtScore(stats?.best_all?.score)}
+          sub={stats?.best_all ? fmtDate(stats.best_all.day) : undefined} />
+        <StatTile label="Recent average" info="recent-average" value={fmtScore(stats?.recent_avg?.value)}
+          sub={stats?.recent_avg ? `latest ${stats.recent_avg.n} round${stats.recent_avg.n === 1 ? "" : "s"}` : undefined} />
+        <TrendTile key={`${category.key}:${filter}`} yearly={stats?.yearly ?? []} />
+        <StatTile label="Standard Deviation" info="standard-deviation" value={cons ? `±${fmtScore(cons.sd)}` : DASH}
+          sub={cons ? `points · latest ${cons.rounds} rounds · ${fmtScore(cons.cv)}% of the mean` : "needs 4 rounds"} />
+        <StatTile label="Qual. arrow avg" info="arrow-average" value={fmtArrow(stats?.qual_arrow_avg?.value)}
+          sub={stats?.qual_arrow_avg ? `${stats.qual_arrow_avg.rounds} rounds · last 12 months` : "no round in 12 months"} />
+        <StatTile label="Gap to leader" info="gap-to-leader" value={fmtGap(g?.leader)} sub={gapSub} />
+        <StatTile label="vs top 8" info="vs-top-8" value={fmtGap(g?.top8)}
+          sub={g && g.top8 !== null ? `median of ${g.n} · last 2 years` : gapSub} />
+        <StatTile label="Elimination" info="elimination" value={fmtPct(e?.win_pct)} unit="%"
+          sub={e ? `${e.wins}–${e.losses}${e.win_pct === null ? " · win % from 6 matches" : ""}${e.shoot_offs ? ` · shoot-offs ${e.shoot_off_wins}/${e.shoot_offs}` : ""}` : "no matches"} />
+        <StatTile label="Round robin" info="round-robin" value={fmtPct(rr?.win_pct)} unit="%"
+          sub={rr ? `${rr.wins}–${rr.losses} in selection trials${rr.win_pct === null ? " · win % from 6 matches" : ""}` : "no round-robin matches"} />
+      </section>
+
+      <section className="row2">
+        <div className="card">
+          <h3>{HEADINGS[view]}<Info id={HEADING_INFO[view]} /></h3>
+          <div className="switch" role="group" aria-label="Chart">
+            {([["score", "Score"], ["field", "Score & leader"], ["leader", "Gap to leader"], ["top8", "vs top 8"]] as const).map(([key, label]) => (
+              <button key={key} type="button" className="pill" aria-pressed={view === key}
+                onClick={() => update({ chart: key === "score" ? null : key })}>{label}</button>
+            ))}
+          </div>
+          {view === "score" ? (
+            <>
+              <p className="sub">Every full 720 round, against the scores that qualify at world events</p>
+              <div className="legend">
+                <span><i className="lg-dot" />National</span>
+                <span><i className="lg-ring" />International</span>
+                <span><i className="lg-line" />Form · mean of the latest 4</span>
+                <span><i className="lg-dash" />World qualifying score</span>
+              </div>
+              <ScoreHistory results={category.results} formLine={stats?.form_line ?? []}
+                worldLines={category.world_lines} filter={filter} best={stats?.best_all ?? null} />
+            </>
+          ) : view === "field" ? (
+            <>
+              <p className="sub">Their score against the best score of everyone else in the same field, shaded where they led or trailed</p>
+              <div className="legend">
+                <span><i className="lg-line" />{data.name}</span>
+                <span><i className="lg-dot" />National</span>
+                <span><i className="lg-ring" />International</span>
+                <span><i className="lg-lead" />Leader · the runner-up when they led</span>
+                <span><i className="lg-t8" />Top-8 average</span>
+                <span><i className="lg-led" />Led</span>
+                <span><i className="lg-behind" />Behind</span>
+              </div>
+              <LeaderLines results={category.results} filter={filter} />
+            </>
+          ) : (
+            <>
+              <p className="sub">{view === "leader"
+                ? "Points from the best other score in the same field; above 0 means they led"
+                : "Points from the mean of the field's top 8 scores; above 0 means ahead of it"}</p>
+              <div className="legend">
+                <span><i className="lg-dot" />National</span>
+                <span><i className="lg-ring" />International</span>
+                <span><i className="lg-zero" />{view === "leader" ? "Leader" : "Top-8 average"}</span>
+                {gapMedian !== null && <span><i className="lg-dash" />Median · last 2 years</span>}
+              </div>
+              <GapHistory results={category.results} filter={filter} measure={view}
+                median={gapMedian} />
+            </>
+          )}
+        </div>
+        <div className="card">
+          <h3>Arrow average<Info id="arrow-average" /></h3>
+          <p className="sub">Where the average arrow lands, by stage</p>
+          <ArrowTarget qual={stats?.qual_arrow_avg?.value ?? null} roundRobin={rr?.arrow_avg?.value ?? null}
+            matches={e?.arrow_avg?.value ?? null} setOnly={e?.set_points_only ?? 0}
+            benchmarks={arrowBench.data?.[category.key] ?? []} />
+        </div>
+      </section>
+
+      {category.age_curve && champions.data?.[category.key] && (
+        <section className="row1">
+          <div className="card">
+            <h3>Age and the champions<Info id="age-curve" /></h3>
+            <AgeChampions name={data.name} eventKey={category.key} age={category.age_curve} champions={champions.data[category.key]} />
+          </div>
+        </section>
+      )}
+
+      <section className="row2 even">
+        <div className="card">
+          <h3>Where they stand<Info id="standing" /></h3>
+          <p className="sub">Their season's best against every archer's season best in the national field</p>
+          {stats?.standing ? (
+            <>
+              <p className="standing-line">
+                <b>{ordinal(stats.standing.seasons[0].rank)}</b> of {stats.standing.seasons[0].of} in {stats.standing.seasons[0].season}
+                {" · "}season best {fmtScore(stats.standing.seasons[0].best)}
+              </p>
+              <StandingChart standing={stats.standing} />
+              {stats.standing.seasons.length > 1 && (
+                <table className="mini">
+                  <tbody>
+                    {stats.standing.seasons.map((s) => (
+                      <tr key={s.season}><td>{s.season}</td><td className="n">{fmtScore(s.best)}</td><td className="n">{ordinal(s.rank)} of {s.of}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </>
+          ) : <p className="empty">No national result for this filter.</p>}
+        </div>
+        <div className="card">
+          <h3>Qualification → finish<Info id="qualification-finish" /></h3>
+          <p className="sub">{conv
+            ? `Finished above their seed in ${conv.better} of ${conv.n}, level in ${conv.same} · median ${fmtGap(conv.median_move)} places`
+            : "Where they qualified against where they finished"}</p>
+          <SeedFinish key={`${category.key}:${filter}`} results={category.results} filter={filter} />
+        </div>
+      </section>
+
+      <section className="row2 even">
+        <div className="card">
+          <h3>Match play<Info id="match-play" /></h3>
+          <p className="sub">Won and lost by round · close means within two set points or three arrow points</p>
+          <MatchPlayCard play={stats?.match_play ?? null} elimination={e} cat={category.key} />
+        </div>
+        <div className="card">
+          <h3>Abroad<Info id="abroad" /></h3>
+          <p className="sub">World Archery events: qualifying, finishes and the record against each nation</p>
+          <AbroadCard abroad={stats?.abroad ?? null} />
+        </div>
+      </section>
+
+      <section className="row1">
+        <div className="card">
+          <h3>Results<Info id="results" /></h3>
+          <p className="sub">Qualification rank → where they finished{filter !== "all" ? "" : ` · ${DASH} means none on record`}</p>
+          <ResultsTable rows={category.results.filter((r) => r.filters.includes(filter))} />
+        </div>
+      </section>
+
+      <section className="row1">
+        <div className="card">
+          <h3>Matches<Info id="results" /></h3>
+          <p className="sub">Every elimination match, newest first · byes are not matches</p>
+          <MatchesTable key={`${category.key}:${filter}`} matches={category.matches ?? []} filter={filter} cat={category.key} />
+        </div>
+      </section>
+    </>
+  );
+}

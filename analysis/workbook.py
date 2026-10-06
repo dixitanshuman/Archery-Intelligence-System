@@ -46,11 +46,11 @@ PLAYER_COLUMNS: tuple[str, ...] = (
     "Event",
     "Compcount",
     "Final Points",
-    "Potential Points",
+    "Peak Points",
     "Form Points",
-    "Average Points",
-    "Average Score",
-    "Potential Score",
+    "Consistency Points",
+    "Consistency Score",
+    "Peak Score",
     "Form Score",
 )
 
@@ -83,11 +83,11 @@ def _player_values(row: AthleteRow) -> list[Any]:
         row.event,
         metrics.competition_count,
         _round(metrics.final_points, _POINT_DP),
-        _round(metrics.potential_points, _POINT_DP),
+        _round(metrics.peak_points, _POINT_DP),
         _round(metrics.form_points, _POINT_DP),
-        _round(metrics.average_points, _POINT_DP),
-        _round(metrics.average, _SCORE_DP),
-        _round(metrics.potential, _SCORE_DP),
+        _round(metrics.consistency_points, _POINT_DP),
+        _round(metrics.consistency, _SCORE_DP),
+        _round(metrics.peak, _SCORE_DP),
         _round(metrics.form, _SCORE_DP),
     ]
 

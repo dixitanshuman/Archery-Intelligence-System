@@ -80,16 +80,20 @@ Each has four sheets:
 | Column | Meaning |
 | --- | --- |
 | `PlayerName`, `AAI ID`, `DOB`, `Age` | Who the archer is |
-| `Category` | `U-18`, `U-21` or `21 or above`, from date of birth |
+| `Category` | `U-18`, `U-21` or `21 or above`, by World Archery's calendar-year rule: it changes on 1 January, not on a birthday. `Age` is the true age today |
 | `Gender`, `State/Unit`, `Event` | Profile details |
 | `Compcount` | How many competitions they have shot at this distance |
 | **`Final Points`** | **The headline 0–100 rating** |
-| `Potential Points` | Rating of their best-4 average |
-| `Form Points` | Rating of their latest-4 average |
-| `Average Points` | Rating of their all-time average |
-| `Potential Score` | Average of their best 4 scores, out of 720 |
-| `Form Score` | Average of their latest 4 scores |
-| `Average Score` | Average of all their scores |
+| `Peak Points` | Rating of their Peak Score |
+| `Form Points` | Rating of their Form Score (blank if there is none) |
+| `Consistency Points` | Rating of their Consistency Score (blank if there is none) |
+| `Consistency Score` | Average of their scores with the highest and lowest 10% dropped (nothing is dropped below 10 scores); blank unless 4 scores are left (3 for under-18) |
+| `Peak Score` | Average of their best 8 scores (6 for under-21, 4 for under-18), out of 720 |
+| `Form Score` | Average of their best scores in the last 12 months - the best 4 (3 for under-18); blank if there are none |
+
+A **blank** cell means the measure could not be worked out - too few scores, or none in
+the last 12 months - and never means a score of zero. `Final Points` is still shown for
+an archer with a blank: it is blended from the measures that do exist.
 | Everything after | One column per competition, newest first. `0` means they did not enter |
 
 ### What the rating means
@@ -99,10 +103,10 @@ The 0–100 scale is anchored to **world-class performance**:
 | Points | Equivalent to |
 | --- | --- |
 | **100** | The best qualification score in the world in that category |
-| **95** | Second in the world |
 | **90** | Third in the world |
+| **75** | Eighth in the world |
 | **50** | The cut for the world's last 32 |
-| **Below 50** | Below world top-32 standard |
+| **Below 50** | Below world top-32 standard; the rating falls to 0 once the score is 50 points under the 50 mark |
 
 So an archer scoring **85 Final Points** is performing close to, but below, world
 top-3 level. An archer at **45** is below the world top-32 cut. Because most domestic
@@ -436,7 +440,7 @@ https://www.worldarchery.sport/competition/<ID>/<slug>/results#!/qualification/<
 ```
 
 where `<CODE>` is `RM`, `RW`, `CM`, `CW`, `RU21M`, `RU18W` and so on. Compare the scores
-of ranks 1, 2, 3 and 32 with the `Qualification Scores` sheet of
+of ranks 1, 3, 8 and 32 with the `Qualification Scores` sheet of
 `Benchmark_Raw_Data.xlsx`.
 
 ---
@@ -528,12 +532,12 @@ where it stopped:
 | **720 round** | A standard qualification: 72 arrows, maximum 720 points |
 | **Qualification** | The ranking round shot before head-to-head elimination |
 | **AAI ID** | Archery Association of India athlete number, `AAI-1234` |
-| **Potential Score** | Average of an archer's best 4 competition scores |
-| **Form Score** | Average of their most recent 4 |
-| **Average Score** | Average of all their scores |
-| **Final Points** | The headline rating: the average of the three point scores |
+| **Peak Score** | Average of an archer's best 8 competition scores (6 for under-21, 4 for under-18) |
+| **Consistency Score** | Average of their scores with the highest and lowest 10% dropped; blank unless 4 scores are left (3 for under-18) |
+| **Form Score** | Average of their best 4 scores in the last 12 months (3 for under-18); blank if there are none |
+| **Final Points** | The headline rating: a weighted blend of the Peak (35%), Consistency (25%) and Form (40%) points, worked out over whichever of the three exist |
 | **Benchmark** | A world-class reference score for one category and measure |
-| **Anchor** | A benchmark score tied to a fixed rating (100, 95, 90 or 50) |
+| **Anchor** | A benchmark score tied to a fixed rating (100, 90, 75 or 50) |
 | **Category** | Age group: `U-18`, `U-21`, `21 or above` |
 | **Event Level** | The age section of a competition: Senior, Junior, Sub Junior |
 | **Master** | The combined workbook holding every extracted result |

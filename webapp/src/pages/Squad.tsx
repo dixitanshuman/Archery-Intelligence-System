@@ -1,0 +1,116 @@
+import { Info } from "../components/Info";
+import { EventBoards } from "../components/EventBoards";
+import { SquadRange } from "../components/SquadRange";
+import { WatchList } from "../components/WatchList";
+import { VbfMark } from "../components/VbfMark";
+import { Link } from "react-router";
+import { useDoc } from "../lib/api";
+import { DASH, fmtDate, fmtScore, ordinal } from "../lib/format";
+import type { SquadDoc } from "../types";
+
+function Finish({ finish, medal }: { finish: number | null; medal: string | null }) {
+  if (medal) return <span className={`md ${medal.toLowerCase()}`}>{medal}</span>;
+  return finish ? <>{ordinal(finish)}</> : <>{DASH}</>;
+}
+
+export function Squad() {
+  const { data, error, loading } = useDoc<SquadDoc>("page", "squad");
+  if (loading) return <div className="loading">Loading the squad…</div>;
+  if (error || !data) return <div className="problem">The squad couldn't be loaded. Try again in a minute.</div>;
+  return (
+    <>
+      <section className="board-head">
+        <h1 className="with-mark"><VbfMark size={56} decorative />VBF squad</h1>
+        <p>{data.roster ?? data.members.length} members, from the VBF profile workbook that Rita Reporter uses, matched on AAI id. Ratings are the BullsAi rating (Final Points).</p>
+        {(data.no_results?.length ?? 0) > 0 && (
+          <p>No results on record yet: {data.no_results!.map((p) => `${p.name} (${p.id})`).join(", ")}.</p>
+        )}
+      </section>
+      {data.watch && (
+        <section className="row1">
+          <div className="card">
+            <h3>Watch-list<Info id="watch" /></h3>
+            <p className="sub">What to look at first · rebuilt with every new competition</p>
+            <WatchList watch={data.watch} />
+          </div>
+        </section>
+      )}
+      {data.events && data.events.length > 0 && (
+        <section className="row1">
+          <div className="card">
+            <h3>The squad by event<Info id="squad" /></h3>
+            <p className="sub">Each event's squad archers by BullsAi rating, best first, against the world levels · rebuilt with every new competition</p>
+            <EventBoards events={data.events} />
+          </div>
+        </section>
+      )}
+      {data.latest && (
+        <section className="row1">
+          <div className="card">
+            <h3>Latest squad competition<Info id="squad" /></h3>
+            <p className="sub">{data.latest.competition} · {fmtDate(data.latest.day)}</p>
+            <div className="table-wrap">
+              <table aria-label="Latest squad competition">
+                <thead><tr><th>Archer</th><th>Category</th><th className="n">Score</th><th>Rank → Finish</th></tr></thead>
+                <tbody>
+                  {data.latest.rows.map((r) => (
+                    <tr key={`${r.id}:${r.category}`}>
+                      <td><Link to={`/archer/${r.id}?cat=${r.category}`}>{r.name}</Link></td>
+                      <td className="muted">{r.label}</td>
+                      <td className="n">{fmtScore(r.score)}{r.rounds > 1 && <span className="calc">avg of {r.rounds}</span>}</td>
+                      <td>{r.rank ? `Q${r.rank}` : DASH} → <Finish finish={r.finish} medal={r.medal} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      )}
+      <section className="row1">
+        <div className="card">
+          <h3>Members<Info id="squad" /></h3>
+          <p className="sub">Each archer's main category is the one they shot most recently; rank is that category's leaderboard rank</p>
+          {data.members.length === 0 ? <p className="empty">No squad member has a result on record.</p> : (
+            <div className="table-wrap">
+              <table aria-label="Squad members">
+                <thead><tr><th>Archer</th><th>Category</th><th className="n">Rating<Info id="rating" /></th><th className="n">Rank</th><th className="n">Form<Info id="rating" /></th><th>Latest result</th></tr></thead>
+                <tbody>
+                  {data.members.map((m) => (
+                    <tr key={m.id}>
+                      <td>
+                        <Link to={`/archer/${m.id}?cat=${m.category}`}>{m.name}</Link>
+                        <div className="dt">{[m.state, m.age !== null ? `age ${m.age}` : null].filter(Boolean).join(" · ") || DASH}</div>
+                      </td>
+                      <td>{m.label}{m.others.length > 0 && <div className="dt">also {m.others.join(", ")}</div>}</td>
+                      <td className="n"><b>{fmtScore(m.rating)}</b>{m.provisional && <div className="dt">provisional</div>}</td>
+                      <td className="n">{m.rank ?? DASH}</td>
+                      <td className="n">{fmtScore(m.form?.score)}{m.form?.points != null && <div className="dt">{fmtScore(m.form.points)} pts</div>}</td>
+                      <td>
+                        {m.latest ? (
+                          <>
+                            <div className="cn">{m.latest.competition}</div>
+                            <div className="dt">{fmtDate(m.latest.day)} · {m.latest.score !== null ? fmtScore(m.latest.score) : "one distance"} · <Finish finish={m.latest.finish} medal={m.latest.medal} /></div>
+                          </>
+                        ) : DASH}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </section>
+      {data.lineup && (
+        <section className="row1">
+          <div className="card range-card">
+            <h3>The squad on the range<Info id="squad-range" /></h3>
+            <p className="sub">Each event's best three on the line, as its team · the rest in reserve · rebuilt with every new competition</p>
+            <SquadRange lineup={data.lineup} />
+          </div>
+        </section>
+      )}
+    </>
+  );
+}

@@ -30,7 +30,7 @@ from pathlib import Path
 from analysis.categories import DISTANCE_GROUPS
 from analysis.pipeline import PerformancePipeline, PipelineOutput
 from analysis.profiles import ProfileIndex
-from analysis.scoring import TAIL_MODELS, TAIL_TO_ZERO, load_benchmark_rows
+from analysis.scoring import TAIL_MODELS, load_benchmark_rows
 from analysis.sources import (
     SOURCE_SPECS,
     CONFIRMED_ALIASES_FILE,
@@ -97,10 +97,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--tail-model",
         choices=TAIL_MODELS,
-        default=TAIL_TO_ZERO,
+        default=None,
         help=(
-            "how points behave below the 50 benchmark: 'to-zero' (default) runs a straight "
-            "line from the 50 anchor to the origin, keeping the sub-benchmark field ranked; "
+            "how points behave below the 50 benchmark; by default the selected rating "
+            "model's own ('floor-below' for v2, 'to-zero' for v1). 'floor-below' reaches "
+            "zero 50 points of score under the 50 anchor; 'to-zero' runs a straight line "
+            "from the 50 anchor to the origin, keeping the sub-benchmark field ranked; "
             "'extend' continues the 50-to-90 gradient and floors at zero"
         ),
     )

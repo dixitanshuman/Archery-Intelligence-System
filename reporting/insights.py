@@ -225,8 +225,8 @@ def _rule_versus_form(entry: EntryAnalysis) -> Insight | None:
         ),
         evidence=(
             f"{_fmt(entry.current_score)} against a Form Score of "
-            f"{_fmt(comparison.reference)}, the mean of the athlete's four most "
-            "recent qualification results."
+            f"{_fmt(comparison.reference)}, the mean of the athlete's qualification "
+            f"results ({_form_rule(entry.category)})."
         ),
         reason=(
             "Form is the shortest-horizon measure in the model, so a gap against "
@@ -235,10 +235,11 @@ def _rule_versus_form(entry: EntryAnalysis) -> Insight | None:
     )
 
 
-# A "form below potential" observation was removed from every report.
+# A "form below peak" observation was removed from every report.
 #
-# Form is the mean of the athlete's latest four *prior* competitions and
-# Potential the mean of their best four *prior* competitions. Both are computed
+# Form is the mean of the athlete's best few *prior* scores of the last twelve
+# months (the latest four before v2) and Peak the mean of their best *prior*
+# scores (four for everyone before v2, now by age category). Both are computed
 # from history with this competition excluded, so comparing them to each other
 # describes only what the archer did before turning up - it says nothing about
 # the result being reported on, and in a competition report that is noise
@@ -246,11 +247,18 @@ def _rule_versus_form(entry: EntryAnalysis) -> Insight | None:
 # currently at their peak satisfies it.
 #
 # The comparisons that *do* relate the two measures to this competition are kept:
-# "vs form" and "vs potential" both measure the current score against them.
+# "vs form" and "vs peak" both measure the current score against them.
+
+
+def _form_rule(category: str | None) -> str:
+    """Form's rule as the model states it (imported late: charts imports metrics)."""
+    from reporting import charts
+
+    return charts.form_rule(category)
 
 
 def _rule_below_average(entry: EntryAnalysis) -> Insight | None:
-    comparison = entry.average_comparison
+    comparison = entry.consistency_comparison
     if not comparison or not comparison.available:
         return None
     difference = comparison.difference or 0.0
@@ -259,9 +267,9 @@ def _rule_below_average(entry: EntryAnalysis) -> Insight | None:
     return Insight(
         code="below-average",
         tone=Tone.NEGATIVE,
-        observation="Result is significantly below the athlete's historical average.",
+        observation="Result is significantly below the athlete's Consistency score.",
         evidence=(
-            f"{_fmt(entry.current_score)} against a career average of "
+            f"{_fmt(entry.current_score)} against a Consistency score of "
             f"{_fmt(comparison.reference)} over {comparison.sample} competition(s): "
             f"{_signed(difference)} points."
         ),
@@ -406,7 +414,7 @@ def _rule_thin_history(entry: EntryAnalysis) -> Insight | None:
             f"record; the trend fit needs {rules.TREND_MIN_COMPETITIONS}."
         ),
         reason=(
-            "Potential, Form and Average all fall back to the scores available, so "
+            "Peak, Form and Consistency all fall back to the scores available, so "
             "with this few results they largely restate the same number. More "
             "competition exposure is needed before the rating carries weight."
         ),
@@ -462,7 +470,7 @@ def insights_for(entry: EntryAnalysis, limit: int = 6) -> list[Insight]:
                 evidence=(
                     f"{_fmt(entry.current_score)} is within "
                     f"{rules.MATERIAL_SCORE_DIFFERENCE:.0f} points of every reference "
-                    "measure: one-year average, form, and career average."
+                    "measure: one-year average, form, and Consistency score."
                 ),
                 reason=(
                     "No comparison cleared the materiality threshold, which is "
@@ -539,12 +547,12 @@ def recommendations_for(entries: Sequence[EntryAnalysis]) -> list[Recommendation
         return None
 
     def needs_attention(entry: EntryAnalysis) -> str | None:
-        comparison = entry.average_comparison
+        comparison = entry.consistency_comparison
         declining = entry.trend and entry.trend.verdict == rules.TREND_DECLINING
         if comparison and comparison.available:
             difference = comparison.difference or 0.0
             if difference <= -rules.STRONG_SCORE_DIFFERENCE:
-                return f"{_signed(difference)} points against career average {_fmt(comparison.reference)}"
+                return f"{_signed(difference)} points against Consistency score {_fmt(comparison.reference)}"
         if declining and entry.trend:
             return f"declining trend, {_signed(entry.trend.slope_per_year, 1)} points/year"
         return None
@@ -622,9 +630,9 @@ def recommendations_for(entries: Sequence[EntryAnalysis]) -> list[Recommendation
             "the world top-32 standard without yet meeting it.",
             approaching_benchmark,
         ),
-        # "Form below potential" was removed as a coaching group: on this squad it
-        # fires for most archers, because Potential is the mean of the best four
-        # rounds and Form the mean of the latest four, so any archer not currently
+        # "Form below peak" was removed as a coaching group: on this squad it
+        # fires for most archers, because Peak is the mean of the best rounds
+        # and Form the mean of recent ones, so any archer not currently
         # at their peak qualifies. It said nothing that separated anyone. The
         # measure itself is still reported per athlete, where the size of the gap
         # carries the meaning.

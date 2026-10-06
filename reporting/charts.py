@@ -389,7 +389,7 @@ def timeline_chart(entry: EntryAnalysis) -> str:
 
 
 # ---------------------------------------------------------------------------
-# 2. Current vs Potential vs Form vs Average
+# 2. Current vs Peak vs Form vs Consistency
 # ---------------------------------------------------------------------------
 
 
@@ -401,9 +401,9 @@ def measures_chart(entry: EntryAnalysis) -> str:
 
     bars: list[tuple[str, float | None, str]] = [
         ("Current", entry.current_score, PALETTE.CURRENT),
-        ("Potential", metrics.potential, PALETTE.HISTORY),
+        ("Peak", metrics.peak, PALETTE.HISTORY),
         ("Form", metrics.form, PALETTE.HISTORY),
-        ("Average", metrics.average, PALETTE.HISTORY),
+        ("Consistency", metrics.consistency, PALETTE.HISTORY),
     ]
     present = [(label, value, colour) for label, value, colour in bars if value is not None]
     if not present:
@@ -458,8 +458,9 @@ def measures_chart(entry: EntryAnalysis) -> str:
         _text(
             plot_left,
             height - 6,
-            f"Potential = best {rules_best()} · Form = latest {rules_latest()} · "
-            f"Average = all {entry.competition_count} prior result(s)",
+            f"Peak = best {rules_best(entry.category)} · "
+            f"Form = {form_rule(entry.category)} · "
+            f"Consistency = {consistency_caption(entry.category, entry.competition_count)}",
             size=8.6,
             fill=PALETTE.MUTED,
         )
@@ -467,16 +468,169 @@ def measures_chart(entry: EntryAnalysis) -> str:
     return _svg("".join(parts), height=height + 12)
 
 
-def rules_best() -> int:
-    from analysis.scoring import BEST_N
+def rules_best(category: str | None = None) -> int:
+    """How many of the best scores Peak averages, for *category* (senior if none)."""
+    from analysis.scoring import current_model
 
-    return BEST_N
+    return current_model().peak_for(category)
 
 
-def rules_latest() -> int:
-    from analysis.scoring import LATEST_N
+def rules_latest(category: str | None = None) -> int:
+    """How many scores Form averages, for *category* (senior if none)."""
+    from analysis.scoring import current_model
 
-    return LATEST_N
+    return current_model().form_for(category)
+
+
+def _form_kind_and_window() -> tuple[str, str]:
+    """Form's selection ("best" or "latest") and its window wording, from the model.
+
+    v2 takes the best scores of a rolling window; v1 took the latest with no
+    window. Reading both from the model keeps the prose true under either.
+    """
+    from analysis.scoring import current_model
+
+    model = current_model()
+    days = model.form_window_days
+    if days is None:
+        return model.form_selects, ""
+    return model.form_selects, f" in the last {_window_span(days)}"
+
+
+def _window_span(days: int) -> str:
+    """A window length as prose: 365 days is "12 months"."""
+    months = round(days / 30.44)
+    return f"{months} months" if abs(days - months * 30.44) < 6 else f"{days} days"
+
+
+def form_absent_note() -> str:
+    """Why Form is blank, for its tile: nothing inside the window, or no history."""
+    from analysis.scoring import current_model
+
+    days = current_model().form_window_days
+    if days is None:
+        return "no prior results"
+    return f"no result in {_window_span(days)}"
+
+
+def form_rule(category: str | None = None) -> str:
+    """Form's rule for one athlete, e.g. ``best 4 in the last 12 months``."""
+    kind, window = _form_kind_and_window()
+    return f"{kind} {rules_latest(category)}{window}"
+
+
+def form_rule_by_category() -> str:
+    """Form's rule for a mixed squad, e.g. ``best 4 for a senior ... in the last 12 months``.
+
+    Wording follows the model, like :func:`rule_by_category`, so the page states
+    what the arithmetic does.
+    """
+    kind, window = _form_kind_and_window()
+    return f"{kind} {rule_by_category('form')}{window}"
+
+
+def _by_category(pick) -> str:
+    """*pick* (category -> int) as prose, joining categories that share a value.
+
+    ``8 for a senior, 6 for under-21, 4 for under-18``; one bare number when the
+    same value applies to everybody.
+    """
+    from analysis.categories import SENIOR_CATEGORY, U18, U21
+
+    names = ((SENIOR_CATEGORY, "a senior"), (U21, "under-21"), (U18, "under-18"))
+
+    grouped: list[tuple[int, list[str]]] = []
+    for category, name in names:
+        n = pick(category)
+        if grouped and grouped[-1][0] == n:
+            grouped[-1][1].append(name)
+        else:
+            grouped.append((n, [name]))
+    if len(grouped) == 1:
+        return str(grouped[0][0])
+    return ", ".join(f"{n} for {' and '.join(who)}" for n, who in grouped)
+
+
+def rule_by_category(measure: str) -> str:
+    """How many scores *measure* ("peak" or "form") takes, category by category.
+
+    For a page that covers a mixed squad, where no single number is right. Built
+    from the selected model so the prose cannot drift from the arithmetic, e.g.
+    ``8 for a senior, 6 for under-21, 4 for under-18``. Categories that share a
+    count are joined.
+    """
+    from analysis.scoring import current_model
+
+    model = current_model()
+    return _by_category(model.peak_for if measure == "peak" else model.form_for)
+
+
+def consistency_minimum(category: str | None = None) -> int:
+    """The fewest scores at which Consistency is reported, for *category*.
+
+    Found by asking the model rather than assuming the trim removes nothing at
+    small counts, so it stays right for any trim fraction.
+    """
+    from analysis.scoring import current_model
+
+    model = current_model()
+    need = model.min_kept_for(category)
+    n = max(need, 1)
+    while n - 2 * int(n * model.trim_fraction) < need:
+        n += 1
+    return n
+
+
+def _consistency_trim_text() -> str:
+    """The trim as prose, or empty when Consistency uses every score."""
+    from analysis.scoring import current_model
+
+    fraction = current_model().trim_fraction
+    if fraction <= 0:
+        return ""
+    return f"{fraction * 100:g}%"
+
+
+def consistency_rule(category: str | None = None) -> str:
+    """Consistency's rule for one athlete, as a phrase to follow "mean of".
+
+    v2: ``the scores left after the highest and lowest 10% are dropped, and not
+    reported below 4 scores``. v1: ``every score``. Read from the model so the
+    prose follows the arithmetic under either.
+    """
+    trim = _consistency_trim_text()
+    base = (
+        f"the scores left after the highest and lowest {trim} are dropped"
+        if trim
+        else "every score"
+    )
+    need = consistency_minimum(category)
+    return base if need <= 1 else f"{base}, and not reported below {need} scores"
+
+
+def consistency_rule_by_category() -> str:
+    """Consistency's rule for a mixed squad, as a phrase to follow "mean of"."""
+    trim = _consistency_trim_text()
+    base = (
+        f"the scores left after the highest and lowest {trim} are dropped"
+        if trim
+        else "every score"
+    )
+    need = _by_category(consistency_minimum)
+    if need == "1":
+        return base
+    if need.isdigit():
+        return f"{base}, and not reported below {need} scores"
+    return f"{base}, and not reported without enough scores: {need}"
+
+
+def consistency_caption(category: str | None, prior_count: int) -> str:
+    """The short chart caption for Consistency (short, so the caption line fits)."""
+    trim = _consistency_trim_text()
+    if not trim:
+        return f"all {prior_count} prior result(s)"
+    need = consistency_minimum(category)
+    return f"mean without the highest and lowest {trim}, blank below {need}"
 
 
 # ---------------------------------------------------------------------------
@@ -721,14 +875,14 @@ def distribution_chart(entry: EntryAnalysis) -> str:
 
     consistency = entry.consistency
     metrics = entry.metrics
-    if metrics and metrics.average is not None:
-        x = _scale(metrics.average, low, high, plot_left, plot_right)
+    if metrics and metrics.consistency is not None:
+        x = _scale(metrics.consistency, low, high, plot_left, plot_right)
         parts.append(
             f'<line x1="{x:.1f}" y1="{axis_y - 74}" x2="{x:.1f}" y2="{axis_y + 6}" '
             f'stroke="{PALETTE.BENCHMARK}" stroke-width="2"/>'
         )
         parts.append(
-            _text(x, axis_y - 80, f"mean {metrics.average:.0f}", size=9, fill=PALETTE.SECONDARY, anchor="middle")
+            _text(x, axis_y - 80, f"mean {metrics.consistency:.0f}", size=9, fill=PALETTE.SECONDARY, anchor="middle")
         )
 
     x = _scale(entry.current_score, low, high, plot_left, plot_right)
@@ -751,7 +905,7 @@ def distribution_chart(entry: EntryAnalysis) -> str:
         _legend(
             [
                 (_KEY_BAR, PALETTE.HISTORY, "Previous results in that score band"),
-                (_KEY_LINE, PALETTE.BENCHMARK, "Career mean"),
+                (_KEY_LINE, PALETTE.BENCHMARK, "Consistency score"),
                 (_KEY_LINE, PALETTE.CURRENT, "This competition"),
             ],
             plot_left,

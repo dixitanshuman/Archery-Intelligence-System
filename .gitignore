@@ -32,6 +32,9 @@ Downloads/
 # copied PDFs. Regenerate it, do not commit it.
 Verify/
 
+# Videos/ holds the BullsAi teaser and trailer renders (one master is ~460 MB). Keep them out of git.
+Videos/
+
 # Framework state
 .*.lock
 .*.tmp
@@ -60,3 +63,13 @@ desktop.ini
 
 # OAuth client secret and cached token - never committed
 credentials/
+
+# Brainstorm mockups from the visual companion
+.superpowers/
+
+# Archer portraits are personal images: served by the site, kept out of git.
+webapp/public/photos/*
+!webapp/public/photos/.gitkeep
+# Team portraits likewise.
+webapp/public/team/*
+!webapp/public/team/.gitkeep
