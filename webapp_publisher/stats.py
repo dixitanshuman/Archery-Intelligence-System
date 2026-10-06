@@ -70,6 +70,32 @@ def form_line(counted: Sequence[Round]) -> list[dict]:
             for i in range(RECENT_N - 1, len(counted))]
 
 
+
+def h2h_arrow_average(matches: Iterable[Match], rr: Iterable[RoundRobinMatch],
+                      *, today: date, bow: str | None) -> dict | None:
+    """The arrow average over the trailing 365 days across head-to-head shooting only: each
+    round-robin match with a score and arrows, and, for compound only, each elimination match with
+    points and arrows. Qualification never counts, which is what separates this from
+    `arrow_average`. Points and arrows are summed and divided once, so a 15-arrow match and a
+    2-arrow shoot-off weigh what they actually were.
+
+    Elimination is gated on the bow for the same reason `arrow_average` gates it: recurve
+    elimination is set play, so the arrow figures a source may carry for it are not comparable with
+    a compound match's. The consequence is that a recurve archer's figure comes from round robin
+    alone, and most have none at all -- the leaderboard hides the column on recurve boards for
+    exactly that reason. None when no arrow qualifies."""
+    start = today - timedelta(days=ARROW_AVERAGE_DAYS)
+    elim = ([m for m in matches if m.day > start and not m.walkover and m.points is not None and m.arrows]
+            if bow == ELIMINATION_ARROW_BOW else [])
+    robin = [m for m in rr if m.day > start and m.score is not None and m.arrows]
+    arrows = sum(m.arrows for m in elim) + sum(m.arrows for m in robin)
+    if not arrows:
+        return None
+    points = sum(m.points for m in elim) + sum(m.score for m in robin)
+    return {"value": round(points / arrows, 2), "arrows": arrows,
+            "elimination_matches": len(elim), "round_robin_matches": len(robin)}
+
+
 def elimination(matches: Iterable[Match]) -> dict | None:
     played = [m for m in matches if not m.walkover]
     if not played:
@@ -289,6 +315,7 @@ def headline(rounds: Iterable[Round], matches: Iterable[Match],
         "qual_arrow_avg": ({"value": round(fmean(r.score for r in last_year) / QUAL_ARROWS, 2),
                             "rounds": len(last_year)} if last_year else None),
         "arrow_avg_12m": arrow_average(rounds, matches, rr, today=today, bow=bow),
+        "h2h_arrow_avg": h2h_arrow_average(matches, rr, today=today, bow=bow),
         "elimination": elimination(matches),
         "round_robin": round_robin(rr),
         "match_record": match_record(matches, rr),

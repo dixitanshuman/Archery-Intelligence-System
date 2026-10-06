@@ -5,8 +5,8 @@ from __future__ import annotations
 from datetime import date
 
 from webapp_publisher.facts import Match, Round, RoundRobinMatch
-from webapp_publisher.stats import (abroad, arrow_average, by_filter, consistency, conversion, headline, match_play, match_record,
-                                    trend, window_start, yearly)
+from webapp_publisher.stats import (abroad, arrow_average, by_filter, consistency, conversion, h2h_arrow_average, headline,
+                                    match_play, match_record, trend, window_start, yearly)
 
 TODAY = date(2026, 9, 23)
 NRT = ("all", "national", "nrt")
@@ -368,3 +368,49 @@ def test_headline_trend_is_windowed_to_the_ratings_two_years():
     six = [rnd(d, s) for d, s in SIX]
     old = rnd("2020-01-10", 600.0)
     assert headline([old] + six, [], [], today=TODAY)["trend"] == trend(six)
+
+
+# ---------------------------------------------------------------- the head-to-head arrow average
+
+def test_h2h_arrow_average_counts_matches_only_and_never_qualification():
+    # 147 + 144 points over 15 + 15 arrows is 9.70. The two qualification rounds in MIXED are ignored.
+    block = h2h_arrow_average(MIXED["matches"], MIXED["rr"], today=TODAY, bow="compound")
+    assert block["value"] == 9.70 and block["arrows"] == 30
+    assert (block["elimination_matches"], block["round_robin_matches"]) == (1, 1)
+    # the same matches through arrow_average, with the rounds, give a different figure
+    assert arrow_average(**MIXED, today=TODAY, bow="compound")["value"] == 9.33
+
+
+def test_h2h_arrow_average_sums_before_dividing():
+    # 150 over 15 and 18 over 2: 168 points over 17 arrows is 9.88, not the 9.5 the two averages would mean.
+    block = h2h_arrow_average([shot("2026-06-01", 150.0, 15), shot("2026-06-02", 18.0, 2)], [], today=TODAY, bow="compound")
+    assert block == {"value": 9.88, "arrows": 17, "elimination_matches": 2, "round_robin_matches": 0}
+
+
+def test_h2h_arrow_average_leaves_recurve_elimination_out_as_the_arrow_average_does():
+    """Recurve elimination is set play, so its arrow figures are not comparable; the existing
+    arrow_average excludes them and this follows that judgment rather than inventing a second one."""
+    recurve = h2h_arrow_average(MIXED["matches"], MIXED["rr"], today=TODAY, bow="recurve")
+    assert recurve == {"value": 9.6, "arrows": 15, "elimination_matches": 0, "round_robin_matches": 1}
+    assert h2h_arrow_average(MIXED["matches"], [], today=TODAY, bow="recurve") is None
+
+
+def test_h2h_arrow_average_looks_back_365_days():
+    old = h2h_arrow_average([shot("2025-09-01", 150.0, 15)], [robin("2025-09-01", 150, 15)], today=TODAY, bow="compound")
+    assert old is None
+    edge = h2h_arrow_average([shot("2025-09-24", 144.0, 15)], [], today=TODAY, bow="compound")
+    assert edge["value"] == 9.6
+
+
+def test_h2h_arrow_average_ignores_what_cannot_count():
+    junk = h2h_arrow_average(
+        [shot("2026-05-03", None, None), shot("2026-05-04", 150.0, 15, walkover=True), shot("2026-05-05", 150.0, 0)],
+        [robin("2026-05-06", None, None)], today=TODAY, bow="compound")
+    assert junk is None       # set points only, a walkover, and no arrows
+
+
+def test_the_headline_carries_the_h2h_average_per_filter():
+    blocks = by_filter(MIXED["rounds"], MIXED["matches"], MIXED["rr"], today=TODAY,
+                       filters=["all", "nrt", "world_cup"], bow="compound")
+    assert blocks["all"]["h2h_arrow_avg"]["value"] == 9.70
+    assert blocks["world_cup"]["h2h_arrow_avg"] is None      # no match carries that filter

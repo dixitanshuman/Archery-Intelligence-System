@@ -39,21 +39,31 @@ def _points(rating: dict, part: str):
     return (rating.get(part) or {}).get("points")
 
 
+def _score(rating: dict, part: str):
+    """The score a rating part's points were drawn from: the mean of the best rounds for Peak, and
+    the equivalent for Consistency and Form. The board shows both, so a reader can see that 674.1
+    is what earned 98.6 points against the world benchmark."""
+    return (rating.get(part) or {}).get("score")
+
+
 def leaderboard_row(doc: dict, category: dict, value: str) -> dict:
     stats = category["stats"][value]
     rating = category["rating"]
     return {
         "id": doc["aai_id"], "name": doc["name"], "state": doc["state"], "age": doc["age"],
         "vbf": doc["vbf"], "prov_id": doc["provisional_id"],
-        "rating": rating["final_points"], "competitions": rating["competitions"],
-        "provisional": rating["provisional"], "rank": None,
+        "rating": rating["final_points"], "provisional": rating["provisional"], "rank": None,
         "peak": _points(rating, "peak"), "consistency": _points(rating, "consistency"),
         "form": _points(rating, "form"),
-        "best_12m": _value(stats["best_12m"], "score"),
-        "recent_avg": _value(stats["recent_avg"], "value"),
+        "peak_score": _score(rating, "peak"), "consistency_score": _score(rating, "consistency"),
+        "form_score": _score(rating, "form"),
         "medals": doc["medals"],
+        # Head to head: the win percentage already counts elimination and round robin together, and
+        # the arrow average beside it now counts the same two and never qualification.
         "win_pct": _value(stats["match_record"], "win_pct"),
-        "arrow_avg": _value(stats["arrow_avg_12m"], "value"),
+        "h2h_arrow_avg": _value(stats["h2h_arrow_avg"], "value"),
+        # Qualification: its own arrow average, and the gap to the field's leader.
+        "qual_arrow_avg": _value(stats["qual_arrow_avg"], "value"),
         "gap": _value(stats["gap"], "leader"),
     }
 

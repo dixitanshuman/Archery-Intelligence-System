@@ -1,35 +1,57 @@
 import { VbfMark } from "../components/VbfMark";
 import { Link, useSearchParams } from "react-router";
-import { FilterBar } from "../components/FilterBar";
 import { Info } from "../components/Info";
 import { useDoc } from "../lib/api";
 import { DASH, fmtArrow, fmtWhole } from "../lib/format";
 import type { MethodId } from "../lib/method";
 import type { LeaderIndex, LeaderRow, Leaderboard } from "../types";
 
-type SortKey = "rank" | "name" | "age" | "rating" | "peak" | "consistency" | "form" | "best_12m" | "recent_avg" | "competitions" | "win_pct" | "arrow_avg" | "gap";
-const COLUMNS: { key: SortKey; label: string; short?: string; title?: string; info?: MethodId }[] = [
+type SortKey = "rank" | "name" | "age" | "rating" | "peak" | "consistency" | "form"
+  | "peak_score" | "consistency_score" | "form_score" | "win_pct" | "h2h_arrow_avg" | "qual_arrow_avg" | "gap";
+/** The headings above the columns. A column with no group sits under a blank cell. */
+type Group = "rating" | "scores" | "h2h" | "qual";
+const GROUP_LABEL: Record<Group, string> = {
+  rating: "Rating", scores: "Scores", h2h: "H2H", qual: "Qualification",
+};
+type Column = {
+  /** `label` is what the heading shows. `aria` is what a screen reader hears when the two differ,
+   *  which is how "Cons." keeps its full name without costing the width "Consistency" does. */
+  key: SortKey; label: string; aria?: string; title?: string; info?: MethodId; group?: Group;
+  /** Shown only on the compound boards: recurve elimination is set play, so there is no arrow figure to average. */
+  compoundOnly?: boolean;
+};
+const COLUMNS: Column[] = [
   { key: "rank", label: "Rank" },
   { key: "name", label: "Archer" },
   { key: "age", label: "Age", info: "ages" },
-  { key: "rating", label: "Rating", title: "Final Points: the BullsAi rating, which ignores the competition filter", info: "rating" },
-  { key: "peak", label: "Peak", title: "Peak points of the rating: their best scores against the world benchmark", info: "rating" },
-  { key: "consistency", label: "Consistency", short: "Cons.", title: "Consistency points of the rating: how their typical scores compare with the world benchmark; blank with too few rounds", info: "rating" },
-  { key: "form", label: "Form", title: "Form points of the rating: how their recent scores compare with the world benchmark", info: "rating" },
-  { key: "best_12m", label: "Best · 12 mo", info: "best" },
-  { key: "recent_avg", label: "Recent avg", title: "Mean of the latest 4 rounds", info: "recent-average" },
-  { key: "competitions", label: "Rated comps", title: "Competitions in the rating's 2-year window", info: "provisional" },
-  { key: "win_pct", label: "Win %", title: "Elimination and round-robin matches together; a percentage from 6 matches", info: "leaderboards" },
-  { key: "arrow_avg", label: "Arrow avg", title: "Arrow average, last 12 months: qualification and round robin, with elimination for compound", info: "arrow-average" },
-  { key: "gap", label: "Gap to leader", title: "Median gap to the field's leader, last 2 years", info: "gap-to-leader" },
+  { key: "rating", label: "Overall", title: "Final Points: the BullsAi rating", info: "rating", group: "rating" },
+  { key: "peak", label: "Peak", title: "Peak points: their best scores against the world benchmark", info: "rating", group: "rating" },
+  { key: "consistency", label: "Cons.", aria: "Consistency", title: "Consistency points: how their typical scores compare with the world benchmark; blank with too few rounds", info: "rating", group: "rating" },
+  { key: "form", label: "Form", title: "Form points: how their recent scores compare with the world benchmark", info: "rating", group: "rating" },
+  { key: "peak_score", label: "Peak", title: "The score behind the Peak points: the mean of their best rounds, 8 for a senior, 6 at under-21, 4 at under-18", info: "rating", group: "scores" },
+  { key: "consistency_score", label: "Cons.", aria: "Consistency", title: "The score behind the Consistency points", info: "rating", group: "scores" },
+  { key: "form_score", label: "Form", title: "The score behind the Form points", info: "rating", group: "scores" },
+  { key: "win_pct", label: "Win %", title: "Elimination and round-robin matches together; a percentage from 6 matches", info: "leaderboards", group: "h2h" },
+  { key: "h2h_arrow_avg", label: "Arrow avg", title: "Arrow average over elimination and round robin, last 12 months. Compound only: recurve elimination is set play, so there are no arrows to average", info: "arrow-average", group: "h2h", compoundOnly: true },
+  { key: "qual_arrow_avg", label: "Arrow avg", title: "Arrow average over qualification rounds, last 12 months", info: "arrow-average", group: "qual" },
+  { key: "gap", label: "Gap to leader", title: "Median gap to the field's leader, last 2 years", info: "gap-to-leader", group: "qual" },
 ];
+/** Compound boards carry an elimination arrow average; recurve boards do not. */
+export const isCompound = (category: string): boolean => category.startsWith("C");
+export const columnsFor = (category: string): Column[] =>
+  COLUMNS.filter((c) => !c.compoundOnly || isCompound(category));
 const ASCENDING = new Set<SortKey>(["rank", "name", "age"]);
 /** Headings of more than one word may wrap, so the board fits a laptop screen without squeezing the names. */
-const WRAPS = new Set<SortKey>(["best_12m", "recent_avg", "competitions", "arrow_avg", "gap"]);
+const WRAPS = new Set<SortKey>(["h2h_arrow_avg", "qual_arrow_avg", "gap"]);
 /** The order columns drop out as the screen narrows (see "table.board .hide-n" in app.css, which holds the widths):
- *  1 goes first. A hidden column is not shown at all, never clipped. Rank, Archer, Rating, Peak, Consistency and Form never drop. */
+ *  1 goes first. A hidden column is not shown at all, never clipped. Rank, Archer, Overall, Peak, Cons. and Form
+ *  never drop.
+ *
+ *  The H2H arrow average goes early, with tier 4: it exists only on the compound boards, and keeping both arrow
+ *  averages to the narrowest widths left a phone carrying two columns of the same heading. */
 const DROPS: Partial<Record<SortKey | "medals", number>> = {
-  medals: 1, gap: 2, competitions: 3, recent_avg: 4, age: 5, best_12m: 6, arrow_avg: 7, win_pct: 8,
+  medals: 1, gap: 2, form_score: 3, h2h_arrow_avg: 4, consistency_score: 5, age: 6, peak_score: 6,
+  qual_arrow_avg: 7, win_pct: 8,
 };
 const hide = (key: SortKey | "medals") => (DROPS[key] ? ` hide-${DROPS[key]}` : "");
 const AGES = [["all", "All ages"], ["u21", "Under 21"], ["u18", "Under 18"], ["21plus", "21 and over"]] as const;
@@ -83,11 +105,12 @@ function Row({ r, cat, filter }: { r: LeaderRow; cat: string; filter: string }) 
       <td className="n">{fmtWhole(r.peak)}</td>
       <td className="n">{fmtWhole(r.consistency)}</td>
       <td className="n">{fmtWhole(r.form)}</td>
-      <td className={"n" + hide("best_12m")}>{fmtWhole(r.best_12m)}</td>
-      <td className={"n" + hide("recent_avg")}>{fmtWhole(r.recent_avg)}</td>
-      <td className={"n" + hide("competitions")}>{r.competitions}</td>
+      <td className={"n" + hide("peak_score")}>{fmtWhole(r.peak_score)}</td>
+      <td className={"n" + hide("consistency_score")}>{fmtWhole(r.consistency_score)}</td>
+      <td className={"n" + hide("form_score")}>{fmtWhole(r.form_score)}</td>
       <td className={"n" + hide("win_pct")}>{fmtWhole(r.win_pct)}{r.win_pct !== null ? "%" : ""}</td>
-      <td className={"n" + hide("arrow_avg")}>{fmtArrow(r.arrow_avg)}</td>
+      {isCompound(cat) && <td className={"n" + hide("h2h_arrow_avg")}>{fmtArrow(r.h2h_arrow_avg)}</td>}
+      <td className={"n" + hide("qual_arrow_avg")}>{fmtArrow(r.qual_arrow_avg)}</td>
       <td className={"n" + hide("gap")}>{fmtWhole(r.gap, true)}</td>
       <td className={"n" + hide("medals")} title="National medals: gold · silver · bronze">
         {r.medals.gold}<span className="vh"> gold</span> · {r.medals.silver}<span className="vh"> silver</span> · {r.medals.bronze}<span className="vh"> bronze</span>
@@ -96,24 +119,47 @@ function Row({ r, cat, filter }: { r: LeaderRow; cat: string; filter: string }) 
   );
 }
 
+/** The group heading row: one cell per run of columns sharing a group, plus a blank for each that has none. */
+export function groupRuns(cols: Column[]): { label: string | null; span: number; hide: string }[] {
+  const runs: { label: string | null; span: number; tiers: (number | undefined)[] }[] = [];
+  for (const c of cols) {
+    const last = runs[runs.length - 1];
+    const label = c.group ? GROUP_LABEL[c.group] : null;
+    if (last && last.label === label && label !== null) { last.span += 1; last.tiers.push(DROPS[c.key]); }
+    else runs.push({ label, span: 1, tiers: [DROPS[c.key]] });
+  }
+  // A heading must vanish with the last of its columns, or it would stand as a phantom column once
+  // they have all dropped. It never vanishes while any column under it never drops.
+  return runs.map(({ label, span, tiers }) => ({
+    label, span,
+    hide: tiers.some((t) => t === undefined) ? "" : ` hide-${Math.max(...(tiers as number[]))}`,
+  }));
+}
+
 function BoardTable({ rows, cat, filter, sort, onSort, label }: {
   rows: LeaderRow[]; cat: string; filter: string; sort: SortKey; onSort: (key: SortKey) => void; label: string;
 }) {
   if (rows.length === 0) return <p className="empty">No archer matches these filters.</p>;
+  const cols = columnsFor(cat);
+  const runs = [...groupRuns(cols), { label: null, span: 1, hide: hide("medals") }];
   return (
     <div className="table-wrap">
       <table className="board" aria-label={label}>
         <thead>
+          <tr className="groups">
+            {runs.map((g, i) => (
+              <th key={i} className={(g.label ? "g" : "") + g.hide} colSpan={g.span} scope="colgroup">{g.label}</th>
+            ))}
+          </tr>
           <tr>
-            {COLUMNS.map((c) => (
+            {cols.map((c) => (
               <th key={c.key} className={(c.key === "name" ? "nm" : WRAPS.has(c.key) ? "n wrap" : "n") + hide(c.key)} title={c.title}
+                data-col={c.key}
                 aria-sort={sort === c.key ? (ASCENDING.has(c.key) ? "ascending" : "descending") : "none"}>
-                <button type="button" className="sort" aria-label={c.short ? c.label : undefined} onClick={() => onSort(c.key)}>
-                  {c.short ? <><span className="full">{c.label}</span><span className="short" aria-hidden="true">{c.short}</span></> : c.label}
-                </button>{c.info && <Info id={c.info} />}
+                <button type="button" className="sort" aria-label={c.aria} onClick={() => onSort(c.key)}>{c.label}</button>{c.info && <Info id={c.info} />}
               </th>
             ))}
-            <th className={"n" + hide("medals")} title="National medals: gold · silver · bronze">Medals<Info id="medals" /></th>
+            <th className={"n" + hide("medals")} data-col="medals" title="National medals: gold · silver · bronze">Medals<Info id="medals" /></th>
           </tr>
         </thead>
         <tbody>{rows.map((r) => <Row key={r.id} r={r} cat={cat} filter={filter} />)}</tbody>
@@ -127,8 +173,9 @@ export function Leaderboards() {
   const index = useDoc<LeaderIndex>("leaderboard", "index");
   const cats = index.data?.categories ?? [];
   const cat = cats.find((c) => c.key === params.get("cat")) ?? cats[0];
-  const requested = params.get("filter") ?? "all";
-  const filter = cat && cat.filters.includes(requested) ? requested : "all";
+  // The competition filter was taken off this page on 2026-10-06. The publisher still writes a board
+  // per filter value and other pages still read them; the leaderboard simply always shows the whole field.
+  const filter = "all";
   const board = useDoc<Leaderboard>("leaderboard", cat?.key, filter);
   const age = AGES.find(([k]) => k === params.get("age"))?.[0] ?? "all";
   const rawState = params.get("state") ?? "";
@@ -160,9 +207,9 @@ export function Leaderboards() {
       <section className="board-head">
         <h1>Leaderboards</h1>
         <p>
-          The BullsAi rating (Final Points), not the AAI ranking. The rating, its Peak, Consistency and Form points, its
-          competition count and the ranked or provisional split ignore the competition filter, and medals are national, all
-          categories; every other column follows the filter.<Info id="leaderboards" />
+          The BullsAi rating (Final Points), not the AAI ranking. Overall, Peak, Consistency and Form are the rating's
+          points; the Scores beside them are what earned those points. H2H counts elimination and round-robin matches,
+          Qualification counts ranking rounds, and medals are national, across all categories.<Info id="leaderboards" />
         </p>
       </section>
       <div className="tabs" role="group" aria-label="Categories">
@@ -171,7 +218,6 @@ export function Leaderboards() {
             onClick={() => update({ cat: c.key, filter: null, state: null })}>{c.label}</button>
         ))}
       </div>
-      <FilterBar available={cat.filters} value={filter} onChange={(f) => update({ filter: f === "all" ? null : f })} />
       <div className="filters">
         <label htmlFor="lb-age">Age<Info id="ages" /></label>
         <select id="lb-age" value={age} onChange={(e) => update({ age: e.target.value === "all" ? null : e.target.value })}>

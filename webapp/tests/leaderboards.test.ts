@@ -5,10 +5,10 @@ import type { LeaderRow } from "../src/types";
 function row(overrides: Partial<LeaderRow> = {}): LeaderRow {
   return {
     id: "AAI-1", name: "Archer", state: null, age: null, vbf: false, prov_id: false,
-    rating: 0, competitions: 0, provisional: false, rank: null,
+    rating: 0, provisional: false, rank: null,
     peak: null, consistency: null, form: null,
-    best_12m: null, recent_avg: null, medals: { gold: 0, silver: 0, bronze: 0 },
-    win_pct: null, arrow_avg: null, gap: null,
+    peak_score: null, consistency_score: null, form_score: null, medals: { gold: 0, silver: 0, bronze: 0 },
+    win_pct: null, h2h_arrow_avg: null, qual_arrow_avg: null, gap: null,
     ...overrides,
   };
 }

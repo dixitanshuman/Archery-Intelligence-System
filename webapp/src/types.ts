@@ -165,11 +165,17 @@ export interface SearchEntry { id: string; name: string; state: string | null; c
 export interface SearchIndex { archers: SearchEntry[] }
 export interface LeaderRow {
   id: string; name: string; state: string | null; age: number | null; vbf: boolean; prov_id: boolean;
-  rating: number; competitions: number; provisional: boolean; rank: number | null;
+  rating: number; provisional: boolean; rank: number | null;
   /** The rating's own measures, in points. Any may be null: Consistency needs enough rounds. */
   peak: number | null; consistency: number | null; form: number | null;
-  best_12m: number | null; recent_avg: number | null; medals: { gold: number; silver: number; bronze: number };
-  win_pct: number | null; arrow_avg: number | null; gap: number | null;
+  /** The scores those points were drawn from, shown beside them: 674.1 is what earned 98.6 peak points. */
+  peak_score: number | null; consistency_score: number | null; form_score: number | null;
+  medals: { gold: number; silver: number; bronze: number };
+  /** Head to head: both count elimination and round robin, and never qualification.
+   *  `h2h_arrow_avg` is null for nearly every recurve archer, because recurve elimination is set play. */
+  win_pct: number | null; h2h_arrow_avg: number | null;
+  /** Qualification only. */
+  qual_arrow_avg: number | null; gap: number | null;
 }
 export interface Leaderboard { category: string; label: string; filter: string; ranked: LeaderRow[]; provisional: LeaderRow[]; states: string[] }
 export interface LeaderIndex { categories: { key: string; label: string; filters: string[]; ranked: number; provisional: number }[] }

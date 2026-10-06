@@ -15,10 +15,10 @@ vi.mock("../src/lib/api", () => ({
 export function row(overrides: Partial<LeaderRow> = {}): LeaderRow {
   return {
     id: "AAI-1", name: "Archer", state: "Delhi", age: 25, vbf: false, prov_id: false,
-    rating: 50, competitions: 5, provisional: false, rank: 1,
+    rating: 50, provisional: false, rank: 1,
     peak: null, consistency: null, form: null,
-    best_12m: null, recent_avg: null, medals: { gold: 0, silver: 0, bronze: 0 },
-    win_pct: null, arrow_avg: null, gap: null,
+    peak_score: null, consistency_score: null, form_score: null, medals: { gold: 0, silver: 0, bronze: 0 },
+    win_pct: null, h2h_arrow_avg: null, qual_arrow_avg: null, gap: null,
     ...overrides,
   };
 }
@@ -36,18 +36,32 @@ function render(ranked: LeaderRow[], search = "", provisional: LeaderRow[] = [])
 }
 
 describe("the leaderboard page, item 1: whole numbers on the board, full precision underneath", () => {
-  it("rounds Rating, Best, Recent avg, Win % and Gap to whole numbers, and leaves Arrow avg at 2 decimals", () => {
+  it("rounds Overall, the three scores, Win % and Gap to whole numbers, and leaves Arrow avg at 2 decimals", () => {
     const { head, body } = render([row({
-      rating: 64.5, best_12m: 655.5, recent_avg: 650.4,
-      win_pct: 46.8, arrow_avg: 9.1, gap: -64.5,
+      rating: 64.5, peak: 98.6, peak_score: 655.5, consistency_score: 650.4, form_score: 660.6,
+      win_pct: 46.8, qual_arrow_avg: 9.1, gap: -64.5,
     })]);
-    const at = (label: string) => body[0][head.findIndex((h) => h.startsWith(label))];
-    expect(at("Rating")).toBe("65");
-    expect(at("Best")).toBe("656");
-    expect(at("Recent avg")).toBe("650");
-    expect(at("Win %")).toBe("47%");
-    expect(at("Arrow avg")).toBe("9.10");
-    expect(at("Gap")).toBe("−65");
+    // Peak, Consistency and Form each appear twice -- points under Rating, score under Scores -- so
+    // a label alone is ambiguous and the second occurrence is the one that carries the score.
+    const nth = (label: string, n = 1) => {
+      const hits = head.flatMap((h, i) => (h.startsWith(label) ? [i] : []));
+      return body[0][hits[n - 1]];
+    };
+    expect(nth("Overall")).toBe("65");
+    expect(nth("Peak", 1)).toBe("99");        // points
+    expect(nth("Peak", 2)).toBe("656");       // the score behind them
+    expect(nth("Cons", 2)).toBe("650");
+    expect(nth("Form", 2)).toBe("661");
+    expect(nth("Win %")).toBe("47%");
+    expect(nth("Arrow avg")).toBe("9.10");    // qualification: a recurve board has no H2H column
+    expect(nth("Gap")).toBe("−65");
+  });
+
+  it("puts the group headings over the columns they belong to", () => {
+    const { html } = render([row()]);
+    const groups = [...(html.match(/<tr class="groups">[\s\S]*?<\/tr>/)?.[0] ?? "")
+      .matchAll(/<th[^>]*colspan="(\d+)"[^>]*>([^<]*)<\/th>/gi)].map((m) => [m[2], Number(m[1])]);
+    expect(groups).toEqual([["", 1], ["", 1], ["", 1], ["Rating", 4], ["Scores", 3], ["H2H", 1], ["Qualification", 2], ["", 1]]);
   });
 
   it("rounds a positive and a negative gap the same distance from zero", () => {
@@ -60,20 +74,20 @@ describe("the leaderboard page, item 1: whole numbers on the board, full precisi
     const { head, body } = render([
       row({ id: "AAI-1", name: "Lower", rating: 64.6, rank: 2 }), row({ id: "AAI-2", name: "Higher", rating: 65.4, rank: 1 }),
     ], "?sort=rating");
-    const rating = head.findIndex((h) => h.startsWith("Rating"));
+    const rating = head.findIndex((h) => h.startsWith("Overall"));
     expect(body.map((r) => r[rating])).toEqual(["65", "65"]);
     expect(body.map((r) => r[1].replace(/Delhi$/, ""))).toEqual(["Higher", "Lower"]);
   });
 });
 
-describe("the leaderboard page, item 2: Peak, Consistency and Form after Rating", () => {
-  it("puts them straight after Rating, in that order, and shows a missing one as the dash", () => {
+describe("the leaderboard page, item 2: Peak, Consistency and Form after Overall", () => {
+  it("puts them straight after Overall, in that order, and shows a missing one as the dash", () => {
     const { head, body } = render([
       row({ id: "AAI-1", rating: 94.4, peak: 98.6, consistency: 80.1, form: 99.6 }),
       row({ id: "AAI-2", rating: 70, peak: 71.5, consistency: null, form: 66.2, rank: 2 }),
     ]);
-    const at = head.findIndex((h) => h.startsWith("Rating"));
-    expect(head.slice(at, at + 4).map((h) => h.replace(/Rating.*/, "Rating"))).toEqual(["Rating", "Peak", "Consistency", "Form"]);
+    const at = head.findIndex((h) => h.startsWith("Overall"));
+    expect(head.slice(at, at + 4).map((h) => h.replace(/Overall.*/, "Overall"))).toEqual(["Overall", "Peak", "Cons.", "Form"]);
     expect(body[0].slice(at, at + 4)).toEqual(["94", "99", "80", "100"]);
     expect(body[1].slice(at, at + 4)).toEqual(["70", "72", "—", "66"]);
   });
@@ -174,10 +188,11 @@ describe("the leaderboard page, never scrolling sideways: columns drop out whole
     const { html } = render([row()]);
     const tierOf = (label: string) => html.match(new RegExp(`<th class="[^"]*hide-([0-9])[^"]*"[^>]*><button[^>]*>${label}`))?.[1];
     expect(tierOf("Medals")).toBeUndefined();   // Medals' header is not a sort button: see the next line
-    expect(html).toMatch(/<th class="n hide-1" title="National medals[^>]*>Medals/);
+    expect(html).toMatch(/<th class="n hide-1"[^>]*title="National medals[^>]*>Medals/);
     expect(tierOf("Gap to leader")).toBe("2");
+    // Tier 4 is the H2H arrow average, which exists only on a compound board; this renders RM70.
     const used = new Set([...html.matchAll(/hide-(\d)/g)].map((m) => Number(m[1])));
-    expect([...used].sort()).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect([...used].sort()).toEqual([1, 2, 3, 5, 6, 7, 8]);
     expect(breakpoints.map((b) => b.tier).sort()).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
   });
 
@@ -186,19 +201,23 @@ describe("the leaderboard page, never scrolling sideways: columns drop out whole
     for (let i = 1; i < byTier.length; i++) expect(byTier[i].width).toBeLessThanOrEqual(byTier[i - 1].width);
   });
 
-  it("never drops Rank, Archer, Rating, Peak, Consistency or Form", () => {
+  it("never drops Rank, Archer, Overall, Peak, Consistency or Form", () => {
     const { html } = render([row()]);
-    for (const label of ["Rank", "Archer", "Rating", "Peak", "Consistency", "Form"]) {
+    for (const label of ["Rank", "Archer", "Overall", "Peak", "Cons.", "Form"]) {
       const th = html.match(new RegExp(`<th class="([^"]*)"[^>]*><button[^>]*>(?:<span[^>]*>)?${label}`))?.[1];
       expect(th, label).toBeDefined();
       expect(th, label).not.toMatch(/hide-/);
     }
   });
 
-  it("writes Consistency as Cons. only in the CSS-shown short form, with the full name on the button", () => {
+  it("writes Consistency as Cons. at every width, with the full word still the accessible name", () => {
+    // It was a CSS-shown short form until 2026-10-06. The heading now appears twice -- points under Rating,
+    // score under Scores -- and the full word twice cost 102px the board did not have, so "Cons." is the label
+    // and the accessible name carries the word.
     const { html } = render([row()]);
-    expect(html).toContain('aria-label="Consistency"');
-    expect(html).toMatch(/<span class="full">Consistency<\/span><span class="short" aria-hidden="true">Cons\.<\/span>/);
+    expect([...html.matchAll(/aria-label="Consistency"/g)]).toHaveLength(2);
+    expect(html).not.toContain('<span class="full">');
+    expect(html).toMatch(/<button[^>]*aria-label="Consistency"[^>]*>Cons\.<\/button>/);
   });
 });
 
