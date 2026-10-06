@@ -23,14 +23,21 @@ const lazyMailer: Mailer = {
   },
 };
 
-function deps(): AuthDeps {
+/** What reading a session needs: no code secret, so a password-mode deploy can omit it. */
+function sessionDeps(): Pick<AuthDeps, "store" | "sessionSecret" | "now"> {
   const pool = getPool();
   return {
     store: new PgAuthStore(pool, pool),
-    mailer: lazyMailer,
-    codeSecret: need("CODE_SECRET"),
     sessionSecret: need("SESSION_SECRET"),
     now: () => new Date(),
+  };
+}
+
+function deps(): AuthDeps {
+  return {
+    ...sessionDeps(),
+    mailer: lazyMailer,
+    codeSecret: need("CODE_SECRET"),
   };
 }
 
@@ -53,7 +60,7 @@ export default async function handler(req: Request): Promise<Response> {
     const mode = authMode();
     if (path === "/api/auth/session" && req.method === "GET") {
       if (mode === "off") return jsonResponse(200, { email: null, expires_at: null, testing: true, mode });
-      const reply = await currentSession(deps(), req.headers.get("cookie"));
+      const reply = await currentSession(sessionDeps(), req.headers.get("cookie"));
       return jsonResponse(reply.status, { ...reply.body, mode }, reply.headers);
     }
     if (req.method !== "POST") return jsonResponse(405, { error: "method" });
