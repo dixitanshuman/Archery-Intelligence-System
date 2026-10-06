@@ -1,7 +1,7 @@
-import { readSession } from "./cookie";
-import { FILTERS } from "./filters";
-import { jsonResponse } from "./http";
-import type { DocHit, DocStore } from "./store";
+import { readSession } from "./cookie.js";
+import { FILTERS } from "./filters.js";
+import { jsonResponse } from "./http.js";
+import type { DocHit, DocStore } from "./store.js";
 
 export const KINDS = ["archer", "leaderboard", "analytics", "competition", "world_event", "state", "talent", "page"] as const;
 const KIND_SET = new Set<string>(KINDS);

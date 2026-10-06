@@ -1,13 +1,13 @@
-import { normaliseAddress } from "./address";
+import { normaliseAddress } from "./address.js";
 import {
   CODE_RETENTION_MS, CODE_TTL_MS, HOUR_MS, MAX_ATTEMPTS, MAX_CODES_PER_HOUR, MAX_CODES_PER_IP_PER_HOUR,
   MAX_CODES_SITE_PER_HOUR, SEND_GAP_MS, hashCode, looksLikeCode, newCode, sameHash,
-} from "./codes";
-import { SESSION_SECONDS, readSession, setCookieHeader, signSession } from "./cookie";
-import { rateNetwork } from "./ip";
-import type { Mailer } from "./mail";
-import { MAX_PASSWORD_LENGTH, samePassword } from "./password";
-import type { AuthStore } from "./store";
+} from "./codes.js";
+import { SESSION_SECONDS, readSession, setCookieHeader, signSession } from "./cookie.js";
+import { rateNetwork } from "./ip.js";
+import type { Mailer } from "./mail.js";
+import { MAX_PASSWORD_LENGTH, samePassword } from "./password.js";
+import type { AuthStore } from "./store.js";
 
 export interface AuthDeps {
   store: AuthStore;

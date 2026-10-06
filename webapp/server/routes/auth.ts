@@ -1,10 +1,10 @@
-import { currentSession, requestCode, verifyCode, verifyPassword, type AuthDeps, type PasswordDeps, type Reply } from "../../server/auth";
-import { getPool } from "../../server/db";
-import { isJsonContentType, jsonResponse } from "../../server/http";
-import { clientIp } from "../../server/ip";
-import { mailerFromEnv, type Mailer } from "../../server/mail";
-import { authMode } from "../../server/mode";
-import { PgAuthStore } from "../../server/pg-store";
+import { currentSession, requestCode, verifyCode, verifyPassword, type AuthDeps, type PasswordDeps, type Reply } from "../auth.js";
+import { getPool } from "../db.js";
+import { isJsonContentType, jsonResponse } from "../http.js";
+import { clientIp } from "../ip.js";
+import { mailerFromEnv, type Mailer } from "../mail.js";
+import { authMode } from "../mode.js";
+import { PgAuthStore } from "../pg-store.js";
 
 function need(name: string): string {
   const value = process.env[name];

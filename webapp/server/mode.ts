@@ -1,4 +1,4 @@
-import { signInOff } from "./testing";
+import { signInOff } from "./testing.js";
 
 /** How someone proves they may read the archive. */
 export type AuthMode = "password" | "email" | "off";
