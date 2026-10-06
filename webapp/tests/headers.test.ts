@@ -47,11 +47,28 @@ describe("vercel.json", () => {
     expect(["sin1", "iad1"]).toContain(config.regions[0]);
   });
 
-  // There are no API entries here, so this cannot show that /api wins. It does, but by
-  // Vercel's own ordering (the filesystem, including functions, is matched before
-  // rewrites); nothing in this suite can observe that. What is asserted is that the
-  // one rewrite is the catch-all to the single page.
+  // The first deploy disproved the assumption this comment used to record. Both
+  // functions were built and listed, and `/api/auth/session` still returned
+  // index.html with a 200: on Vercel the rewrite beat the function, so the handlers
+  // were never reached. The source therefore excludes /api/ explicitly rather than
+  // trusting any ordering between rewrites and the filesystem.
   it("has exactly one rewrite, the catch-all to the single page", () => {
-    expect(config.rewrites).toEqual([{ source: "/(.*)", destination: "/index.html" }]);
+    expect(config.rewrites).toEqual([{ source: "/((?!api/).*)", destination: "/index.html" }]);
+  });
+
+  it("does not rewrite the API, so the functions are reached", () => {
+    const source = config.rewrites[0].source as string;
+    const matches = (path: string) => new RegExp(`^${source}$`).test(path);
+    expect(matches("/api/auth/session")).toBe(false);
+    expect(matches("/api/auth/password")).toBe(false);
+    expect(matches("/api/doc/page/home")).toBe(false);
+  });
+
+  it("still rewrites every page route to the single page", () => {
+    const source = config.rewrites[0].source as string;
+    const matches = (path: string) => new RegExp(`^${source}$`).test(path);
+    for (const path of ["/", "/signin", "/archer/AAI-1615", "/leaderboards", "/apiary"]) {
+      expect(matches(path), path).toBe(true);
+    }
   });
 });
