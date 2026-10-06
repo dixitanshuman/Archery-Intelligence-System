@@ -1,5 +1,5 @@
 import type pg from "pg";
-import type { AuthStore, CodeRow, DocHit, DocStore, Outcome, RecentCodes } from "./store";
+import type { AuthStore, CodeRow, DocHit, DocStore, Outcome, RecentCodes } from "./store.js";
 
 type Queryable = pg.Pool | pg.PoolClient;
 

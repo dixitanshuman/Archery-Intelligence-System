@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import auth from "../api/auth/[...rest]";
-import doc from "../api/doc/[...rest]";
+import auth from "../server/routes/auth";
+import doc from "../server/routes/doc";
 
 // The 401 contract is reached through currentSession, which builds its dependencies
 // before it looks at the cookie. A signed-out request never touches the store, so

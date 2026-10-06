@@ -1,4 +1,4 @@
-import { APP_TITLE } from "./brand";
+import { APP_TITLE } from "./brand.js";
 /** Sending the code. Gmail's REST API with a send-only refresh token; no Google library. */
 export interface Mailer {
   sendCode(to: string, code: string): Promise<void>;

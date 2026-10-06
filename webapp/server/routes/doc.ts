@@ -1,8 +1,8 @@
-import { getDocument } from "../../server/data";
-import { getPool, withRetry } from "../../server/db";
-import { jsonResponse } from "../../server/http";
-import { PgDocStore } from "../../server/pg-store";
-import { signInOff } from "../../server/testing";
+import { getDocument } from "../data.js";
+import { getPool, withRetry } from "../db.js";
+import { jsonResponse } from "../http.js";
+import { PgDocStore } from "../pg-store.js";
+import { signInOff } from "../testing.js";
 
 export default async function handler(req: Request): Promise<Response> {
   const sessionSecret = process.env.SESSION_SECRET;
