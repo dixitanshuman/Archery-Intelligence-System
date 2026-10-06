@@ -12,13 +12,16 @@ TODAY = date(2026, 9, 23)
 NRT = ("all", "national", "nrt")
 
 
-def block(best=None, recent=None, win=None, arrow=None, gap=None):
+def block(best=None, recent=None, win=None, arrow=None, gap=None, qual=9.99, h2h=None):
     # The elimination block carries a win_pct of its own, which the leaderboard must not read.
+    # best_12m, recent_avg and arrow_avg_12m are still published for other pages; the board stopped
+    # reading them when its columns became the rating's own scores and the two split arrow averages.
     return {"best_12m": {"score": best, "day": "2026-05-15", "competition": "C"} if best else None,
             "recent_avg": {"value": recent, "n": 4} if recent else None,
             "elimination": {"win_pct": 99.9},
             "match_record": {"matches": 12, "wins": 7, "losses": 5, "win_pct": win} if win is not None else None,
-            "qual_arrow_avg": {"value": 9.99, "rounds": 4},          # the qualification-only figure, which the board must not read
+            "qual_arrow_avg": {"value": qual, "rounds": 4} if qual is not None else None,
+            "h2h_arrow_avg": {"value": h2h, "arrows": 60} if h2h is not None else None,
             "arrow_avg_12m": {"value": arrow, "arrows": 300} if arrow else None,
             "gap": {"leader": gap, "top8": 1.0, "led": 1, "n": 3} if gap is not None else None}
 
@@ -35,7 +38,7 @@ def doc(aai, name, points, comps, *, key="RM70", filters=NRT, state="Delhi", age
 
 PARTS = {"peak": {"score": 691.0, "points": 88.7}, "consistency": {"score": 678.3, "points": 80.5},
          "form": {"score": 683.2, "points": 93.8}}
-DOCS = [doc("A", "Asha", 80.0, 5, best=680.0, recent=675.5, win=60.0, arrow=9.38, gap=-4.0, parts=PARTS),
+DOCS = [doc("A", "Asha", 80.0, 5, best=680.0, recent=675.5, win=60.0, arrow=9.38, gap=-4.0, h2h=9.62, parts=PARTS),
         doc("B", "Bala", 85.0, 4), doc("C", "Chitra", 80.0, 3, state="Goa", age=17),
         doc("D", "Dev", 90.0, 2, age=None)]
 ACTIVE = {(x, "RM70", v) for x in "ABCD" for v in NRT}
@@ -55,10 +58,28 @@ def test_ranked_by_rating_ties_share_a_rank_and_provisional_sits_apart():
 def test_a_row_carries_the_archers_numbers_for_that_filter():
     [asha] = [r for r in boards()[("RM70", "nrt")]["ranked"] if r["id"] == "A"]
     assert asha == {"id": "A", "name": "Asha", "state": "Delhi", "age": 25, "vbf": True, "prov_id": False,
-                    "rating": 80.0, "competitions": 5, "provisional": False, "rank": 2,
+                    "rating": 80.0, "provisional": False, "rank": 2,
                     "peak": 88.7, "consistency": 80.5, "form": 93.8,
-                    "best_12m": 680.0, "recent_avg": 675.5, "medals": {"gold": 1, "silver": 0, "bronze": 2},
-                    "win_pct": 60.0, "arrow_avg": 9.38, "gap": -4.0}
+                    "peak_score": 691.0, "consistency_score": 678.3, "form_score": 683.2,
+                    "medals": {"gold": 1, "silver": 0, "bronze": 2},
+                    "win_pct": 60.0, "h2h_arrow_avg": 9.62, "qual_arrow_avg": 9.99, "gap": -4.0}
+
+
+def test_the_board_reads_the_two_split_arrow_averages_and_not_the_combined_one():
+    """arrow_avg_12m mixes qualification into the head-to-head figure, which is why the board now
+    reads h2h_arrow_avg and qual_arrow_avg instead. 9.38 must appear nowhere."""
+    [asha] = [r for r in boards()[("RM70", "nrt")]["ranked"] if r["id"] == "A"]
+    assert (asha["h2h_arrow_avg"], asha["qual_arrow_avg"]) == (9.62, 9.99)
+    assert 9.38 not in asha.values()
+
+
+def test_a_recurve_archer_with_no_match_arrows_has_no_h2h_figure():
+    """Recurve elimination is set play, so most recurve archers have nothing here. The row carries
+    None rather than a zero, and the board hides the column on recurve boards."""
+    b = boards([doc("A", "Asha", 80.0, 5, qual=9.5, h2h=None, parts=PARTS), doc("B", "Bala", 85.0, 4)],
+               {(x, "RM70", v) for x in "AB" for v in NRT})[("RM70", "all")]
+    [asha] = [r for r in b["ranked"] if r["id"] == "A"]
+    assert asha["h2h_arrow_avg"] is None and asha["qual_arrow_avg"] == 9.5
 
 
 def test_a_part_the_rating_could_not_compute_is_none_never_zero():
