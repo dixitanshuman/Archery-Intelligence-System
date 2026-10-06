@@ -13,16 +13,21 @@ export function hashPassword(password: string, salt = randomBytes(SALT_BYTES).to
   return `${salt}:${scryptSync(password, salt, KEY_BYTES, COST).toString("hex")}`;
 }
 
-/** Constant-time once the lengths match; false for any stored value we cannot read. */
+/**
+ * Constant-time once the lengths match; false for any stored value we cannot read.
+ *
+ * The key must be the full KEY_BYTES long. The length is never taken from the stored
+ * value: scrypt's output of n bytes is a prefix of its output of 32, so a truncated
+ * key would still accept the real password and about 1 in 256 others per missing byte.
+ */
 export function samePassword(stored: string, given: string): boolean {
   if (given.length === 0 || given.length > MAX_PASSWORD_LENGTH) return false;
   const [salt, key] = stored.split(":");
-  if (!salt || !key || !/^[0-9a-f]+$/.test(key) || key.length % 2 !== 0) return false;
+  if (!salt || !key || !/^[0-9a-f]+$/.test(key) || key.length !== KEY_BYTES * 2) return false;
   const expected = Buffer.from(key, "hex");
-  if (expected.length === 0) return false;
   let actual: Buffer;
   try {
-    actual = scryptSync(given, salt, expected.length, COST);
+    actual = scryptSync(given, salt, KEY_BYTES, COST);
   } catch {
     return false;
   }

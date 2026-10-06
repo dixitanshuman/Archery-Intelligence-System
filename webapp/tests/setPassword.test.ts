@@ -39,8 +39,8 @@ describe("the script's own hash", () => {
 });
 
 describe("the script's hash shape", () => {
-  // samePassword reads the key length from the stored value and takes the salt as
-  // given, so it cannot notice drift in KEY_BYTES or SALT_BYTES; this pins 16 and 32 bytes.
+  // samePassword now insists on a 32-byte key, so drift in KEY_BYTES would already fail
+  // the round-trip above; it takes the salt as given, though, so this pins 16 and 32 bytes.
   it("is 32 hex characters of salt and 64 of key", () => {
     expect(scriptHash("x")).toMatch(/^[0-9a-f]{32}:[0-9a-f]{64}$/);
   });
