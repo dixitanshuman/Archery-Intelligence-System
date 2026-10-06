@@ -10,8 +10,8 @@
     {
       "name": "vbf-webapp",
       "runtimeExecutable": "cmd",
-      "runtimeArgs": ["/c", "npm --prefix webapp run dev:netlify"],
-      "port": 8888
+      "runtimeArgs": ["/c", "npm --prefix webapp run dev"],
+      "port": 5173
     }
   ]
 }
