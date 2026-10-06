@@ -47,6 +47,28 @@ describe("rateNetwork", () => {
     expect(rateNetwork("::ffff:203.0.113.5")).toBe("::ffff:203.0.113.5");
   });
 
+  it("leaves the hex form of an IPv4-mapped address alone too, one bucket per host", () => {
+    // ::ffff:cb00:7105 is ::ffff:203.0.113.5 written without dots.
+    expect(rateNetwork("::ffff:cb00:7105")).toBe("::ffff:cb00:7105");
+    expect(rateNetwork("::ffff:cb00:7106")).toBe("::ffff:cb00:7106");
+    expect(rateNetwork("::ffff:cb00:7105")).not.toBe(rateNetwork("::ffff:cb00:7106"));
+  });
+
+  it("does so in upper case as well, since isIP accepts it", () => {
+    expect(rateNetwork("::FFFF:CB00:7105")).toBe("::FFFF:CB00:7105");
+    expect(rateNetwork("::FFFF:203.0.113.5")).toBe("::FFFF:203.0.113.5");
+  });
+
+  it("recognises the mapped range however the zero groups are written", () => {
+    expect(rateNetwork("0:0:0:0:0:ffff:cb00:7105")).toBe("0:0:0:0:0:ffff:cb00:7105");
+    expect(rateNetwork("::0:ffff:cb00:7105")).toBe("::0:ffff:cb00:7105");
+  });
+
+  it("does not mistake a genuine IPv6 address that merely contains ffff for a mapped one", () => {
+    expect(rateNetwork("2001:db8:ffff:1::5")).toBe("2001:0db8:ffff:0001::/64");
+    expect(rateNetwork("::fffe:cb00:7105")).toBe("0000:0000:0000:0000::/64");
+  });
+
   it("handles loopback address", () => {
     expect(rateNetwork("::1")).toBe("0000:0000:0000:0000::/64");
   });

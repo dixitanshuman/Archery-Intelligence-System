@@ -34,7 +34,11 @@ function expand(ip: string): string {
  * this is only ever a query parameter, compared with `ip <<= $1::inet`.
  */
 export function rateNetwork(ip: string): string {
-  // An IPv4-mapped address (::ffff:1.2.3.4) is one host, not a /64 of them.
   if (isIP(ip) !== 6 || ip.includes(".")) return ip;
-  return `${expand(ip).split(":").slice(0, 4).join(":")}::/64`;
+  const full = expand(ip).toLowerCase();
+  // An IPv4-mapped address is one host, not a /64 of them. The dotted form
+  // (::ffff:1.2.3.4) is caught above; this catches the same range written in hex
+  // (::ffff:102:304), in upper case, or with the zero groups spelled out.
+  if (full.startsWith("0000:0000:0000:0000:0000:ffff:")) return ip;
+  return `${full.split(":").slice(0, 4).join(":")}::/64`;
 }
