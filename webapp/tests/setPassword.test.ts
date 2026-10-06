@@ -87,3 +87,26 @@ describe("upsertEnvLine", () => {
       .toBe("SITE_PASSWORD_HASH_OLD=keep\nSITE_PASSWORD_HASH=new\n");
   });
 });
+
+describe("upsertEnvLine, tolerant of how the line was written", () => {
+  it.each([
+    ["an export prefix", "export SITE_PASSWORD_HASH=old"],
+    ["leading whitespace", "  SITE_PASSWORD_HASH=old"],
+    ["a space before the equals sign", "SITE_PASSWORD_HASH = old"],
+    ["export, a tab and spaces together", "\texport   SITE_PASSWORD_HASH  =  old"],
+  ])("replaces a line written with %s, leaving exactly one line for the key", (_label, existing) => {
+    const after = upsertEnvLine(`A=1\n${existing}\nB=2\n`, "SITE_PASSWORD_HASH", "new");
+    expect(after).toBe("A=1\nSITE_PASSWORD_HASH=new\nB=2\n");
+    expect(after.split("\n").filter((l) => /SITE_PASSWORD_HASH\s*=/.test(l))).toHaveLength(1);
+  });
+
+  it("collapses a file that already has the key twice into one line", () => {
+    const before = "SITE_PASSWORD_HASH=a\nB=2\nexport SITE_PASSWORD_HASH=b\n";
+    expect(upsertEnvLine(before, "SITE_PASSWORD_HASH", "new")).toBe("SITE_PASSWORD_HASH=new\nB=2\n");
+  });
+
+  it("leaves a commented-out line and a longer key alone", () => {
+    const before = "# SITE_PASSWORD_HASH=old\nexport SITE_PASSWORD_HASH_OLD=keep\n";
+    expect(upsertEnvLine(before, "SITE_PASSWORD_HASH", "new")).toBe(`${before}SITE_PASSWORD_HASH=new\n`);
+  });
+});

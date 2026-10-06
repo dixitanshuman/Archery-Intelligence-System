@@ -67,12 +67,23 @@ export function refuseIfTooLong(password) {
     + "The site could not accept a longer one, so nothing was written. Shorten it in .env.site-password and run again.";
 }
 
+/**
+ * Sets `key` to `value` in .env text, in canonical `KEY=value` form. An existing line is
+ * found however it is written -- indented, `export `-prefixed, or with spaces around the
+ * `=` -- and replaced in place, because a second line for one key leaves the winner to
+ * whoever parses the file. A different key that merely starts the same (`KEY_OLD=`) is
+ * not the same key and is left alone.
+ */
 export function upsertEnvLine(text, key, value) {
   const line = `${key}=${value}`;
+  const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const same = new RegExp(`^\\s*(?:export\\s+)?${escaped}\\s*=`);
   const lines = text.split("\n").filter((l) => l !== "");
-  const at = lines.findIndex((l) => l.startsWith(`${key}=`));
-  if (at === -1) lines.push(line); else lines[at] = line;
-  return `${lines.join("\n")}\n`;
+  const at = lines.findIndex((l) => same.test(l));
+  if (at === -1) return `${[...lines, line].join("\n")}\n`;
+  // Replace the first match, and drop any further lines for the same key.
+  const kept = lines.flatMap((l, i) => (i === at ? [line] : same.test(l) ? [] : [l]));
+  return `${kept.join("\n")}\n`;
 }
 
 function read(url) {
