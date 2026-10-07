@@ -139,7 +139,7 @@ export function Method() {
               If two scores are level, the more recent one is shown.
             </p>
           </Section>
-          <Section id="recent-average" target={target} where="the Recent average tile, Leaderboards, Compare and the score chart's Form line">
+          <Section id="recent-average" target={target} where="Compare and the score chart's Form line">
             <p>
               <b>Recent average</b> is the mean of the latest {c.recent_n} counted scores. The <b>Form line</b> on the score chart is
               the same mean, drawn at every round from the {c.recent_n}th on. {recentVersusForm(rm, c.recent_n)} See <See id="rating">Rating · Final Points</See>.
@@ -264,7 +264,7 @@ export function Method() {
               </li>
             </ul>
           </Section>
-          <Section id="vs-top-8" target={target} where="the vs top 8 tile, its chart and Compare">
+          <Section id="vs-top-8" target={target} where="the Gap to Top 8 tile, its chart and Compare">
             <p>
               The same idea as <See id="gap-to-leader">Gap to the leader</See>, but measured against the mean of the field's top{" "}
               {c.top_n} scores. One archer's exceptional day moves the leader but barely moves the top-{c.top_n} mean, so this is

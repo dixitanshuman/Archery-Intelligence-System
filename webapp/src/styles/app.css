@@ -569,13 +569,15 @@ tr.squad-row td { background: color-mix(in srgb, var(--accent) 9%, transparent);
 .rlevel { display: inline-flex; align-items: center; font-weight: 800; font-size: 14px; padding: 3px 10px; border-radius: 999px;
   color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); }
 :root[data-theme="light"] .rlevel { color: #0A1F4D; background: #FFD200; border-color: #FFD200; }
-.pr { display: grid; grid-template-columns: 70px 1fr 44px; align-items: center; gap: 10px; font-size: 12.5px; margin-top: 8px; }
+.pr { display: grid; grid-template-columns: 70px 1fr 66px; align-items: center; gap: 10px; font-size: 12.5px; margin-top: 8px; }
 .pr span { opacity: .75; }
-.pr em { font-style: normal; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.pr em { font-style: normal; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* The score the points were measured from, in brackets after them: a reference, so it is quieter than the points. */
+.pr em small { font-size: .88em; font-weight: 600; opacity: .62; margin-left: 4px; }
 .tr { position: relative; height: 8px; background: var(--track); border-radius: 4px; }
 .tr i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--series); border-radius: 4px; }
 .tr b { position: absolute; top: -3px; bottom: -3px; width: 1px; background: currentColor; opacity: .45; }
-.ticks { position: relative; height: 16px; margin: 4px 54px 0 80px; font-size: 10px; opacity: .7; }
+.ticks { position: relative; height: 16px; margin: 4px 76px 0 80px; font-size: 10px; opacity: .7; }
 .ticks span { position: absolute; transform: translateX(-50%); top: 2px; }
 .note { font-size: 12px; opacity: .75; margin-top: 8px; }
 /* A measure the rating could not compute: a blank track, not an empty bar that reads as 0. */

@@ -1,4 +1,4 @@
-import { DASH, fmtScore, worldLevel } from "../lib/format";
+import { DASH, fmtWhole, worldLevel } from "../lib/format";
 import { useDoc } from "../lib/api";
 import { coverageNote, unratedReason } from "../lib/rating";
 import { formWindowOf } from "../lib/ratingProse";
@@ -29,7 +29,7 @@ export function RatingBlock({ rating, ageCategory }: { rating: Rating | null; ag
   return (
     <div className="rating">
       <div className="rl">Rating · Final Points{rating.provisional ? " · provisional" : ""}<Info id="rating" /></div>
-      <div className="rv">{fmtScore(rating.final_points)}</div>
+      <div className="rv">{fmtWhole(rating.final_points)}</div>
       <div className="rs">
         <span className="rlevel">{worldLevel(rating.final_points)}<Info id="points" /></span>
         <span>{rating.competitions} competition{rating.competitions === 1 ? "" : "s"}{years ? ` in ${years} year${years === 1 ? "" : "s"}` : ""}</span>
@@ -41,7 +41,8 @@ export function RatingBlock({ rating, ageCategory }: { rating: Rating | null; ag
             <i style={{ width: `${Math.min(part.points ?? 0, 100)}%` }} />
             {ANCHORS.map((a) => <b key={a.at} style={{ left: `${a.at}%` }} />)}
           </div>
-          <em>{fmtScore(part.points)}</em>
+          {/* Points, then the score they were measured from in brackets - both whole, as the leaderboard prints them. */}
+          <em>{fmtWhole(part.points)}{part.score !== null && <small title={`${name} score`}>({fmtWhole(part.score)})</small>}</em>
         </div>
       ))}
       <div className="ticks">{ANCHORS.map((a) => <span key={a.at} style={{ left: `${a.at}%` }}>{a.label}</span>)}</div>

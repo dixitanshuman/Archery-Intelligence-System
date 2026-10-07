@@ -18,7 +18,7 @@ import { TrendTile } from "../components/TrendTile";
 import { useDoc } from "../lib/api";
 import { DASH, fmtArrow, fmtDate, fmtGap, fmtPct, fmtScore, ordinal } from "../lib/format";
 import type { MethodId } from "../lib/method";
-import type { ArcherDoc, ArrowBenchmarksDoc, ChampionsDoc } from "../types";
+import type { ArcherDoc, ArrowBenchmarksDoc, ChampionsDoc, MethodDoc } from "../types";
 import { AgeChampions } from "../components/AgeChampions";
 import { NotFound } from "./NotFound";
 
@@ -38,6 +38,8 @@ export function Archer() {
   const { data, error, loading } = useDoc<ArcherDoc>("archer", aai);
   const champions = useDoc<ChampionsDoc>("page", "champions");
   const arrowBench = useDoc<ArrowBenchmarksDoc>("page", "arrow-benchmarks");
+  // The rating's look-back is published, so the Rated rounds tile names it rather than restating a literal.
+  const method = useDoc<MethodDoc>("page", "method");
 
   if (loading) return <div className="loading">Loading the archer…</div>;
   if (error === "not_found") return <NotFound />;
@@ -56,6 +58,13 @@ export function Archer() {
   const gapSub = !g ? "none measured in the last 2 years"
     : g.leader === null ? `${g.n} competition${g.n === 1 ? "" : "s"} in 2 years · needs 3`
     : `led ${g.led} of ${g.n} · last 2 years`;
+  // Rated rounds is the rating's own count of counted rounds, the same number the leaderboard prints. It belongs
+  // to the rating, not to a filter, so it holds still as the filter changes - as the rating card above it does.
+  const rated = category.rating?.competitions ?? null;
+  const ratingYears = method.data?.constants.rating_years;
+  const ratedSub = rated === null ? "not rated in this category"
+    : ratingYears ? `last ${ratingYears} year${ratingYears === 1 ? "" : "s"} · rounds, not events`
+    : "rounds, not events";
   const chartParam = params.get("chart");
   const view = chartParam === "leader" || chartParam === "top8" || chartParam === "field" ? chartParam : "score";
   const gapMedian = view === "leader" ? g?.leader ?? null : view === "top8" ? g?.top8 ?? null : null;
@@ -115,15 +124,14 @@ export function Archer() {
           sub={stats?.best_12m ? `${stats.best_12m.competition} · ${fmtDate(stats.best_12m.day)}` : "no full round in 12 months"} />
         <StatTile label="Best ever" info="best" value={fmtScore(stats?.best_all?.score)}
           sub={stats?.best_all ? fmtDate(stats.best_all.day) : undefined} />
-        <StatTile label="Recent average" info="recent-average" value={fmtScore(stats?.recent_avg?.value)}
-          sub={stats?.recent_avg ? `latest ${stats.recent_avg.n} round${stats.recent_avg.n === 1 ? "" : "s"}` : undefined} />
+        <StatTile label="Rated rounds" info="provisional" value={rated === null ? DASH : String(rated)} sub={ratedSub} />
         <TrendTile key={`${category.key}:${filter}`} yearly={stats?.yearly ?? []} />
         <StatTile label="Standard Deviation" info="standard-deviation" value={cons ? `±${fmtScore(cons.sd)}` : DASH}
           sub={cons ? `points · latest ${cons.rounds} rounds · ${fmtScore(cons.cv)}% of the mean` : "needs 4 rounds"} />
         <StatTile label="Qual. arrow avg" info="arrow-average" value={fmtArrow(stats?.qual_arrow_avg?.value)}
           sub={stats?.qual_arrow_avg ? `${stats.qual_arrow_avg.rounds} rounds · last 12 months` : "no round in 12 months"} />
         <StatTile label="Gap to leader" info="gap-to-leader" value={fmtGap(g?.leader)} sub={gapSub} />
-        <StatTile label="vs top 8" info="vs-top-8" value={fmtGap(g?.top8)}
+        <StatTile label="Gap to Top 8" info="vs-top-8" value={fmtGap(g?.top8)}
           sub={g && g.top8 !== null ? `median of ${g.n} · last 2 years` : gapSub} />
         <StatTile label="Elimination" info="elimination" value={fmtPct(e?.win_pct)} unit="%"
           sub={e ? `${e.wins}–${e.losses}${e.win_pct === null ? " · win % from 6 matches" : ""}${e.shoot_offs ? ` · shoot-offs ${e.shoot_off_wins}/${e.shoot_offs}` : ""}` : "no matches"} />
@@ -135,7 +143,7 @@ export function Archer() {
         <div className="card">
           <h3>{HEADINGS[view]}<Info id={HEADING_INFO[view]} /></h3>
           <div className="switch" role="group" aria-label="Chart">
-            {([["score", "Score"], ["field", "Score & leader"], ["leader", "Gap to leader"], ["top8", "vs top 8"]] as const).map(([key, label]) => (
+            {([["score", "Score"], ["field", "Score & leader"], ["leader", "Gap to leader"], ["top8", "Gap to Top 8"]] as const).map(([key, label]) => (
               <button key={key} type="button" className="pill" aria-pressed={view === key}
                 onClick={() => update({ chart: key === "score" ? null : key })}>{label}</button>
             ))}

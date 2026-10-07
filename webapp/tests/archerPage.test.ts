@@ -82,12 +82,12 @@ describe("the archer page, item 11: the four world lines read alike", () => {
 });
 
 describe("the archer page, item 10: the Trend tile sits in the stat grid and goes year by year", () => {
-  it("is one of the grid's tiles, in its old place, between Recent average and Standard Deviation", () => {
+  it("is one of the grid's tiles, in its old place, between Rated rounds and Standard Deviation", () => {
     const { html } = renderArcher(archer({ stats: { all: stats({ yearly: [
       { year: 2025, mean: 640, rounds: 4, change: null, since: null }, { year: 2026, mean: 652, rounds: 5, change: 12, since: 2025 }] }) } }));
     const grid = html.match(/<section class="kpis">([\s\S]*?)<\/section>/)?.[1] ?? "";
     const labels = [...grid.matchAll(/<div class="k">([^<]*)</g)].map((m) => m[1]);
-    expect(labels.slice(0, 5)).toEqual(["Best · 12 months", "Best ever", "Recent average", "Trend", "Standard Deviation"]);
+    expect(labels.slice(0, 5)).toEqual(["Best · 12 months", "Best ever", "Rated rounds", "Trend", "Standard Deviation"]);
     expect(grid).toContain("2026 vs 2025 · 5 rounds");
   });
 });
@@ -104,3 +104,45 @@ describe("the archer page's Age and the champions card", () => {
     expect(t).toContain("so the champions shown are the Junior (U-21) medallists");
   });
 });
+
+describe("the archer page, the stat grid after the 2026-10-07 changes", () => {
+  const rating = {
+    final_points: 94.4, peak: { points: 98.6, score: 674.1 }, consistency: { points: 80.1, score: 660.2 },
+    form: { points: 99.6, score: 683.2 }, coverage: 1, competitions: 28, provisional: false,
+    benchmark: "Recurve Men(Senior)",
+  };
+  /** The tile labels in the stat grid, in page order, and the grid's markup. */
+  const grid = (doc = archer({ rating, stats: { all: stats({ competitions: 6 }) } })) => {
+    const html = renderArcher(doc).html.match(/<section class="kpis">([\s\S]*?)<\/section>/)?.[1] ?? "";
+    return { html, labels: [...html.matchAll(/<div class="k">([^<]*)</g)].map((m) => m[1]) };
+  };
+  const tile = (html: string, label: string) =>
+    html.match(new RegExp(`<div class="k">${label}[^]*?<div class="v">([^<]*)<[^]*?<div class="s">([^<]*)<`));
+
+  it("has no Recent average tile any more", () => {
+    expect(grid().labels).not.toContain("Recent average");
+  });
+
+  // The rating counted 28; this filter's stats counted 6. The tile must show the rating's number, which is the
+  // one the leaderboard prints, not the filter's - so a filter that disagrees is what proves which it read.
+  it("shows the rating's Rated rounds, not the filter's own count of rounds", () => {
+    const [, value, sub] = tile(grid().html, "Rated rounds") ?? [];
+    expect(value).toBe("28");
+    expect(sub).toBe("last 2 years · rounds, not events");
+  });
+
+  it("has a dash, and says so, for an archer with no rating in the category", () => {
+    const [, value, sub] = tile(grid(archer({ rating: null, stats: { all: stats() } })).html, "Rated rounds") ?? [];
+    expect(value).toBe("—");
+    expect(sub).toBe("not rated in this category");
+  });
+
+  it("calls the top-8 gap Gap to Top 8, on the tile and on its chart tab, and nowhere says vs top 8", () => {
+    const { html } = renderArcher(archer({ rating, stats: { all: stats({
+      gap: { leader: -13.5, top8: -7.7, led: 3, n: 28 } }) } }));
+    expect(html).toContain('<div class="k">Gap to Top 8');
+    expect(html).toMatch(/<button[^>]*>Gap to Top 8<\/button>/);
+    expect(html).not.toContain("vs top 8");
+  });
+});
+

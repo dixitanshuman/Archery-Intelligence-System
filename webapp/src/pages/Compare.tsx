@@ -28,7 +28,7 @@ const ROWS: Row[] = [
   { label: "Standard Deviation", show: (_c, s) => (s?.consistency ? `±${fmtScore(s.consistency.sd)}` : DASH), value: (_c, s) => s?.consistency?.sd, better: "low", info: "standard-deviation" },
   { label: "Qual. arrow avg", show: (_c, s) => fmtArrow(s?.qual_arrow_avg?.value), value: (_c, s) => s?.qual_arrow_avg?.value, better: "high", info: "arrow-average" },
   { label: "Gap to leader", show: (_c, s) => fmtGap(s?.gap?.leader), value: (_c, s) => s?.gap?.leader, better: "high", info: "gap-to-leader" },
-  { label: "vs top 8", show: (_c, s) => fmtGap(s?.gap?.top8), value: (_c, s) => s?.gap?.top8, better: "high", info: "vs-top-8" },
+  { label: "Gap to Top 8", show: (_c, s) => fmtGap(s?.gap?.top8), value: (_c, s) => s?.gap?.top8, better: "high", info: "vs-top-8" },
   { label: "Elimination win %", show: (_c, s) => (s?.elimination?.win_pct != null ? `${fmtPct(s.elimination.win_pct)}%` : DASH),
     value: (_c, s) => s?.elimination?.win_pct, better: "high", info: "elimination" },
   { label: "Round robin win %", show: (_c, s) => (s?.round_robin?.win_pct != null ? `${fmtPct(s.round_robin.win_pct)}%` : DASH),
