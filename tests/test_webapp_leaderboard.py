@@ -58,7 +58,7 @@ def test_ranked_by_rating_ties_share_a_rank_and_provisional_sits_apart():
 def test_a_row_carries_the_archers_numbers_for_that_filter():
     [asha] = [r for r in boards()[("RM70", "nrt")]["ranked"] if r["id"] == "A"]
     assert asha == {"id": "A", "name": "Asha", "state": "Delhi", "age": 25, "vbf": True, "prov_id": False,
-                    "rating": 80.0, "provisional": False, "rank": 2,
+                    "rating": 80.0, "competitions": 5, "provisional": False, "rank": 2,
                     "peak": 88.7, "consistency": 80.5, "form": 93.8,
                     "peak_score": 691.0, "consistency_score": 678.3, "form_score": 683.2,
                     "medals": {"gold": 1, "silver": 0, "bronze": 2},

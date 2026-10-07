@@ -703,6 +703,15 @@ td.n, th.n { text-align: right; }
 table.board td.n, table.board th.n { text-align: center; }
 /* Seven more columns than a name can share a laptop screen with: the longer headings wrap and the name keeps a floor. */
 table.board th { vertical-align: bottom; }
+
+/* Column groups. A heading sits over its columns; the band and the rule at a group's left edge are
+   what let the eye follow a column up to the heading it belongs to. The band is deliberately faint:
+   it has to separate four groups without competing with the numbers. */
+table.board tr.groups th { padding-bottom: 2px; font-size: 10px; letter-spacing: .09em; color: var(--ink2); }
+table.board tr.groups th.g { border-bottom: 1px solid var(--line); }
+table.board .gb { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+table.board .gs { border-left: 1px solid var(--line); }
+table.board tbody tr:hover .gb { background: color-mix(in srgb, var(--ink) 7%, transparent); }
 table.board th.wrap { white-space: normal; }
 table.board .nm { min-width: 180px; }
 table.board .short { display: none; }

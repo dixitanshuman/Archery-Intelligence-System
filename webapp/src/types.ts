@@ -166,6 +166,8 @@ export interface SearchIndex { archers: SearchEntry[] }
 export interface LeaderRow {
   id: string; name: string; state: string | null; age: number | null; vbf: boolean; prov_id: boolean;
   rating: number; provisional: boolean; rank: number | null;
+  /** Counted qualification ROUNDS in the rating's 2-year window, not tournaments. */
+  competitions: number;
   /** The rating's own measures, in points. Any may be null: Consistency needs enough rounds. */
   peak: number | null; consistency: number | null; form: number | null;
   /** The scores those points were drawn from, shown beside them: 674.1 is what earned 98.6 peak points. */

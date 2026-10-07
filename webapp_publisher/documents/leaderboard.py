@@ -53,6 +53,9 @@ def leaderboard_row(doc: dict, category: dict, value: str) -> dict:
         "id": doc["aai_id"], "name": doc["name"], "state": doc["state"], "age": doc["age"],
         "vbf": doc["vbf"], "prov_id": doc["provisional_id"],
         "rating": rating["final_points"], "provisional": rating["provisional"], "rank": None,
+        # Counted ROUNDS in the rating's 2-year window, not tournaments: an event with two ranking
+        # rounds contributes two. The board labels it "Rated rounds" for that reason.
+        "competitions": rating["competitions"],
         "peak": _points(rating, "peak"), "consistency": _points(rating, "consistency"),
         "form": _points(rating, "form"),
         "peak_score": _score(rating, "peak"), "consistency_score": _score(rating, "consistency"),

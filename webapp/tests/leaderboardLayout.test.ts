@@ -43,40 +43,41 @@ type Regime = "normal" | "tight" | "tighter";
 
 /** Every column, in page order, with the tier at which it drops (0 never drops). Keyed by data-col, because three
  *  headings now appear twice: Peak, Cons. and Form are points under Rating and scores under Scores. */
-const COLUMNS: { col: string; tier: number; compoundOnly?: boolean }[] = [
+const COLUMNS: { col: string; tier: number }[] = [
   { col: "rank", tier: 0 }, { col: "name", tier: 0 }, { col: "age", tier: 6 },
   { col: "rating", tier: 0 }, { col: "peak", tier: 0 }, { col: "consistency", tier: 0 }, { col: "form", tier: 0 },
-  { col: "peak_score", tier: 6 }, { col: "consistency_score", tier: 5 }, { col: "form_score", tier: 3 },
-  { col: "win_pct", tier: 8 }, { col: "h2h_arrow_avg", tier: 4, compoundOnly: true },
-  { col: "qual_arrow_avg", tier: 7 }, { col: "gap", tier: 2 }, { col: "medals", tier: 1 },
+  { col: "competitions", tier: 5 },
+  { col: "peak_score", tier: 7 }, { col: "consistency_score", tier: 4 }, { col: "form_score", tier: 3 },
+  { col: "gap", tier: 2 }, { col: "win_pct", tier: 8 }, { col: "medals", tier: 1 },
 ];
 
 /** Px each column needs (its min-content width) in each regime. A column has no figure in a regime the CSS never
  *  shows it in. */
 const COLUMN_BUDGET: Record<string, Partial<Record<Regime, number>>> = {
   rank: { normal: 65, tight: 52, tighter: 41 },
-  name: { normal: 180, tight: 107, tighter: 99 },
-  age: { normal: 62, tight: 30 },
-  rating: { normal: 94, tight: 56, tighter: 45 },
+  name: { normal: 180, tight: 96, tighter: 86 },
+  age: { normal: 63, tight: 30 },
+  rating: { normal: 94, tight: 57, tighter: 46 },
   peak: { normal: 70, tight: 36, tighter: 28 },
   consistency: { normal: 77, tight: 42, tighter: 32 },
-  form: { normal: 73, tight: 40, tighter: 31 },
-  peak_score: { normal: 70, tight: 36 },
+  form: { normal: 73, tight: 40, tighter: 32 },
+  competitions: { normal: 69, tight: 55 },
+  peak_score: { normal: 71, tight: 36, tighter: 29 },
   consistency_score: { normal: 77, tight: 42 },
   form_score: { normal: 73 },
-  win_pct: { normal: 78, tight: 44, tighter: 35 },
-  h2h_arrow_avg: { normal: 62, tight: 50 },
-  qual_arrow_avg: { normal: 63, tight: 50, tighter: 76 },
-  gap: { normal: 64 },
+  // 107, not the 64 the column's own content needs: "Qualification" is a one-column group, and the
+  // heading sets the floor. It is the whole of the 32px overflow below.
+  gap: { normal: 107 },
+  win_pct: { normal: 79, tight: 45, tighter: 47 },
   medals: { normal: 88 },
 };
 
-/** How far past the room a board may reach at its widest, by the operator's decision of 2026-10-06. Recurve must
- *  still fit. Compound is allowed 42px: the browser measured the real overflow at 20px, and the budgets above add
- *  another 22 because each column keeps the LARGER of the two boards' readings, which over-states a board whose
- *  own columns measured narrower. The allowance is the conservative figure on purpose -- it is the one a new
- *  column would have to pass. */
-const OVERFLOW_ALLOWANCE = { recurve: 0, compound: 42 };
+/** How far past the room the board may reach at its widest, by the operator's decision of 2026-10-06 to accept a
+ *  scroll rather than lose a column. Measured at 32px on 2026-10-07: every column but `gap` fits, and `gap` is
+ *  43px wider than its content because the "Qualification" heading stands over it alone. Shortening that heading
+ *  would remove the overflow; the operator was told and chose the clearer word. Both boards now carry the same
+ *  columns, so there is one figure rather than two. */
+const OVERFLOW_ALLOWANCE = 32;
 
 /** The CSS the budgets were measured against. Changing any of these makes COLUMN_BUDGET stale. */
 const MEASURED_WITH: Record<Regime, { nameMin: number }> = {
@@ -118,7 +119,7 @@ function room(w: number): number {
 }
 
 const row = (): LeaderRow => ({
-  id: "AAI-1", name: "Archer", state: "Delhi", age: 25, vbf: false, prov_id: false, rating: 50, provisional: false,
+  id: "AAI-1", name: "Archer", state: "Delhi", age: 25, vbf: false, prov_id: false, rating: 50, competitions: 5, provisional: false,
   rank: 1, peak: null, consistency: null, form: null, peak_score: null, consistency_score: null, form_score: null,
   medals: { gold: 0, silver: 0, bronze: 0 }, win_pct: null, h2h_arrow_avg: null, qual_arrow_avg: null, gap: null,
 });
@@ -148,9 +149,8 @@ describe("the leaderboard's width design: the columns, the order they drop, and 
     expect(Object.keys(COLUMN_BUDGET)).toEqual(COLUMNS.map((c) => c.col));
   });
 
-  it("drops the compound-only arrow average on a recurve board, and nothing else", () => {
-    const recurve = columnsOn("RM70").map((c) => c.col);
-    expect(recurve).toEqual(COLUMNS.filter((c) => !c.compoundOnly).map((c) => c.col));
+  it("shows the same columns on a compound board as on a recurve one", () => {
+    expect(columnsOn("CM50")).toEqual(columnsOn("RM70"));
   });
 
   it("has a media rule for every tier a column carries, Medals first and Gap to leader second", () => {
@@ -166,12 +166,17 @@ describe("the leaderboard's width design: the columns, the order they drop, and 
     for (let i = 1; i < byTier.length; i++) expect(byTier[i].width).toBeLessThanOrEqual(byTier[i - 1].width);
   });
 
-  it("keeps the recurve board inside its room at the widest, and the compound board inside its allowance", () => {
+  it("stays inside its overflow allowance at the widest", () => {
     const have = room(PAGE_MAX + 100);          // wide enough that the page sits at its 1240px cap
-    const recurve = needs(columnsOn("RM70"), "normal");
-    const compound = needs(columnsOn("CM50"), "normal");
-    expect(recurve - have, `recurve needs ${recurve} of ${have}`).toBeLessThanOrEqual(OVERFLOW_ALLOWANCE.recurve);
-    expect(compound - have, `compound needs ${compound} of ${have}`).toBeLessThanOrEqual(OVERFLOW_ALLOWANCE.compound);
+    const wants = needs(columnsOn("RM70"), "normal");
+    expect(wants - have, `the board needs ${wants} of ${have}`).toBeLessThanOrEqual(OVERFLOW_ALLOWANCE);
+  });
+
+  it("fits at the two narrower regimes, where the board must not scroll at all", () => {
+    for (const [regime, at] of [["tight", 900], ["tighter", 420]] as const) {
+      const shown = columnsOn("RM70").filter((c) => !c.tier || !hideRules.some((h) => h.tier === c.tier && at <= h.width));
+      expect(needs(shown, regime), `${regime} at ${at}px`).toBeLessThanOrEqual(room(at));
+    }
   });
 
   it("writes Consistency as Cons., with the full word still the accessible name", () => {
