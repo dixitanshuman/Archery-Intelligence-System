@@ -11,7 +11,7 @@ type SortKey = "rank" | "name" | "age" | "rating" | "peak" | "consistency" | "fo
 /** The headings above the columns. A column with no group sits under a blank cell. */
 type Group = "rating" | "scores" | "qual" | "h2h";
 const GROUP_LABEL: Record<Group, string> = {
-  rating: "Rating", scores: "Scores", qual: "Qualification", h2h: "H2H",
+  rating: "Rating", scores: "Scores", qual: "Qualify", h2h: "H2H",
 };
 type Column = {
   /** `label` is what the heading shows. `aria` is what a screen reader hears when the two differ,

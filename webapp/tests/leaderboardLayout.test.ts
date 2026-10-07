@@ -65,19 +65,19 @@ const COLUMN_BUDGET: Record<string, Partial<Record<Regime, number>>> = {
   peak_score: { normal: 71, tight: 36, tighter: 29 },
   consistency_score: { normal: 77, tight: 42 },
   form_score: { normal: 73 },
-  // 107, not the 64 the column's own content needs: "Qualification" is a one-column group, and the
-  // heading sets the floor. It is the whole of the 32px overflow below.
-  gap: { normal: 107 },
+  // 67, which is the heading "Qualify" rather than the 64 the column's own content needs: a
+  // one-column group's heading sets the floor. It was 107 while the heading read "Qualification",
+  // and that alone put the board 32px over its room.
+  gap: { normal: 67 },
   win_pct: { normal: 79, tight: 45, tighter: 47 },
   medals: { normal: 88 },
 };
 
-/** How far past the room the board may reach at its widest, by the operator's decision of 2026-10-06 to accept a
- *  scroll rather than lose a column. Measured at 32px on 2026-10-07: every column but `gap` fits, and `gap` is
- *  43px wider than its content because the "Qualification" heading stands over it alone. Shortening that heading
- *  would remove the overflow; the operator was told and chose the clearer word. Both boards now carry the same
- *  columns, so there is one figure rather than two. */
-const OVERFLOW_ALLOWANCE = 32;
+/** How far past the room the board may reach at its widest. Zero again as of 2026-10-07: the operator shortened
+ *  the Qualification heading to "Qualify", which took the gap column from 107px to 67 and brought the board back
+ *  inside its room at 1146 of 1154. It is a tight fit -- eight pixels -- so a new column, a longer heading or a
+ *  wider value will fail this test, which is the point. */
+const OVERFLOW_ALLOWANCE = 0;
 
 /** The CSS the budgets were measured against. Changing any of these makes COLUMN_BUDGET stale. */
 const MEASURED_WITH: Record<Regime, { nameMin: number }> = {
@@ -166,7 +166,7 @@ describe("the leaderboard's width design: the columns, the order they drop, and 
     for (let i = 1; i < byTier.length; i++) expect(byTier[i].width).toBeLessThanOrEqual(byTier[i - 1].width);
   });
 
-  it("stays inside its overflow allowance at the widest", () => {
+  it("fits inside its room at the widest, with no sideways scroll", () => {
     const have = room(PAGE_MAX + 100);          // wide enough that the page sits at its 1240px cap
     const wants = needs(columnsOn("RM70"), "normal");
     expect(wants - have, `the board needs ${wants} of ${have}`).toBeLessThanOrEqual(OVERFLOW_ALLOWANCE);

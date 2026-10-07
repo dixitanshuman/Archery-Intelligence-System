@@ -61,7 +61,7 @@ describe("the leaderboard page, item 1: whole numbers on the board, full precisi
     const { html } = render([row()]);
     const groups = [...(html.match(/<tr class="groups">[\s\S]*?<\/tr>/)?.[0] ?? "")
       .matchAll(/<th[^>]*colspan="(\d+)"[^>]*>([^<]*)<\/th>/gi)].map((m) => [m[2], Number(m[1])]);
-    expect(groups).toEqual([["", 1], ["", 1], ["", 1], ["Rating", 5], ["Scores", 3], ["Qualification", 1], ["H2H", 1], ["", 1]]);
+    expect(groups).toEqual([["", 1], ["", 1], ["", 1], ["Rating", 5], ["Scores", 3], ["Qualify", 1], ["H2H", 1], ["", 1]]);
   });
 
   it("rounds a positive and a negative gap the same distance from zero", () => {
