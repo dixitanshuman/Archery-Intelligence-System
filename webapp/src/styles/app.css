@@ -710,6 +710,9 @@ table.board th { vertical-align: bottom; }
    what let the eye follow a column up to the heading it belongs to. The band is deliberately faint:
    it has to separate four groups without competing with the numbers. */
 table.board tr.groups th { padding-bottom: 2px; font-size: 10px; letter-spacing: .09em; color: var(--ink2); }
+/* A heading is centred over the columns it covers, which is what shows how far its group reaches. Only the
+   labelled cells: the blanks over Rank, Archer, Age and Rated rounds must not pull anything to the centre. */
+table.board tr.groups th.g { text-align: center; }
 table.board tr.groups th.g { border-bottom: 1px solid var(--line); }
 table.board .gb { background: color-mix(in srgb, var(--ink) 4%, transparent); }
 table.board .gs { border-left: 1px solid var(--line); }
@@ -718,7 +721,7 @@ table.board th.wrap { white-space: normal; }
 table.board .nm { min-width: 180px; }
 table.board .short { display: none; }
 /* The board never scrolls sideways. As the screen narrows, columns drop out whole, in this order: Medals, Gap to leader,
-   Rated comps, Recent avg, Age, Best, Arrow avg, Win % (each width is where the next column would no longer fit).
+   Form score, Cons. score, Rated rounds, Age, Peak score, Win % (each width is where the next column would no longer fit).
    Rank, Archer, Rating, Peak, Consistency and Form never drop. Below 1040px the table is also tightened (smaller type and
    padding, no (i) links, Consistency written "Cons."), and below 520px tightened again. */
 @media (max-width: 1259px) { table.board .hide-1 { display: none; } }
