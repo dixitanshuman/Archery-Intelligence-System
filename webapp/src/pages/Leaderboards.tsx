@@ -6,19 +6,17 @@ import { DASH, fmtArrow, fmtWhole } from "../lib/format";
 import type { MethodId } from "../lib/method";
 import type { LeaderIndex, LeaderRow, Leaderboard } from "../types";
 
-type SortKey = "rank" | "name" | "age" | "rating" | "peak" | "consistency" | "form"
-  | "peak_score" | "consistency_score" | "form_score" | "win_pct" | "h2h_arrow_avg" | "qual_arrow_avg" | "gap";
+type SortKey = "rank" | "name" | "age" | "rating" | "peak" | "consistency" | "form" | "competitions"
+  | "peak_score" | "consistency_score" | "form_score" | "gap" | "win_pct";
 /** The headings above the columns. A column with no group sits under a blank cell. */
-type Group = "rating" | "scores" | "h2h" | "qual";
+type Group = "rating" | "scores" | "qual" | "h2h";
 const GROUP_LABEL: Record<Group, string> = {
-  rating: "Rating", scores: "Scores", h2h: "H2H", qual: "Qualification",
+  rating: "Rating", scores: "Scores", qual: "Qualify", h2h: "H2H",
 };
 type Column = {
   /** `label` is what the heading shows. `aria` is what a screen reader hears when the two differ,
    *  which is how "Cons." keeps its full name without costing the width "Consistency" does. */
   key: SortKey; label: string; aria?: string; title?: string; info?: MethodId; group?: Group;
-  /** Shown only on the compound boards: recurve elimination is set play, so there is no arrow figure to average. */
-  compoundOnly?: boolean;
 };
 const COLUMNS: Column[] = [
   { key: "rank", label: "Rank" },
@@ -28,21 +26,16 @@ const COLUMNS: Column[] = [
   { key: "peak", label: "Peak", title: "Peak points: their best scores against the world benchmark", info: "rating", group: "rating" },
   { key: "consistency", label: "Cons.", aria: "Consistency", title: "Consistency points: how their typical scores compare with the world benchmark; blank with too few rounds", info: "rating", group: "rating" },
   { key: "form", label: "Form", title: "Form points: how their recent scores compare with the world benchmark", info: "rating", group: "rating" },
+  { key: "competitions", label: "Rated rounds", title: "Counted qualification rounds in the rating's 2-year window. Rounds, not tournaments: an event with two ranking rounds contributes two", info: "provisional", group: "rating" },
   { key: "peak_score", label: "Peak", title: "The score behind the Peak points: the mean of their best rounds, 8 for a senior, 6 at under-21, 4 at under-18", info: "rating", group: "scores" },
   { key: "consistency_score", label: "Cons.", aria: "Consistency", title: "The score behind the Consistency points", info: "rating", group: "scores" },
   { key: "form_score", label: "Form", title: "The score behind the Form points", info: "rating", group: "scores" },
-  { key: "win_pct", label: "Win %", title: "Elimination and round-robin matches together; a percentage from 6 matches", info: "leaderboards", group: "h2h" },
-  { key: "h2h_arrow_avg", label: "Arrow avg", title: "Arrow average over elimination and round robin, last 12 months. Compound only: recurve elimination is set play, so there are no arrows to average", info: "arrow-average", group: "h2h", compoundOnly: true },
-  { key: "qual_arrow_avg", label: "Arrow avg", title: "Arrow average over qualification rounds, last 12 months", info: "arrow-average", group: "qual" },
   { key: "gap", label: "Gap to leader", title: "Median gap to the field's leader, last 2 years", info: "gap-to-leader", group: "qual" },
+  { key: "win_pct", label: "Win %", title: "Elimination and round-robin matches together; a percentage from 6 matches", info: "leaderboards", group: "h2h" },
 ];
-/** Compound boards carry an elimination arrow average; recurve boards do not. */
-export const isCompound = (category: string): boolean => category.startsWith("C");
-export const columnsFor = (category: string): Column[] =>
-  COLUMNS.filter((c) => !c.compoundOnly || isCompound(category));
 const ASCENDING = new Set<SortKey>(["rank", "name", "age"]);
 /** Headings of more than one word may wrap, so the board fits a laptop screen without squeezing the names. */
-const WRAPS = new Set<SortKey>(["h2h_arrow_avg", "qual_arrow_avg", "gap"]);
+const WRAPS = new Set<SortKey>(["competitions", "gap"]);
 /** The order columns drop out as the screen narrows (see "table.board .hide-n" in app.css, which holds the widths):
  *  1 goes first. A hidden column is not shown at all, never clipped. Rank, Archer, Overall, Peak, Cons. and Form
  *  never drop.
@@ -50,9 +43,17 @@ const WRAPS = new Set<SortKey>(["h2h_arrow_avg", "qual_arrow_avg", "gap"]);
  *  The H2H arrow average goes early, with tier 4: it exists only on the compound boards, and keeping both arrow
  *  averages to the narrowest widths left a phone carrying two columns of the same heading. */
 const DROPS: Partial<Record<SortKey | "medals", number>> = {
-  medals: 1, gap: 2, form_score: 3, h2h_arrow_avg: 4, consistency_score: 5, age: 6, peak_score: 6,
-  qual_arrow_avg: 7, win_pct: 8,
+  medals: 1, gap: 2, form_score: 3, consistency_score: 4, competitions: 5, age: 6, peak_score: 7, win_pct: 8,
 };
+/** Shading and the rule at a group's left edge. The first column of a group opens it; `gb` alternates
+ *  the band so neighbouring groups differ, which is what makes a column traceable up to its heading. */
+const GROUP_ORDER: Group[] = ["rating", "scores", "qual", "h2h"];
+const band = (group: Group): string => ` g-${group}${GROUP_ORDER.indexOf(group) % 2 ? " gb" : ""}`;
+const groupStart = (c: Column, i: number): string =>
+  c.group && COLUMNS[i - 1]?.group !== c.group ? " gs" : "";
+/** A header cell carries its group's band and the boundary rule, as the body cells do. */
+const headClass = (c: Column, i: number): string =>
+  (c.group ? band(c.group) : "") + groupStart(c, i);
 const hide = (key: SortKey | "medals") => (DROPS[key] ? ` hide-${DROPS[key]}` : "");
 const AGES = [["all", "All ages"], ["u21", "Under 21"], ["u18", "Under 18"], ["21plus", "21 and over"]] as const;
 
@@ -101,17 +102,16 @@ function Row({ r, cat, filter }: { r: LeaderRow; cat: string; filter: string }) 
         <div className="dt">{r.state ?? DASH}</div>
       </td>
       <td className={"n" + hide("age")}>{r.age ?? DASH}</td>
-      <td className="n"><b>{fmtWhole(r.rating)}</b></td>
-      <td className="n">{fmtWhole(r.peak)}</td>
-      <td className="n">{fmtWhole(r.consistency)}</td>
-      <td className="n">{fmtWhole(r.form)}</td>
-      <td className={"n" + hide("peak_score")}>{fmtWhole(r.peak_score)}</td>
-      <td className={"n" + hide("consistency_score")}>{fmtWhole(r.consistency_score)}</td>
-      <td className={"n" + hide("form_score")}>{fmtWhole(r.form_score)}</td>
-      <td className={"n" + hide("win_pct")}>{fmtWhole(r.win_pct)}{r.win_pct !== null ? "%" : ""}</td>
-      {isCompound(cat) && <td className={"n" + hide("h2h_arrow_avg")}>{fmtArrow(r.h2h_arrow_avg)}</td>}
-      <td className={"n" + hide("qual_arrow_avg")}>{fmtArrow(r.qual_arrow_avg)}</td>
-      <td className={"n" + hide("gap")}>{fmtWhole(r.gap, true)}</td>
+      <td className={"n" + band("rating")}><b>{fmtWhole(r.rating)}</b></td>
+      <td className={"n" + band("rating")}>{fmtWhole(r.peak)}</td>
+      <td className={"n" + band("rating")}>{fmtWhole(r.consistency)}</td>
+      <td className={"n" + band("rating")}>{fmtWhole(r.form)}</td>
+      <td className={"n" + band("rating") + hide("competitions")}>{r.competitions}</td>
+      <td className={"n" + band("scores") + hide("peak_score")}>{fmtWhole(r.peak_score)}</td>
+      <td className={"n" + band("scores") + hide("consistency_score")}>{fmtWhole(r.consistency_score)}</td>
+      <td className={"n" + band("scores") + hide("form_score")}>{fmtWhole(r.form_score)}</td>
+      <td className={"n" + band("qual") + hide("gap")}>{fmtWhole(r.gap, true)}</td>
+      <td className={"n" + band("h2h") + hide("win_pct")}>{fmtWhole(r.win_pct)}{r.win_pct !== null ? "%" : ""}</td>
       <td className={"n" + hide("medals")} title="National medals: gold · silver · bronze">
         {r.medals.gold}<span className="vh"> gold</span> · {r.medals.silver}<span className="vh"> silver</span> · {r.medals.bronze}<span className="vh"> bronze</span>
       </td>
@@ -120,18 +120,19 @@ function Row({ r, cat, filter }: { r: LeaderRow; cat: string; filter: string }) 
 }
 
 /** The group heading row: one cell per run of columns sharing a group, plus a blank for each that has none. */
-export function groupRuns(cols: Column[]): { label: string | null; span: number; hide: string }[] {
-  const runs: { label: string | null; span: number; tiers: (number | undefined)[] }[] = [];
+export function groupRuns(cols: Column[]): { label: string | null; span: number; cls: string; hide: string }[] {
+  const runs: { label: string | null; span: number; group?: Group; tiers: (number | undefined)[] }[] = [];
   for (const c of cols) {
     const last = runs[runs.length - 1];
     const label = c.group ? GROUP_LABEL[c.group] : null;
     if (last && last.label === label && label !== null) { last.span += 1; last.tiers.push(DROPS[c.key]); }
-    else runs.push({ label, span: 1, tiers: [DROPS[c.key]] });
+    else runs.push({ label, span: 1, group: c.group, tiers: [DROPS[c.key]] });
   }
   // A heading must vanish with the last of its columns, or it would stand as a phantom column once
   // they have all dropped. It never vanishes while any column under it never drops.
-  return runs.map(({ label, span, tiers }) => ({
+  return runs.map(({ label, span, group, tiers }) => ({
     label, span,
+    cls: group ? band(group) + " gs" : "",
     hide: tiers.some((t) => t === undefined) ? "" : ` hide-${Math.max(...(tiers as number[]))}`,
   }));
 }
@@ -140,20 +141,20 @@ function BoardTable({ rows, cat, filter, sort, onSort, label }: {
   rows: LeaderRow[]; cat: string; filter: string; sort: SortKey; onSort: (key: SortKey) => void; label: string;
 }) {
   if (rows.length === 0) return <p className="empty">No archer matches these filters.</p>;
-  const cols = columnsFor(cat);
-  const runs = [...groupRuns(cols), { label: null, span: 1, hide: hide("medals") }];
+  const cols = COLUMNS;
+  const runs = [...groupRuns(cols), { label: null, span: 1, cls: "", hide: hide("medals") }];
   return (
     <div className="table-wrap">
       <table className="board" aria-label={label}>
         <thead>
           <tr className="groups">
             {runs.map((g, i) => (
-              <th key={i} className={(g.label ? "g" : "") + g.hide} colSpan={g.span} scope="colgroup">{g.label}</th>
+              <th key={i} className={(g.label ? "g" : "") + g.cls + g.hide} colSpan={g.span} scope="colgroup">{g.label}</th>
             ))}
           </tr>
           <tr>
-            {cols.map((c) => (
-              <th key={c.key} className={(c.key === "name" ? "nm" : WRAPS.has(c.key) ? "n wrap" : "n") + hide(c.key)} title={c.title}
+            {cols.map((c, i) => (
+              <th key={c.key} className={(c.key === "name" ? "nm" : WRAPS.has(c.key) ? "n wrap" : "n") + headClass(c, i) + hide(c.key)} title={c.title}
                 data-col={c.key}
                 aria-sort={sort === c.key ? (ASCENDING.has(c.key) ? "ascending" : "descending") : "none"}>
                 <button type="button" className="sort" aria-label={c.aria} onClick={() => onSort(c.key)}>{c.label}</button>{c.info && <Info id={c.info} />}

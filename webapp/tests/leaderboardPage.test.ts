@@ -15,7 +15,7 @@ vi.mock("../src/lib/api", () => ({
 export function row(overrides: Partial<LeaderRow> = {}): LeaderRow {
   return {
     id: "AAI-1", name: "Archer", state: "Delhi", age: 25, vbf: false, prov_id: false,
-    rating: 50, provisional: false, rank: 1,
+    rating: 50, competitions: 5, provisional: false, rank: 1,
     peak: null, consistency: null, form: null,
     peak_score: null, consistency_score: null, form_score: null, medals: { gold: 0, silver: 0, bronze: 0 },
     win_pct: null, h2h_arrow_avg: null, qual_arrow_avg: null, gap: null,
@@ -36,10 +36,10 @@ function render(ranked: LeaderRow[], search = "", provisional: LeaderRow[] = [])
 }
 
 describe("the leaderboard page, item 1: whole numbers on the board, full precision underneath", () => {
-  it("rounds Overall, the three scores, Win % and Gap to whole numbers, and leaves Arrow avg at 2 decimals", () => {
+  it("rounds Overall, the three scores, Win % and Gap to whole numbers, and shows Rated rounds as the count it is", () => {
     const { head, body } = render([row({
-      rating: 64.5, peak: 98.6, peak_score: 655.5, consistency_score: 650.4, form_score: 660.6,
-      win_pct: 46.8, qual_arrow_avg: 9.1, gap: -64.5,
+      rating: 64.5, peak: 98.6, competitions: 28, peak_score: 655.5, consistency_score: 650.4, form_score: 660.6,
+      win_pct: 46.8, gap: -64.5,
     })]);
     // Peak, Consistency and Form each appear twice -- points under Rating, score under Scores -- so
     // a label alone is ambiguous and the second occurrence is the one that carries the score.
@@ -52,8 +52,8 @@ describe("the leaderboard page, item 1: whole numbers on the board, full precisi
     expect(nth("Peak", 2)).toBe("656");       // the score behind them
     expect(nth("Cons", 2)).toBe("650");
     expect(nth("Form", 2)).toBe("661");
+    expect(nth("Rated rounds")).toBe("28");   // a count, never rounded or averaged
     expect(nth("Win %")).toBe("47%");
-    expect(nth("Arrow avg")).toBe("9.10");    // qualification: a recurve board has no H2H column
     expect(nth("Gap")).toBe("−65");
   });
 
@@ -61,7 +61,7 @@ describe("the leaderboard page, item 1: whole numbers on the board, full precisi
     const { html } = render([row()]);
     const groups = [...(html.match(/<tr class="groups">[\s\S]*?<\/tr>/)?.[0] ?? "")
       .matchAll(/<th[^>]*colspan="(\d+)"[^>]*>([^<]*)<\/th>/gi)].map((m) => [m[2], Number(m[1])]);
-    expect(groups).toEqual([["", 1], ["", 1], ["", 1], ["Rating", 4], ["Scores", 3], ["H2H", 1], ["Qualification", 2], ["", 1]]);
+    expect(groups).toEqual([["", 1], ["", 1], ["", 1], ["Rating", 5], ["Scores", 3], ["Qualify", 1], ["H2H", 1], ["", 1]]);
   });
 
   it("rounds a positive and a negative gap the same distance from zero", () => {
@@ -190,9 +190,8 @@ describe("the leaderboard page, never scrolling sideways: columns drop out whole
     expect(tierOf("Medals")).toBeUndefined();   // Medals' header is not a sort button: see the next line
     expect(html).toMatch(/<th class="n hide-1"[^>]*title="National medals[^>]*>Medals/);
     expect(tierOf("Gap to leader")).toBe("2");
-    // Tier 4 is the H2H arrow average, which exists only on a compound board; this renders RM70.
     const used = new Set([...html.matchAll(/hide-(\d)/g)].map((m) => Number(m[1])));
-    expect([...used].sort()).toEqual([1, 2, 3, 5, 6, 7, 8]);
+    expect([...used].sort()).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
     expect(breakpoints.map((b) => b.tier).sort()).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
   });
 
