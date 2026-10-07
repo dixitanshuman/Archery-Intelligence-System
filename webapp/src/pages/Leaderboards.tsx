@@ -22,11 +22,11 @@ const COLUMNS: Column[] = [
   { key: "rank", label: "Rank" },
   { key: "name", label: "Archer" },
   { key: "age", label: "Age", info: "ages" },
+  { key: "competitions", label: "Rated rounds", title: "Counted qualification rounds in the rating's 2-year window. Rounds, not tournaments: an event with two ranking rounds contributes two", info: "provisional" },
   { key: "rating", label: "Overall", title: "Final Points: the BullsAi rating", info: "rating", group: "rating" },
   { key: "peak", label: "Peak", title: "Peak points: their best scores against the world benchmark", info: "rating", group: "rating" },
   { key: "consistency", label: "Cons.", aria: "Consistency", title: "Consistency points: how their typical scores compare with the world benchmark; blank with too few rounds", info: "rating", group: "rating" },
   { key: "form", label: "Form", title: "Form points: how their recent scores compare with the world benchmark", info: "rating", group: "rating" },
-  { key: "competitions", label: "Rated rounds", title: "Counted qualification rounds in the rating's 2-year window. Rounds, not tournaments: an event with two ranking rounds contributes two", info: "provisional", group: "rating" },
   { key: "peak_score", label: "Peak", title: "The score behind the Peak points: the mean of their best rounds, 8 for a senior, 6 at under-21, 4 at under-18", info: "rating", group: "scores" },
   { key: "consistency_score", label: "Cons.", aria: "Consistency", title: "The score behind the Consistency points", info: "rating", group: "scores" },
   { key: "form_score", label: "Form", title: "The score behind the Form points", info: "rating", group: "scores" },
@@ -102,11 +102,11 @@ function Row({ r, cat, filter }: { r: LeaderRow; cat: string; filter: string }) 
         <div className="dt">{r.state ?? DASH}</div>
       </td>
       <td className={"n" + hide("age")}>{r.age ?? DASH}</td>
+      <td className={"n" + hide("competitions")}>{r.competitions}</td>
       <td className={"n" + band("rating")}><b>{fmtWhole(r.rating)}</b></td>
       <td className={"n" + band("rating")}>{fmtWhole(r.peak)}</td>
       <td className={"n" + band("rating")}>{fmtWhole(r.consistency)}</td>
       <td className={"n" + band("rating")}>{fmtWhole(r.form)}</td>
-      <td className={"n" + band("rating") + hide("competitions")}>{r.competitions}</td>
       <td className={"n" + band("scores") + hide("peak_score")}>{fmtWhole(r.peak_score)}</td>
       <td className={"n" + band("scores") + hide("consistency_score")}>{fmtWhole(r.consistency_score)}</td>
       <td className={"n" + band("scores") + hide("form_score")}>{fmtWhole(r.form_score)}</td>

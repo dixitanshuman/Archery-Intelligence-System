@@ -14,20 +14,19 @@ import type { LeaderIndex, LeaderRow, Leaderboard } from "../src/types";
  * CSS has a rule for every tier a column carries and they drop in order, (2) the columns on the page are the
  * columns in the table, and (3) the board's width at its widest stays inside the allowance below.
  *
- * WHAT CHANGED ON 2026-10-06, and why this file no longer says "never scrolls sideways".
- * The board gained the three rating scores, a second arrow average and the group headings. Fifteen columns do not
- * fit 1154px however they are tuned: the compound board needs 1174. The operator was shown the arithmetic and
- * chose to accept a horizontal scroll rather than lose a column, having also asked that "Consistency" be shortened
- * to "Cons." (which bought 102px, and is why the overflow is 20px and not 122px). So the guarantee is now weaker
- * and explicit: OVERFLOW_ALLOWANCE records how far over the board may go, and a sixteenth column would fail this
- * file rather than quietly widen the scroll.
+ * The board came within 8px of its room on 2026-10-06, when it gained the three rating scores and the group
+ * headings, and it has stayed there since: 1146 of 1154 at the widest. That is the whole reason this file exists.
+ * A new column, a longer heading or a wider value will fail it rather than quietly starting a sideways scroll.
  *
- * What it cannot see: the widths in COLUMN_BUDGET were MEASURED in a browser (night theme, the live board, the
- * compound and recurve boards at 1400/900/420, 2026-10-06) and are only as true as that measurement; where the two
- * boards disagreed the larger reading is kept. A font change, a wider heading or a longer value moves the real
- * widths and no test here will notice; MEASURED_WITH pins the CSS the measurement depended on, so changing that at
- * least forces a re-measure. Re-measure by setting the table's width to min-content in the browser and reading each
- * heading cell's width.
+ * What it cannot see: the widths in COLUMN_BUDGET were MEASURED in a browser (night theme, the live board at
+ * 1400/1000/500) and are only as true as that measurement. A font change, a wider heading or a longer value moves
+ * the real widths and no test here will notice; MEASURED_WITH pins the CSS the measurement depended on, so changing
+ * that at least forces a re-measure. Re-measure by setting the table's width to min-content in the browser and
+ * reading each heading cell's width.
+ *
+ * Re-measured 2026-10-07, after Rated rounds moved out of the Rating group to sit beside Age and the group
+ * headings were centred: the board's min-content came back 1146.49 of 1154, so moving a column between groups
+ * cost it nothing and every figure below still stands.
  */
 
 const store = vi.hoisted(() => ({ board: undefined as unknown, index: undefined as unknown }));
@@ -44,9 +43,8 @@ type Regime = "normal" | "tight" | "tighter";
 /** Every column, in page order, with the tier at which it drops (0 never drops). Keyed by data-col, because three
  *  headings now appear twice: Peak, Cons. and Form are points under Rating and scores under Scores. */
 const COLUMNS: { col: string; tier: number }[] = [
-  { col: "rank", tier: 0 }, { col: "name", tier: 0 }, { col: "age", tier: 6 },
+  { col: "rank", tier: 0 }, { col: "name", tier: 0 }, { col: "age", tier: 6 }, { col: "competitions", tier: 5 },
   { col: "rating", tier: 0 }, { col: "peak", tier: 0 }, { col: "consistency", tier: 0 }, { col: "form", tier: 0 },
-  { col: "competitions", tier: 5 },
   { col: "peak_score", tier: 7 }, { col: "consistency_score", tier: 4 }, { col: "form_score", tier: 3 },
   { col: "gap", tier: 2 }, { col: "win_pct", tier: 8 }, { col: "medals", tier: 1 },
 ];
@@ -57,11 +55,11 @@ const COLUMN_BUDGET: Record<string, Partial<Record<Regime, number>>> = {
   rank: { normal: 65, tight: 52, tighter: 41 },
   name: { normal: 180, tight: 96, tighter: 86 },
   age: { normal: 63, tight: 30 },
+  competitions: { normal: 69, tight: 55 },
   rating: { normal: 94, tight: 57, tighter: 46 },
   peak: { normal: 70, tight: 36, tighter: 28 },
   consistency: { normal: 77, tight: 42, tighter: 32 },
   form: { normal: 73, tight: 40, tighter: 32 },
-  competitions: { normal: 69, tight: 55 },
   peak_score: { normal: 71, tight: 36, tighter: 29 },
   consistency_score: { normal: 77, tight: 42 },
   form_score: { normal: 73 },

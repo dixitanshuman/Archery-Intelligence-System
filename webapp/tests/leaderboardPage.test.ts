@@ -61,7 +61,7 @@ describe("the leaderboard page, item 1: whole numbers on the board, full precisi
     const { html } = render([row()]);
     const groups = [...(html.match(/<tr class="groups">[\s\S]*?<\/tr>/)?.[0] ?? "")
       .matchAll(/<th[^>]*colspan="(\d+)"[^>]*>([^<]*)<\/th>/gi)].map((m) => [m[2], Number(m[1])]);
-    expect(groups).toEqual([["", 1], ["", 1], ["", 1], ["Rating", 5], ["Scores", 3], ["Qualify", 1], ["H2H", 1], ["", 1]]);
+    expect(groups).toEqual([["", 1], ["", 1], ["", 1], ["", 1], ["Rating", 4], ["Scores", 3], ["Qualify", 1], ["H2H", 1], ["", 1]]);
   });
 
   it("rounds a positive and a negative gap the same distance from zero", () => {
@@ -171,10 +171,12 @@ describe("the leaderboard page, item 8: value columns centred, the archer column
       [true, false, true, true, true, true, true, true, true, true, true, true, true, true]);
   });
 
-  it("centres the value cells and headings of the board table, and never the name column", () => {
+  it("centres the value cells and the group headings, and never the name column", () => {
     expect(rule("table.board td.n, table.board th.n")).toMatch(/text-align:\s*center/);
     const centred = [...css.replace(/\/\*[^]*?\*\//g, "").matchAll(/([^{}]+)\{[^{}]*text-align:\s*center[^{}]*\}/g)].map((m) => m[1].trim()).filter((sel) => sel.includes("board"));
-    expect(centred).toEqual(["table.board td.n, table.board th.n"]);                  // no rule that would reach the name cell
+    // Only these two. The second is the group row's labelled cells: th.g, never a bare th, because the blank
+    // cells of that row sit over Rank, Archer, Age and Rated rounds and one of them covers the name column.
+    expect(centred).toEqual(["table.board td.n, table.board th.n", "table.board tr.groups th.g"]);
     expect(rule("td.n, th.n")).toMatch(/text-align:\s*right/);                       // every other table keeps its right alignment
   });
 });
