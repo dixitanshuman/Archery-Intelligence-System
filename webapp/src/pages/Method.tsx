@@ -489,7 +489,7 @@ export function Method() {
             <p>
               <b>Results</b> lists every competition, newest first, as qualification rank → where they finished. "Q6 → Gold" means
               they qualified 6th and won. Its "vs leader" column is that competition's <See id="gap-to-leader">gap to the
-              leader</See>, and Source names the result document and page the score was read from. <b>Matches</b> lists every elimination match with the round, the opponent and the score:
+              leader</See>. <b>Matches</b> lists every elimination match with the round, the opponent and the score:
               set points for recurve, arrow totals for compound. Byes are not matches.
             </p>
           </Section>
