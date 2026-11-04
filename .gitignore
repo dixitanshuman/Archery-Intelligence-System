@@ -81,3 +81,7 @@ webapp/public/team/*
 
 # Local Netlify folder
 .netlify
+
+# Athlete media - kept on disk, far too large for git
+VBF Athlete Photos/
+Videos/
