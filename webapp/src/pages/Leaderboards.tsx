@@ -7,7 +7,9 @@ import type { MethodId } from "../lib/method";
 import type { LeaderIndex, LeaderRow, Leaderboard } from "../types";
 
 type SortKey = "rank" | "name" | "age" | "rating" | "peak" | "consistency" | "form" | "competitions"
-  | "peak_score" | "consistency_score" | "form_score" | "gap" | "win_pct";
+  | "peak_score" | "consistency_score" | "form_score" | "gap" | "win_pct" | "medals";
+/** Which way a column runs. Every column has one it opens in, and a second click on it gives the other. */
+type Sense = "asc" | "desc";
 /** The headings above the columns. A column with no group sits under a blank cell. */
 type Group = "rating" | "scores" | "qual" | "h2h";
 const GROUP_LABEL: Record<Group, string> = {
@@ -32,8 +34,13 @@ const COLUMNS: Column[] = [
   { key: "form_score", label: "Form", title: "The score behind the Form points", info: "rating", group: "scores" },
   { key: "gap", label: "Gap to leader", title: "Median gap to the field's leader, last 2 years", info: "gap-to-leader", group: "qual" },
   { key: "win_pct", label: "Win %", title: "Elimination and round-robin matches together; a percentage from 6 matches", info: "leaderboards", group: "h2h" },
+  { key: "medals", label: "Medals", title: "National medals: gold · silver · bronze", info: "medals" },
 ];
+/** The direction a column opens in: upwards for the three that read as a list, downwards for every column
+ *  where more is better, so one click always shows the end of it a reader came for. */
 const ASCENDING = new Set<SortKey>(["rank", "name", "age"]);
+const natural = (key: SortKey): Sense => (ASCENDING.has(key) ? "asc" : "desc");
+const flip = (sense: Sense): Sense => (sense === "asc" ? "desc" : "asc");
 /** Headings of more than one word may wrap, so the board fits a laptop screen without squeezing the names. */
 const WRAPS = new Set<SortKey>(["competitions", "gap"]);
 /** The order columns drop out as the screen narrows (see "table.board .hide-n" in app.css, which holds the widths):
@@ -42,7 +49,7 @@ const WRAPS = new Set<SortKey>(["competitions", "gap"]);
  *
  *  The H2H arrow average goes early, with tier 4: it exists only on the compound boards, and keeping both arrow
  *  averages to the narrowest widths left a phone carrying two columns of the same heading. */
-const DROPS: Partial<Record<SortKey | "medals", number>> = {
+const DROPS: Partial<Record<SortKey, number>> = {
   medals: 1, gap: 2, form_score: 3, consistency_score: 4, competitions: 5, age: 6, peak_score: 7, win_pct: 8,
 };
 /** Shading and the rule at a group's left edge. The first column of a group opens it; `gb` alternates
@@ -54,7 +61,7 @@ const groupStart = (c: Column, i: number): string =>
 /** A header cell carries its group's band and the boundary rule, as the body cells do. */
 const headClass = (c: Column, i: number): string =>
   (c.group ? band(c.group) : "") + groupStart(c, i);
-const hide = (key: SortKey | "medals") => (DROPS[key] ? ` hide-${DROPS[key]}` : "");
+const hide = (key: SortKey) => (DROPS[key] ? ` hide-${DROPS[key]}` : "");
 const AGES = [["all", "All ages"], ["u21", "Under 21"], ["u18", "Under 18"], ["21plus", "21 and over"]] as const;
 
 export function inAge(row: LeaderRow, age: string): boolean {
@@ -65,14 +72,21 @@ export function inAge(row: LeaderRow, age: string): boolean {
 }
 
 type Value = string | number | null;
+/** What a column sorts on. Medals is the tally read as one number, gold ahead of silver ahead of bronze, which
+ *  is how a medal table has always ranked: one gold outranks any number of silvers. Every other column is the
+ *  figure it shows. */
+const value = (r: LeaderRow, key: SortKey): Value =>
+  key === "medals" ? r.medals.gold * 1e6 + r.medals.silver * 1e3 + r.medals.bronze : r[key];
+
 /** One column's own comparison, with no tiebreak: a column puts its missing values last whichever way it
- *  runs, and two rows this calls level are level, which is what lets them share a rank. */
-function compare(key: SortKey, x: Value, y: Value): number {
+ *  runs -- reversing a column brings the bottom of it up, never the blanks -- and two rows this calls level
+ *  are level, which is what lets them share a rank. */
+function compare(key: SortKey, x: Value, y: Value, sense: Sense): number {
   if (x === y) return 0;
   if (x === null) return 1;
   if (y === null) return -1;
   const cmp = typeof x === "string" ? x.localeCompare(String(y)) : Number(x) - Number(y);
-  return ASCENDING.has(key) ? cmp : -cmp;
+  return sense === "asc" ? cmp : -cmp;
 }
 
 /** The Rank column over the rows actually shown, by the column the table is sorted on: 1..n, rows level on
@@ -81,19 +95,26 @@ function compare(key: SortKey, x: Value, y: Value): number {
  *  and would otherwise leave gaps (3, 7, 12); sorted by Age or Win % it counts ages or percentages the same
  *  way. An archer's rank is one more than the number shown ahead of them, and a row with no rank of its own
  *  (a provisional archer) stays without one, counting towards nobody else's. */
-export function renumbered(rows: LeaderRow[], key: SortKey = "rank"): LeaderRow[] {
-  const shown = rows.flatMap((r) => (r.rank === null ? [] : [r[key] as Value])).sort((a, b) => compare(key, a, b));
+export function renumbered(rows: LeaderRow[], key: SortKey = "rank", sense: Sense = natural(key)): LeaderRow[] {
+  // Rank itself counts from the published first place whichever way the rows run: reversing that column turns
+  // the board upside down to show its tail, it does not make the tail first. Every other column counts as shown,
+  // because it has no first place of its own -- the oldest archer heads a board sorted by age downwards.
+  const by: Sense = key === "rank" ? "asc" : sense;
+  const shown = rows.flatMap((r) => (r.rank === null ? [] : [value(r, key)])).sort((a, b) => compare(key, a, b, by));
   const first = new Map<Value, number>();
-  shown.forEach((value, i) => { if (!first.has(value)) first.set(value, i + 1); });
-  return rows.map((r) => (r.rank === null ? r : { ...r, rank: first.get(r[key] as Value) as number }));
+  shown.forEach((v, i) => { if (!first.has(v)) first.set(v, i + 1); });
+  return rows.map((r) => (r.rank === null ? r : { ...r, rank: first.get(value(r, key)) as number }));
 }
 
 /** Display order. Rows level on the sorted column fall back to the published rank, then the name, which is
  *  what keeps a run of level rows together for the rank they share. */
-export function ordered(rows: LeaderRow[], key: SortKey): LeaderRow[] {
-  if (key === "rank") return [...rows];
+export function ordered(rows: LeaderRow[], key: SortKey, sense: Sense = natural(key)): LeaderRow[] {
+  // Rank arrives in the board's own order and no comparison improves on it; reversed, it is that order read
+  // from the bottom, which carries the rows level on a rank up with it.
+  if (key === "rank") return sense === "asc" ? [...rows] : [...rows].reverse();
   return [...rows].sort((a, b) =>
-    compare(key, a[key], b[key]) || (a.rank ?? Infinity) - (b.rank ?? Infinity) || a.name.localeCompare(b.name));
+    compare(key, value(a, key), value(b, key), sense)
+    || (a.rank ?? Infinity) - (b.rank ?? Infinity) || a.name.localeCompare(b.name));
 }
 
 function Row({ r, cat, filter }: { r: LeaderRow; cat: string; filter: string }) {
@@ -143,12 +164,13 @@ export function groupRuns(cols: Column[]): { label: string | null; span: number;
   }));
 }
 
-function BoardTable({ rows, cat, filter, sort, onSort, label }: {
-  rows: LeaderRow[]; cat: string; filter: string; sort: SortKey; onSort: (key: SortKey) => void; label: string;
+function BoardTable({ rows, cat, filter, sort, sense, onSort, label }: {
+  rows: LeaderRow[]; cat: string; filter: string; sort: SortKey; sense: Sense;
+  onSort: (key: SortKey) => void; label: string;
 }) {
   if (rows.length === 0) return <p className="empty">No archer matches these filters.</p>;
   const cols = COLUMNS;
-  const runs = [...groupRuns(cols), { label: null, span: 1, cls: "", hide: hide("medals") }];
+  const runs = groupRuns(cols);
   return (
     <div className="table-wrap">
       <table className="board" aria-label={label}>
@@ -162,11 +184,10 @@ function BoardTable({ rows, cat, filter, sort, onSort, label }: {
             {cols.map((c, i) => (
               <th key={c.key} className={(c.key === "name" ? "nm" : WRAPS.has(c.key) ? "n wrap" : "n") + headClass(c, i) + hide(c.key)} title={c.title}
                 data-col={c.key}
-                aria-sort={sort === c.key ? (ASCENDING.has(c.key) ? "ascending" : "descending") : "none"}>
+                aria-sort={sort === c.key ? (sense === "asc" ? "ascending" : "descending") : "none"}>
                 <button type="button" className="sort" aria-label={c.aria} onClick={() => onSort(c.key)}>{c.label}</button>{c.info && <Info id={c.info} />}
               </th>
             ))}
-            <th className={"n" + hide("medals")} data-col="medals" title="National medals: gold · silver · bronze">Medals<Info id="medals" /></th>
           </tr>
         </thead>
         <tbody>{rows.map((r) => <Row key={r.id} r={r} cat={cat} filter={filter} />)}</tbody>
@@ -188,6 +209,9 @@ export function Leaderboards() {
   const rawState = params.get("state") ?? "";
   const state = board.data && rawState && board.data.states.includes(rawState) ? rawState : "";
   const sort = COLUMNS.find((c) => c.key === params.get("sort"))?.key ?? "rank";
+  // A column away from its own direction says so in the URL, so a board shared by its link opens as it was read.
+  const dir = params.get("dir");
+  const sense: Sense = dir === "asc" || dir === "desc" ? dir : natural(sort);
 
   const update = (changes: Record<string, string | null>) => {
     const next = new URLSearchParams(params);
@@ -206,9 +230,13 @@ export function Leaderboards() {
   const boardLoading = board.loading || (!board.error && !matches);
   const keep = (r: LeaderRow) => inAge(r, age) && (!state || r.state === state);
   // Ordered before renumbered: the order's tiebreak reads the published rank, which renumbering overwrites.
-  const ranked = current ? renumbered(ordered(current.ranked.filter(keep), sort), sort) : [];
-  const provisional = current ? ordered(current.provisional.filter(keep), sort) : [];
-  const onSort = (key: SortKey) => update({ sort: key === "rank" ? null : key });
+  const ranked = current ? renumbered(ordered(current.ranked.filter(keep), sort, sense), sort, sense) : [];
+  const provisional = current ? ordered(current.provisional.filter(keep), sort, sense) : [];
+  // A second click on the column already sorted turns it round; a click on any other opens it its own way.
+  const onSort = (key: SortKey) => {
+    const next = key === sort ? flip(sense) : natural(key);
+    update({ sort: key === "rank" ? null : key, dir: next === natural(key) ? null : next });
+  };
 
   return (
     <>
@@ -248,11 +276,11 @@ export function Leaderboards() {
                   {ranked.length} ranked · {provisional.length} provisional
                   {age !== "all" ? " · archers without a birth date appear only under All ages" : ""}
                 </p>
-                <BoardTable rows={ranked} cat={cat.key} filter={filter} sort={sort} onSort={onSort} label="Ranked" />
+                <BoardTable rows={ranked} cat={cat.key} filter={filter} sort={sort} sense={sense} onSort={onSort} label="Ranked" />
                 {provisional.length > 0 && (
                   <>
                     <h3 className="board-h">Provisional · fewer than 3 competitions in 2 years<Info id="provisional" /></h3>
-                    <BoardTable rows={provisional} cat={cat.key} filter={filter} sort={sort} onSort={onSort} label="Provisional" />
+                    <BoardTable rows={provisional} cat={cat.key} filter={filter} sort={sort} sense={sense} onSort={onSort} label="Provisional" />
                   </>
                 )}
               </>
