@@ -169,6 +169,44 @@ describe("the leaderboard page, item 5: Rank renumbers 1..n over the rows shown,
   });
 });
 
+describe("the leaderboard page: a second click turns a column round", () => {
+  it("reverses the rows and counts the rank down the board as it now reads", () => {
+    // Age downwards: G40 A30 E25 H22 C19, then the two 17s level and F16 last.
+    expect(ranksShown("?sort=age&dir=desc")).toEqual(
+      ["1:G", "2:A", "3:E", "4:H", "5:C", "6:B", "6:D", "8:F"]);
+  });
+
+  it("reads the board upside down when Rank is the column reversed, and relabels nobody", () => {
+    // The published ranks themselves, from the tail: reversing the view is not a demotion.
+    expect(ranksShown("?dir=desc")).toEqual(["8:H", "5:G", "5:F", "5:E", "4:D", "2:C", "2:B", "1:A"]);
+  });
+
+  it("marks the direction on the sorted column alone, which is what draws the arrow", () => {
+    expect(render(BOARD, "?sort=age").html).toMatch(/data-col="age" aria-sort="ascending"/);
+    const down = render(BOARD, "?sort=age&dir=desc").html;
+    expect(down).toMatch(/data-col="age" aria-sort="descending"/);
+    expect([...down.matchAll(/aria-sort="(ascending|descending)"/g)]).toHaveLength(1);
+  });
+
+  it("keeps the blanks at the bottom whichever way the column runs", () => {
+    const rows = [row({ id: "x", rank: 1, win_pct: null }), row({ id: "y", rank: 2, win_pct: 40 }),
+      row({ id: "z", rank: 3, win_pct: 60 })];
+    expect(ordered(rows, "win_pct", "desc").map((r) => r.id)).toEqual(["z", "y", "x"]);
+    expect(ordered(rows, "win_pct", "asc").map((r) => r.id)).toEqual(["y", "z", "x"]);
+  });
+
+  it("ranks medals as a medal table does, one gold ahead of any number of silvers", () => {
+    const rows = [
+      row({ id: "x", rank: 1, medals: { gold: 0, silver: 9, bronze: 9 } }),
+      row({ id: "y", rank: 2, medals: { gold: 1, silver: 0, bronze: 0 } }),
+      row({ id: "z", rank: 3, medals: { gold: 1, silver: 0, bronze: 0 } }),
+      row({ id: "w", rank: 4, medals: { gold: 0, silver: 0, bronze: 1 } }),
+    ];
+    const shown = renumbered(ordered(rows, "medals"), "medals");
+    expect(shown.map((r) => [r.id, r.rank])).toEqual([["y", 1], ["z", 1], ["x", 3], ["w", 4]]);
+  });
+});
+
 describe("the leaderboard page, item 8: value columns centred, the archer column left", () => {
   const css = readFileSync(new URL("../src/styles/app.css", import.meta.url), "utf-8");
   const rule = (selector: string) => css.split(String.fromCharCode(10)).map((l) => l.trim()).find((l) => l.startsWith(selector + " {")) ?? "";
@@ -201,8 +239,8 @@ describe("the leaderboard page, never scrolling sideways: columns drop out whole
   it("has a media rule for every tier a column carries, Medals first and Gap to leader second", () => {
     const { html } = render([row()]);
     const tierOf = (label: string) => html.match(new RegExp(`<th class="[^"]*hide-([0-9])[^"]*"[^>]*><button[^>]*>${label}`))?.[1];
-    expect(tierOf("Medals")).toBeUndefined();   // Medals' header is not a sort button: see the next line
-    expect(html).toMatch(/<th class="n hide-1"[^>]*title="National medals[^>]*>Medals/);
+    expect(tierOf("Medals")).toBe("1");         // Medals sorts like every other column, so its heading is a button
+    expect(html).toMatch(/<th class="n hide-1" title="National medals[^>]*data-col="medals"/);
     expect(tierOf("Gap to leader")).toBe("2");
     const used = new Set([...html.matchAll(/hide-(\d)/g)].map((m) => Number(m[1])));
     expect([...used].sort()).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
