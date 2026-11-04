@@ -25,7 +25,7 @@ export function ResultsTable({ rows }: { rows: ResultRow[] }) {
     <div className="table-wrap">
       <table>
         <thead>
-          <tr><th>Competition</th><th className="n">Score</th><th className="n" title="Points from the best other score in the same field; positive means they led">vs leader</th><th>Rank → Finish</th><th>Source</th></tr>
+          <tr><th>Competition</th><th className="n">Score</th><th className="n" title="Points from the best other score in the same field; positive means they led">vs leader</th><th>Rank → Finish</th></tr>
         </thead>
         <tbody>
           {rows.map((r, i) => (
@@ -43,7 +43,6 @@ export function ResultsTable({ rows }: { rows: ResultRow[] }) {
                 {r.rank ? <>Q{r.rank}{r.rank_calculated && <span className="calc" title="Calculated: the page printed no rank">calc.</span>}</> : DASH}
                 {" → "}<Finish r={r} />
               </td>
-              <td className="muted">{r.source ?? DASH}{r.page ? `, p. ${r.page}` : ""}</td>
             </tr>
           ))}
         </tbody>

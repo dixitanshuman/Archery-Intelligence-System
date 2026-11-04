@@ -7,6 +7,11 @@ venv/
 .mypy_cache/
 .ruff_cache/
 
+# Node
+# webapp/.gitignore covers the site's own tree; this catches an install
+# that lands at the repository root.
+node_modules/
+
 # ------------------------------------------------------------------
 # Data, not code.
 #
