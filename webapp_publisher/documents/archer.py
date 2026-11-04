@@ -22,7 +22,7 @@ def result_row(r: Round, conditions: Conditions | None = None) -> dict:
     day = conditions.events.get(r.event_id) if conditions else None
     return {
         "day": r.day.isoformat(), "competition": r.competition, "competition_id": r.competition_id,
-        "archive": r.archive, "filters": list(r.filters), "score": r.score, "rounds": r.rounds,
+        "archive": r.archive, "age": r.age, "filters": list(r.filters), "score": r.score, "rounds": r.rounds,
         "rank": r.rank, "rank_calculated": r.rank_calculated, "finish": r.finish, "medal": r.medal,
         "source": r.source, "page": r.page, "single_distance": r.single_distance,
         "first_distance": r.first_distance, "below_floor": r.below_floor,

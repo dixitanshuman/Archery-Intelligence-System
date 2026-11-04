@@ -65,7 +65,8 @@ describe("the archer page, item 9: the spread tile is Standard Deviation", () =>
 
 describe("the archer page, item 11: the four world lines read alike", () => {
   const result = {
-    day: "2026-05-01", competition: "Nationals", competition_id: "n:1", archive: "national" as const, filters: ["all"], score: 650,
+    day: "2026-05-01", competition: "Nationals", competition_id: "n:1", archive: "national" as const,
+    age: "Senior", filters: ["all"], score: 650,
     rounds: 1, rank: 3, rank_calculated: false, finish: 3, medal: null, source: null, page: null, single_distance: false,
     first_distance: null, below_floor: false, gap_leader: null, gap_top8: null, best_other: null, top8_mean: null,
   };
@@ -78,6 +79,34 @@ describe("the archer page, item 11: the four world lines read alike", () => {
     const { html } = renderArcher(doc);
     const labels = [...html.matchAll(/<text class="wt"[^>]*>([^<]*)</g)].map((m) => m[1]);
     expect(labels).toEqual(["#1 · 678", "#3 · 671", "#8 · 662", "#32 · 641"]);
+  });
+});
+
+describe("the archer page: a result says which age field it was shot in", () => {
+  const row = {
+    day: "2026-05-01", competition: "Nationals", competition_id: "n:1", archive: "national" as const,
+    age: "Junior", filters: ["all"], score: 650, rounds: 1, rank: 3, rank_calculated: false, finish: 3,
+    medal: null, source: null, page: null, single_distance: false, first_distance: null, below_floor: false,
+    gap_leader: null, gap_top8: null, best_other: null, top8_mean: null,
+  };
+
+  it("puts the event's age level after the date and the archive, in the same line", () => {
+    const { html } = renderArcher(archer({ results: [row] }));
+    expect(html).toContain('<div class="dt">1 May 2026 · National · Junior</div>');
+  });
+
+  it("costs the table no column: its headings are the four it always had", () => {
+    const { html } = renderArcher(archer({ results: [row] }));
+    // The page holds several tables; the results one is the table carrying the vs leader heading.
+    const table = [...html.matchAll(/<table>[\s\S]*?<\/table>/g)].map((m) => m[0]).find((t) => t.includes("vs leader")) ?? "";
+    // The space is what keeps <thead> out: "<th" plus "ead" is a th tag to a looser pattern.
+    expect([...table.matchAll(/<th(?:\s[^>]*)?>([^<]*)</g)].map((m) => m[1]))
+      .toEqual(["Competition", "Score", "vs leader", "Rank → Finish"]);
+  });
+
+  it("says nothing extra when the document was published before the age level was carried", () => {
+    const { html } = renderArcher(archer({ results: [{ ...row, age: null }]  }));
+    expect(html).toContain('<div class="dt">1 May 2026 · National</div>');
   });
 });
 

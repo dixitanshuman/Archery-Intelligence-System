@@ -69,6 +69,9 @@ export interface Stats {
 }
 export interface ResultRow {
   day: string; competition: string; competition_id: string; archive: "national" | "international";
+  /** The event's own age level -- Senior, Junior or Sub Junior -- which is the field the score was shot in,
+   *  not the archer's age today. Null on a document published before it was carried through. */
+  age: string | null;
   filters: string[]; score: number | null; rounds: number; rank: number | null; rank_calculated: boolean;
   finish: number | null; medal: string | null; source: string | null; page: number | null;
   single_distance: boolean; first_distance: number | null; below_floor: boolean;

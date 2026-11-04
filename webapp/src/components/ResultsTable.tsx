@@ -33,7 +33,9 @@ export function ResultsTable({ rows }: { rows: ResultRow[] }) {
               <td>
                 <div className="cn">{r.archive === "national"
                   ? <Link to={`/competitions/${r.competition_id.replace("n:", "")}`}>{r.competition}</Link> : r.competition}</div>
-                <div className="dt">{fmtDate(r.day)} · {r.archive === "national" ? "National" : "International"}</div>
+                {/* The age level is the event's, so a senior who also shot Junior reads as two different fields. */}
+                <div className="dt">{fmtDate(r.day)} · {r.archive === "national" ? "National" : "International"}
+                  {r.age && ` · ${r.age}`}</div>
                 <DayChip band={r.day_band} index={r.day_index} />
                 {r.vs_usual != null && <span className="vsu" title="This score against the archer's own usual level">own level {fmtGap(r.vs_usual)}</span>}
               </td>
