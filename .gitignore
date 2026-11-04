@@ -85,3 +85,8 @@ webapp/public/team/*
 # Athlete media - kept on disk, far too large for git
 VBF Athlete Photos/
 Videos/
+
+# A loose working copy at the repo root, and not identical to anything
+# tracked. The finished BullsAi marks belong to the webapp, which carries them
+# under "webapp logo/" in its own worktree.
+webapp logo.png
