@@ -269,6 +269,14 @@ p { margin: 0 0 2.4mm; }
 .lead { font-size: 10.2pt; line-height: 1.55; }
 .note { font-size: 8.5pt; color: var(--muted); line-height: 1.45; }
 
+/* A source filename is one unbreakable token and these run past 150
+   characters. Left alone, the longest one in the audit trail is wider than the
+   printable area, and the browser's answer to that is to scale the *whole
+   document* down until it fits - a 150-character filename on the last page was
+   shrinking every page of the report to about two thirds, cover included.
+   Breaking mid-token costs nothing on a path nobody reads aloud. */
+code { overflow-wrap: anywhere; word-break: break-all; }
+
 /* ---------- tables ---------- */
 table { border-collapse: collapse; width: 100%; margin: 2mm 0 3mm; font-size: 8.5pt; }
 thead { display: table-header-group; }
