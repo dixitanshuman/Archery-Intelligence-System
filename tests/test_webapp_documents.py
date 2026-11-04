@@ -79,7 +79,7 @@ def test_filters_stats_and_results_newest_first():
     assert [r["day"] for r in rm["results"]] == ["2026-05-15", "2026-01-25"]
     first = rm["results"][0]
     assert first["medal"] == "Gold" and first["filters"] == ["all", "national", "nrt"]
-    assert set(first) == {"day", "competition", "competition_id", "archive", "filters", "score",
+    assert set(first) == {"day", "competition", "competition_id", "archive", "age", "filters", "score",
                           "rounds", "rank", "rank_calculated", "finish", "medal", "source", "page",
                           "single_distance", "first_distance", "below_floor", "gap_leader", "gap_top8",
                           "best_other", "top8_mean", "day_index", "day_band", "vs_usual"}

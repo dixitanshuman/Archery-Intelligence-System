@@ -59,6 +59,7 @@ class Round:
     score: float | None          # mean of the full rounds counted; None when none was shot in full
     rounds: int                  # full rounds at or above the floor inside the score
     rank: int | None             # the event's rank, only when exactly one round was counted
+    age: str | None = None       # the event's own age level: Senior, Junior or Sub Junior
     rank_calculated: bool = False
     finish: int | None = None
     medal: str | None = None
@@ -380,7 +381,7 @@ def build_national_rounds(rows: Iterable[dict], placings: dict, fields: FieldTab
         out.append(_merge(
             aai_id=aai_id, archive="national", event_id=f"n:{event_id}",
             competition_id=f"n:{first['competition_id']}", competition=first["competition"],
-            day=first["day"], category=key, filters=national_tags(first["ctype"]),
+            day=first["day"], category=key, age=first["age_level"], filters=national_tags(first["ctype"]),
             finish=finish, medal=medal, page=page, source=first["source"] or placing_source,
             totals=[r["total"] for r in group],
             single=[r["distances_recorded"] == 1 for r in group],
@@ -403,7 +404,7 @@ def build_international_rounds(rows: Iterable[dict], placings: dict, fields: Fie
         out.append(_merge(
             aai_id=row["aai_id"], archive="international", event_id=f"w:{row['event_id']}",
             competition_id=f"w:{row['competition_id']}", competition=row["competition"],
-            day=row["day"], category=key, filters=international_tags(row["level"]),
+            day=row["day"], category=key, age=row["age_level"], filters=international_tags(row["level"]),
             finish=finish, medal=medal, page=None, source="World Archery",
             totals=[row["total"]], single=[row["distances_recorded"] == 1],
             first_distances=[row["score_1"]], ranks=[(row["rank"], row["rank"])],
