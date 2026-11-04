@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
-import { Leaderboards, renumbered } from "../src/pages/Leaderboards";
+import { Leaderboards, ordered, renumbered } from "../src/pages/Leaderboards";
 import type { LeaderIndex, LeaderRow, Leaderboard } from "../src/types";
 
 // The only stub is the fetch: the page, its sorting, filtering and formatting are the real code.
@@ -122,7 +122,7 @@ const BOARD = published([
 ]);
 const ranksShown = (search: string) => render(BOARD, search).body.map((r) => `${r[0]}:${r[1].replace(/(Delhi|Goa)$/, "")}`);
 
-describe("the leaderboard page, item 5: Rank renumbers 1..n over the rows shown", () => {
+describe("the leaderboard page, item 5: Rank renumbers 1..n over the rows shown, by the sorted column", () => {
   it("fixture check: the published ranks have ties and gaps after them", () => {
     expect(BOARD.map((r) => r.rank)).toEqual([1, 2, 2, 4, 5, 5, 5, 8]);
   });
@@ -143,11 +143,23 @@ describe("the leaderboard page, item 5: Rank renumbers 1..n over the rows shown"
     expect(ranksShown("?age=u21")).toEqual(["1:B", "1:C", "3:D", "4:F"]);
   });
 
-  it("renumbers the rows it keeps even when the table is sorted another way, and leaves a provisional row without a rank", () => {
+  it("counts the sorted column, not the rating, once the table is sorted another way", () => {
+    // By age: F16 B17 D17 C19 H22 E25 A30 G40, so the two 17-year-olds are level and 19 takes 4th.
+    expect(ranksShown("?sort=age")).toEqual(["1:F", "2:B", "2:D", "4:C", "5:H", "6:E", "7:A", "8:G"]);
+  });
+
+  it("renumbers the rows it keeps when a filter and a sort are both on, and leaves a provisional row without a rank", () => {
     const body = render(BOARD, "?state=Goa&sort=age", [row({ id: "P", name: "Prov", rank: null, provisional: true })]).body;
-    expect(body.map((r) => `${r[0]}:${r[1].replace(/Goa$/, "")}`)).toEqual(["1:B", "2:D", "3:E", "3:G"]);
+    expect(body.map((r) => `${r[0]}:${r[1].replace(/Goa$/, "")}`)).toEqual(["1:B", "1:D", "3:E", "4:G"]);
     const html = render(BOARD, "", [row({ id: "P", name: "Prov", rank: null, provisional: true })]).html;
     expect(html).toMatch(/<td class="n">—<\/td><td class="nm"><a[^>]*>Prov<\/a>/);
+  });
+
+  it("puts the rows missing the sorted column last, level with each other", () => {
+    const rows = [row({ id: "x", rank: 1, win_pct: null }), row({ id: "y", rank: 2, win_pct: 40 }),
+      row({ id: "z", rank: 3, win_pct: null }), row({ id: "w", rank: 4, win_pct: 60 })];
+    const shown = renumbered(ordered(rows, "win_pct"), "win_pct");
+    expect(shown.map((r) => [r.id, r.rank])).toEqual([["w", 1], ["y", 2], ["x", 3], ["z", 3]]);
   });
 
   it("renumbered keeps the order it is given and does not change the rows it is handed", () => {

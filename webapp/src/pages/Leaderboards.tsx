@@ -64,30 +64,36 @@ export function inAge(row: LeaderRow, age: string): boolean {
   return age === "u18" ? row.age < 18 : row.age < 21;
 }
 
-/** The Rank column over the rows actually shown: 1..n, archers level on the published rank still level.
- *  The published rank is per board, so once the age or state filter drops rows it would show gaps (3, 7, 12).
- *  An archer's rank is one more than the number shown ahead of them, which is the published rank itself when
- *  nothing was filtered out. A row with no rank (a provisional archer) stays without one. */
-export function renumbered(rows: LeaderRow[]): LeaderRow[] {
-  const shown = rows.flatMap((r) => (r.rank === null ? [] : [r.rank])).sort((a, b) => a - b);
-  const first = new Map<number, number>();
-  shown.forEach((rank, i) => { if (!first.has(rank)) first.set(rank, i + 1); });
-  return rows.map((r) => (r.rank === null ? r : { ...r, rank: first.get(r.rank) as number }));
+type Value = string | number | null;
+/** One column's own comparison, with no tiebreak: a column puts its missing values last whichever way it
+ *  runs, and two rows this calls level are level, which is what lets them share a rank. */
+function compare(key: SortKey, x: Value, y: Value): number {
+  if (x === y) return 0;
+  if (x === null) return 1;
+  if (y === null) return -1;
+  const cmp = typeof x === "string" ? x.localeCompare(String(y)) : Number(x) - Number(y);
+  return ASCENDING.has(key) ? cmp : -cmp;
 }
 
-/** Display order only: the Rank column is the rating's order, whatever the table is sorted by. */
+/** The Rank column over the rows actually shown, by the column the table is sorted on: 1..n, rows level on
+ *  that column still level, so the next rank skips past them as a tie does. Sorted by Rank -- the board as it
+ *  arrives -- the column is the published rank, renumbered where the age or state filter dropped rows above
+ *  and would otherwise leave gaps (3, 7, 12); sorted by Age or Win % it counts ages or percentages the same
+ *  way. An archer's rank is one more than the number shown ahead of them, and a row with no rank of its own
+ *  (a provisional archer) stays without one, counting towards nobody else's. */
+export function renumbered(rows: LeaderRow[], key: SortKey = "rank"): LeaderRow[] {
+  const shown = rows.flatMap((r) => (r.rank === null ? [] : [r[key] as Value])).sort((a, b) => compare(key, a, b));
+  const first = new Map<Value, number>();
+  shown.forEach((value, i) => { if (!first.has(value)) first.set(value, i + 1); });
+  return rows.map((r) => (r.rank === null ? r : { ...r, rank: first.get(r[key] as Value) as number }));
+}
+
+/** Display order. Rows level on the sorted column fall back to the published rank, then the name, which is
+ *  what keeps a run of level rows together for the rank they share. */
 export function ordered(rows: LeaderRow[], key: SortKey): LeaderRow[] {
   if (key === "rank") return [...rows];
-  const up = ASCENDING.has(key);
-  return [...rows].sort((a, b) => {
-    const x = a[key];
-    const y = b[key];
-    if (x === y) return (a.rank ?? Infinity) - (b.rank ?? Infinity) || a.name.localeCompare(b.name);
-    if (x === null) return 1;
-    if (y === null) return -1;
-    const cmp = typeof x === "string" ? x.localeCompare(String(y)) : Number(x) - Number(y);
-    return up ? cmp : -cmp;
-  });
+  return [...rows].sort((a, b) =>
+    compare(key, a[key], b[key]) || (a.rank ?? Infinity) - (b.rank ?? Infinity) || a.name.localeCompare(b.name));
 }
 
 function Row({ r, cat, filter }: { r: LeaderRow; cat: string; filter: string }) {
@@ -199,7 +205,8 @@ export function Leaderboards() {
   const current = matches ? board.data : undefined;
   const boardLoading = board.loading || (!board.error && !matches);
   const keep = (r: LeaderRow) => inAge(r, age) && (!state || r.state === state);
-  const ranked = current ? ordered(renumbered(current.ranked.filter(keep)), sort) : [];
+  // Ordered before renumbered: the order's tiebreak reads the published rank, which renumbering overwrites.
+  const ranked = current ? renumbered(ordered(current.ranked.filter(keep), sort), sort) : [];
   const provisional = current ? ordered(current.provisional.filter(keep), sort) : [];
   const onSort = (key: SortKey) => update({ sort: key === "rank" ? null : key });
 
