@@ -78,3 +78,6 @@ webapp/public/photos/*
 # Team portraits likewise.
 webapp/public/team/*
 !webapp/public/team/.gitkeep
+
+# Local Netlify folder
+.netlify
