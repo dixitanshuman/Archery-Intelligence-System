@@ -24,14 +24,17 @@ what to do about it. Nothing is archived on a failed run, because a document in
 
 from __future__ import annotations
 
+from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path
-from typing import Sequence
+from typing import Any, Iterator, Mapping, Sequence
 
 from analysis.merge import merge_qualifications
 from analysis.records import CompetitionKey, parse_competition_date
 from analysis.scoring import BenchmarkRow
+from openpyxl import load_workbook
+
 from config import Settings
 from core.errors import DocumentExtractionError, OutputWriteError
 from processors.clarification import ClarificationService
@@ -53,6 +56,7 @@ from reporting.render import (
 from reporting.squad import SquadMatch, SquadRoster, find_squad_entries
 from reporting.summary import SquadSummary, summarise
 from utils.logger import get_logger, log_event, processing_file
+from utils.names import name_tokens
 from utils.paths import ensure_dir, safe_stem
 
 logger = get_logger(__name__)
@@ -62,6 +66,34 @@ __all__ = ["ReportResult", "ReportPipeline"]
 #: Per-archer reports live here, so the two squad-level reports stay at the top
 #: of the competition folder rather than being buried among twenty others.
 _ATHLETE_SUBFOLDER = "Athlete Reports"
+
+
+def _text(value: Any) -> str:
+    """A cell as comparable text; blank for anything empty."""
+    return "" if value is None else str(value).strip()
+
+
+def _identity_key(row: Mapping[str, Any]) -> tuple[str, ...]:
+    """One archer's result, as both the master and a re-read agree on it."""
+    return (
+        " ".join(sorted(name_tokens(_text(row.get("Name"))))),
+        _text(row.get("Event Name")),
+        _text(row.get("Event Distance")),
+        _text(row.get("Total")),
+    )
+
+
+def _master_rows(path: Path, sheet_name: str) -> Iterator[dict[str, Any]]:
+    """The master's rows as dictionaries, read once and streamed."""
+    book = load_workbook(path, read_only=True, data_only=True)
+    try:
+        sheet = book[sheet_name]
+        rows = sheet.iter_rows(values_only=True)
+        header = [_text(cell) for cell in next(rows)]
+        for values in rows:
+            yield dict(zip(header, values))
+    finally:
+        book.close()
 
 
 @dataclass(slots=True)
@@ -197,6 +229,7 @@ class ReportPipeline:
         document = read_competition(path, self._settings.extraction,
                                     answers=self._clarifications.known_answers())
         result.document = document
+        self._adopt_master_identifiers(document)
 
         # The competition's own scores, merged exactly as history is merged, so
         # the current score is computed by identical code.
@@ -452,6 +485,58 @@ class ReportPipeline:
         return sorted(
             grouped.items(), key=lambda kv: -max(e.current_score for e in kv[1])
         )
+
+    def _adopt_master_identifiers(self, document: CompetitionDocument) -> None:
+        """Fill in identifiers the document itself does not print.
+
+        Nearly every competition prints a registration number against each
+        archer, so re-reading the PDF here yields rows ready to score. The
+        senior nationals at Shillong does not: the Archery Association's
+        compilation of it is ianseo's own output, which prints none, and the
+        numbers were worked out once at ingest and written to the master.
+        Re-extracting threw all 520 rows away on the identifier gate, and a
+        competition the archive holds in full produced no report at all.
+
+        So where the master already holds this very document - matched on its
+        checksum, not its name - its identifiers are adopted by the rows that
+        arrive without one, along with the printed rank and the X and 10 counts
+        the compilation also omits. A row the PDF does print a number against
+        keeps it, so for every other document this changes nothing.
+
+        Archers are matched on name, event, distance and total together: two
+        archers of one name in one event are told apart by their scores, and a
+        key matching anything other than exactly one master row is left alone
+        rather than filled in from whichever row came first.
+        """
+        master = self._settings.paths.master_excel_path
+        if not master.exists():
+            return
+        blank = [row for row in document.rows if not _text(row.get("AAI_ID"))]
+        if not blank:
+            return
+
+        held: dict[tuple[str, ...], list[dict[str, Any]]] = defaultdict(list)
+        for row in _master_rows(master, self._settings.excel.master_sheet_name):
+            if _text(row.get("source_sha256")) == document.sha256:
+                held[_identity_key(row)].append(row)
+        if not held:
+            return
+
+        filled = 0
+        for row in blank:
+            matches = held.get(_identity_key(row), ())
+            if len(matches) != 1:
+                continue
+            for name in ("AAI_ID", "KID", "Rank", "X", "Tens"):
+                if not _text(row.get(name)):
+                    row[name] = matches[0].get(name)
+            filled += 1
+        if filled:
+            logger.info(
+                "Adopted %d identifier(s) from the master for %s",
+                filled, document.display_name,
+                extra={"event": "report.identifiers_adopted", "rows": filled},
+            )
 
     def _merge_kwargs(self) -> dict:
         kwargs: dict = {

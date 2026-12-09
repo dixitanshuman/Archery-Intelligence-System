@@ -118,6 +118,21 @@ _HEADER_WORDS = re.compile(
 #: Two or more heading words on one line means it is a heading, not an athlete.
 _MIN_HEADER_WORDS = 2
 
+#: A line that opens with nothing but a totals label is a table's column sums.
+#:
+#: One heading word is not enough to dismiss a line - plenty of real rows carry
+#: one - so ``Total: 43 443 348 791 176 967``, the last line of the senior
+#: nationals' entry-count page, was read as an archer called "Total 43" whose
+#: 443 and 348 summed to 791. It then sat on a page with no event heading above
+#: it and stopped the document, because the missing-heading question is the one
+#: kind the extractor cannot accept an answer to.
+#:
+#: Only a *lone* label counts. "Total" inside a name ("Totaram") is a name, and
+#: the pattern anchors both ends of the first word to keep it that way.
+_SUMMARY_LABEL: Final[re.Pattern[str]] = re.compile(
+    r"^totals?\s*[:.]?$", re.IGNORECASE
+)
+
 
 @dataclass(frozen=True, slots=True)
 class ScoreGroup:
@@ -510,6 +525,13 @@ def parse_row(line: Line, *, column_gap: float,
     # sitting exactly where the scores sit, so the position pass will otherwise
     # match them and invent an archer called "T.No." scoring 70+70.
     if len(_HEADER_WORDS.findall(text)) >= _MIN_HEADER_WORDS:
+        return None
+
+    # A totals line is a table's own arithmetic, not a result. See
+    # _SUMMARY_LABEL: its components genuinely sum to its total, so nothing
+    # downstream can tell it from an archer once it gets this far.
+    leading = text.split()
+    if leading and _SUMMARY_LABEL.match(leading[0]):
         return None
 
     cells = line.cells(column_gap)
