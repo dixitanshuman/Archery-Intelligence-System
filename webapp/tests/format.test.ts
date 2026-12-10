@@ -70,6 +70,57 @@ describe("matchArchers", () => {
     expect(matchArchers(index, "aai-65").map((a) => a.id)).toEqual(["AAI-6563"]);
     expect(matchArchers(index, "d")).toEqual([]);
   });
+
+  // The live index holds 13 archers matching "aryan" and is sorted by name, so
+  // before ranking the only VBF one, Aryan Rajain, sat 9th and the box - which
+  // shows 8 - never displayed him at all.
+  const aryans = { archers: [
+    { id: "AAI-7165", name: "Aaryan Ramesh Rathod", state: "Maharashtra", cats: ["RM70"], vbf: false, prov: false },
+    { id: "AAI-3831", name: "Aryan Dabas", state: "Delhi", cats: ["RM70"], vbf: false, prov: false },
+    { id: "AAI-011783", name: "Aryan Rajain", state: "Haryana", cats: ["RM70"], vbf: true, prov: false },
+    { id: "AAI-9999", name: "Suryan Aryankumar", state: "Kerala", cats: ["RM70"], vbf: true, prov: false },
+  ] };
+
+  it("ranks a name that starts with the query above one that merely contains it", () => {
+    // "Aryan Dabas" starts with it; "Aaryan Ramesh Rathod" only contains it.
+    const ids = matchArchers(aryans, "aryan").map((a) => a.id);
+    expect(ids.indexOf("AAI-3831")).toBeLessThan(ids.indexOf("AAI-7165"));
+  });
+
+  it("puts a VBF archer first among equally good matches", () => {
+    // Aryan Rajain and Aryan Dabas both start with the query; the squad member leads.
+    const ids = matchArchers(aryans, "aryan").map((a) => a.id);
+    expect(ids[0]).toBe("AAI-011783");
+  });
+
+  it("does not let a VBF archer jump a better match", () => {
+    // Suryan Aryankumar is VBF but only contains the query, so both
+    // starts-with matches stay above him.
+    expect(matchArchers(aryans, "aryan").map((a) => a.id)).toEqual([
+      "AAI-011783", "AAI-3831", "AAI-9999", "AAI-7165",
+    ]);
+  });
+
+  it("keeps names alphabetical when match quality and squad both tie", () => {
+    const tied = { archers: [
+      { id: "AAI-2", name: "Aryan Zacharias", state: null, cats: [], vbf: false, prov: false },
+      { id: "AAI-1", name: "Aryan Bisht", state: null, cats: [], vbf: false, prov: false },
+    ] };
+    expect(matchArchers(tied, "aryan").map((a) => a.id)).toEqual(["AAI-1", "AAI-2"]);
+  });
+
+  it("treats an id the query starts matching as a strong match too", () => {
+    const byId = { archers: [
+      { id: "AAI-650", name: "Zara Contains Aai-65 Nowhere", state: null, cats: [], vbf: false, prov: false },
+      { id: "AAI-6563", name: "Juyel Sarkar", state: null, cats: [], vbf: false, prov: false },
+    ] };
+    // Both ids start with the query, so the names order them.
+    expect(matchArchers(byId, "aai-65").map((a) => a.id)).toEqual(["AAI-6563", "AAI-650"]);
+  });
+
+  it("still honours the limit, now that the best matches come first", () => {
+    expect(matchArchers(aryans, "aryan", 2).map((a) => a.id)).toEqual(["AAI-011783", "AAI-3831"]);
+  });
 });
 
 describe("fmtWhole", () => {
