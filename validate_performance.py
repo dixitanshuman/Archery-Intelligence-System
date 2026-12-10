@@ -55,7 +55,7 @@ from typing import Any
 
 from openpyxl import load_workbook
 
-from analysis.categories import DISTANCE_GROUPS
+from analysis.categories import DISTANCE_GROUPS, band_year
 from analysis.sources import (
     EXCLUDED_NAMES_FILE,
     SOURCE_SPECS,
@@ -231,8 +231,15 @@ def _expected_scores(scores: list[float], days: list[date], category: str | None
 
 
 def _category_for(dob: date, today: date) -> str:
-    """World Archery's calendar-year rule: U-18 to the year of the 17th birthday, U-21 to the 20th."""
-    reached = today.year - dob.year
+    """World Archery's calendar-year rule: U-18 to the year of the 17th birthday, U-21 to the 20th.
+
+    The arithmetic is restated here on purpose, as the module docstring explains,
+    but the *year* it is applied to is imported rather than restated. Which season
+    the bands come from is a setting, not part of the model, and a validator that
+    disagreed with the builder about it would report every rolled archer as a band
+    error - noise that says nothing about whether the model was applied correctly.
+    """
+    reached = band_year(today) - dob.year
     return _U18 if reached <= 17 else _U21 if reached <= 20 else _SENIOR
 
 
