@@ -40,7 +40,7 @@ export function RatingBlock({ rating, ageCategory, since }: {
         <span className="rlevel">{worldLevel(rating.final_points)}<Info id="points" /></span>
         <span>{rating.competitions} competition{rating.competitions === 1 ? "" : "s"}{years ? ` in ${years} year${years === 1 ? "" : "s"}` : ""}</span>
       </div>
-      {parts.map(([name, part, moved]) => (
+      {parts.map(([name, part]) => (
         <div className={part.points === null ? "pr absent" : "pr"} key={name}>
           <span>{name}</span>
           <div className="tr">
@@ -48,12 +48,28 @@ export function RatingBlock({ rating, ageCategory, since }: {
             {ANCHORS.map((a) => <b key={a.at} style={{ left: `${a.at}%` }} />)}
           </div>
           {/* Points, then the score they were measured from in brackets - both whole, as the leaderboard prints them. */}
-          <em>{fmtWhole(part.points)}<Move d={moved?.points} since={since} label={`${name} points`} />
-            {part.score !== null && <small title={`${name} score`}>({fmtWhole(part.score)}<Move d={moved?.score} since={since} label={`${name} score`} />)</small>}</em>
+          <em>{fmtWhole(part.points)}{part.score !== null && <small title={`${name} score`}>({fmtWhole(part.score)})</small>}</em>
         </div>
       ))}
       <div className="ticks">{ANCHORS.map((a) => <span key={a.at} style={{ left: `${a.at}%` }}>{a.label}</span>)}</div>
-      {since && rating.change !== undefined && <div className="note mv-note">▲/▼/= {sinceText(since)}</div>}
+      {/* The movement in a table of its own under the bars, points and score in aligned columns, rather than
+          squeezed between the numbers on each bar's row. */}
+      {since && rating.change && (
+        <table className="mv-table">
+          <caption>Change {sinceText(since)}</caption>
+          <thead><tr><th scope="col"><span className="vh">Measure</span></th><th scope="col">Points</th><th scope="col">Score</th></tr></thead>
+          <tbody>
+            {parts.map(([name, , moved]) => (
+              <tr key={name}>
+                <th scope="row">{name}</th>
+                <td><Move d={moved?.points} since={since} label={`${name} points`} /></td>
+                <td><Move d={moved?.score} since={since} label={`${name} score`} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {since && rating.change === null && <div className="note mv-note">New rating {sinceText(since)}</div>}
       {rating.provisional && <div className="note">Provisional: fewer than 3 competitions.</div>}
       {coverageNote(rating, windowDays) && <div className="note">{coverageNote(rating, windowDays)}</div>}
     </div>

@@ -569,7 +569,7 @@ tr.squad-row td { background: color-mix(in srgb, var(--accent) 9%, transparent);
 .rlevel { display: inline-flex; align-items: center; font-weight: 800; font-size: 14px; padding: 3px 10px; border-radius: 999px;
   color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); }
 :root[data-theme="light"] .rlevel { color: #0A1F4D; background: #FFD200; border-color: #FFD200; }
-.pr { display: grid; grid-template-columns: 70px 1fr minmax(66px, auto); align-items: center; gap: 10px; font-size: 12.5px; margin-top: 8px; }
+.pr { display: grid; grid-template-columns: 70px 1fr 66px; align-items: center; gap: 10px; font-size: 12.5px; margin-top: 8px; }
 .pr span { opacity: .75; }
 .pr em { font-style: normal; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* The score the points were measured from, in brackets after them: a reference, so it is quieter than the points. */
@@ -582,8 +582,22 @@ tr.squad-row td { background: color-mix(in srgb, var(--accent) 9%, transparent);
 .mv.eq { color: var(--ink2); opacity: .8; }
 .mv.new { text-transform: uppercase; font-size: 9px; letter-spacing: .06em; color: var(--accent); }
 .rv .mv { font-family: inherit; font-size: 16px; margin-left: 8px; vertical-align: top; margin-top: 10px; }
-.pr em small .mv { font-size: 10px; margin-left: 2px; }
-table.board td .mv { margin-left: 3px; font-size: 10px; }
+.mv-table { width: auto; border-collapse: collapse; margin-top: 10px; font-size: 12px; }
+.mv-table caption { text-align: left; font-size: 11px; opacity: .75; padding-bottom: 4px; caption-side: top; }
+.mv-table th, .mv-table td { border: 0; padding: 2px 14px 2px 0; font-size: 11.5px; letter-spacing: 0; text-transform: none; color: inherit; }
+.mv-table thead th { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; opacity: .6; text-align: right; }
+.mv-table tbody th { font-weight: 400; opacity: .75; text-align: left; padding-right: 22px; }
+.mv-table td { text-align: right; min-width: 52px; }
+.mv-table .mv { margin: 0; font-size: 11.5px; }
+/* On the board a number and its mark share a fixed grid: the number right-aligned in a column of its own, the mark
+   in a fixed slot after it, so the numbers line up down the column whether or not they moved. */
+table.board .cellmv { display: inline-grid; grid-template-columns: 3ch 9px; column-gap: 3px; align-items: center; }
+table.board .cellmv.wide { grid-template-columns: 3ch 34px; }
+table.board .cellmv .v { text-align: right; }
+table.board .cellmv .slot { text-align: left; line-height: 1; }
+table.board td .mv { margin: 0; font-size: 9px; }
+table.board td .mv.eq { opacity: .45; }
+table.board td .cellmv.wide .mv { font-size: 10px; }
 /* A number and its mark stay on one line, the mark to the number's right. */
 table.board td.n { white-space: nowrap; }
 .mv-key .mv { margin: 0 2px 0 0; }
