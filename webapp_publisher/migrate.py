@@ -88,12 +88,23 @@ def local_url() -> str:
     return DatabaseSettings.load().database_url
 
 
-def site_url() -> str:
-    url = os.environ.get("SITE_DATABASE_URL", "").strip()
+TARGETS = {"live": "SITE_DATABASE_URL", "staging": "STAGING_SITE_DATABASE_URL"}
+
+
+def site_url(target: str = "live") -> str:
+    """The site database for ``target``: ``live`` serves BullsAi, ``staging`` the testing URL."""
+    if target not in TARGETS:
+        raise MigrationError(f"The target must be one of {', '.join(TARGETS)}, not {target!r}.")
+    name = TARGETS[target]
+    url = os.environ.get(name, "").strip()
     if not url:
         raise MigrationError(
-            "SITE_DATABASE_URL is not set in .env. The site project's owner "
+            f"{name} is not set in .env. The {target} site database's owner "
             "connection string belongs there, never in chat or in git.")
+    if target == "staging" and url == os.environ.get(TARGETS["live"], "").strip():
+        raise MigrationError(
+            "STAGING_SITE_DATABASE_URL is the same as SITE_DATABASE_URL, so a staging "
+            "push would change the live site. Point it at the Neon staging branch.")
     return url
 
 

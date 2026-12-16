@@ -104,7 +104,7 @@ export function Archer() {
           </div>
           </div>
         </div>
-        <RatingBlock rating={category.rating} ageCategory={data.age_category} />
+        <RatingBlock rating={category.rating} ageCategory={data.age_category} since={data.movement_since} />
       </section>
 
       {data.categories.length > 1 && (

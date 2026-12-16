@@ -1,0 +1,78 @@
+# "Go live": publishes exactly what is on the testing URL to BullsAi.
+#
+# It moves the production branch (main) forward to staging, and Vercel deploys main to
+# bullsai. Nothing is rebuilt from a different commit: what you checked on staging is what
+# goes live. Every go-live is tagged live-YYYYMMDD-HHMM so a bad release can be rolled
+# back by promoting the previous deployment in Vercel, or by resetting main to that tag.
+#
+# Run it from GitHub: Actions -> Go live -> Run workflow, type "go live", Run.
+# This moves CODE only. Data goes live with `python -m webapp_publisher push`
+# (see docs/STAGING.md).
+name: Go live
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type "go live" to publish staging to BullsAi'
+        required: true
+
+concurrency:
+  group: go-live
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+env:
+  STAGING_BRANCH: staging
+  PRODUCTION_BRANCH: main
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Confirm
+        if: ${{ inputs.confirm != 'go live' }}
+        run: |
+          echo "::error::You typed '${{ inputs.confirm }}'. Type exactly: go live"
+          exit 1
+
+  checks:
+    needs: guard
+    uses: ./.github/workflows/site-checks.yml
+
+  promote:
+    needs: checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Move production forward to staging
+        run: |
+          set -euo pipefail
+          git fetch origin "$STAGING_BRANCH" "$PRODUCTION_BRANCH"
+          staging=$(git rev-parse "origin/$STAGING_BRANCH")
+          live=$(git rev-parse "origin/$PRODUCTION_BRANCH")
+          if [ "$staging" = "$live" ]; then
+            echo "Staging and live are already the same commit. Nothing to do."
+            exit 0
+          fi
+          # Fast-forward only: if main has commits staging lacks, stop rather than lose them.
+          if ! git merge-base --is-ancestor "$live" "$staging"; then
+            echo "::error::$PRODUCTION_BRANCH has commits that $STAGING_BRANCH does not. Merge $PRODUCTION_BRANCH into $STAGING_BRANCH, check the testing URL again, then go live."
+            exit 1
+          fi
+          echo "Going live with these changes:"
+          git log --oneline "$live..$staging"
+          tag="live-$(date -u +%Y%m%d-%H%M)"
+          git tag "$tag" "$staging"
+          git push origin "$staging:refs/heads/$PRODUCTION_BRANCH" "refs/tags/$tag"
+          {
+            echo "### Live on BullsAi"
+            echo "Tag \`$tag\`, commit \`${staging:0:7}\`"
+            echo '```'
+            git log --oneline "$live..$staging"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -574,6 +574,53 @@ tr.squad-row td { background: color-mix(in srgb, var(--accent) 9%, transparent);
 .pr em { font-style: normal; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* The score the points were measured from, in brackets after them: a reference, so it is quieter than the points. */
 .pr em small { font-size: .88em; font-weight: 600; opacity: .62; margin-left: 4px; }
+/* Movement since the latest competition: +, − or =. Small and beside the number it qualifies, never instead of it. */
+.mv { display: inline-block; margin-left: 4px; font-size: 10.5px; font-weight: 700; font-style: normal; font-variant-numeric: tabular-nums;
+  vertical-align: middle; line-height: 1; text-shadow: none; letter-spacing: 0; }
+.mv.up { color: #1F9D55; }
+.mv.down { color: #D64545; }
+:root[data-theme="night"] .mv.up { color: #3DDC84; }
+:root[data-theme="night"] .mv.down { color: #FF6B6B; }
+.mv.eq { color: var(--ink2); opacity: .8; }
+.mv.new { text-transform: uppercase; font-size: 9px; letter-spacing: .06em; color: var(--accent); }
+.rv .mv { font-family: inherit; font-size: 16px; margin-left: 8px; vertical-align: top; margin-top: 10px; }
+/* The rating card with movement: each measure is two lines, name / score / points / change on top and the bar at
+   full width beneath, so nothing shares a narrow column. Changes are soft tinted pills in a fixed slot, so the
+   points line up down the card. The ticks then span the full bar width. */
+.prm { margin-top: 12px; }
+.prm.absent { opacity: .55; }
+.prm-top { display: grid; grid-template-columns: 92px 1fr auto 58px; align-items: center; column-gap: 10px; margin-bottom: 5px; font-size: 12.5px; }
+.prm-name { opacity: .8; }
+.prm-score { font-size: 11px; opacity: .65; display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+.prm-score .pill-slot .mv { font-size: 9.5px; padding: 1px 5px; }
+.prm-pts { font-weight: 800; font-size: 15px; text-align: right; font-variant-numeric: tabular-nums; }
+.pill-slot { display: inline-block; text-align: left; }
+.prm .mv { margin: 0; padding: 2px 6px; border-radius: 999px; font-size: 10.5px; font-weight: 700; }
+.prm .mv.up { background: color-mix(in srgb, #1F9D55 14%, transparent); }
+.prm .mv.down { background: color-mix(in srgb, #D64545 14%, transparent); }
+.prm .mv.eq { background: color-mix(in srgb, currentColor 8%, transparent); opacity: .6; padding: 2px 8px; }
+:root[data-theme="night"] .prm .mv.up { background: color-mix(in srgb, #3DDC84 16%, transparent); }
+:root[data-theme="night"] .prm .mv.down { background: color-mix(in srgb, #FF6B6B 16%, transparent); }
+.ticks.withmv { margin: 4px 0 0 0; }
+/* On the board a number and its mark share a fixed grid: the number right-aligned in a column of its own, the mark
+   in a fixed slot after it, so the numbers line up down the column whether or not they moved. */
+table.board .cellmv { display: inline-grid; grid-template-columns: 3ch 40px; column-gap: 6px; align-items: center; }
+table.board .cellmv.wide { grid-template-columns: 3ch 44px; }
+table.board .cellmv .v { text-align: right; }
+table.board .cellmv .slot { text-align: left; line-height: 1; }
+/* Changes on the board are the player card's soft pills: tinted, rounded, small. "=" is a quiet dash-weight mark with
+   no pill, so the eye lands only on the numbers that moved. */
+table.board td .mv { margin: 0; padding: 2px 5px; border-radius: 999px; font-size: 9.5px; font-weight: 700; letter-spacing: 0; }
+table.board td .mv.up { background: color-mix(in srgb, #1F9D55 13%, transparent); }
+table.board td .mv.down { background: color-mix(in srgb, #D64545 13%, transparent); }
+:root[data-theme="night"] table.board td .mv.up { background: color-mix(in srgb, #3DDC84 16%, transparent); }
+:root[data-theme="night"] table.board td .mv.down { background: color-mix(in srgb, #FF6B6B 16%, transparent); }
+table.board td .mv.eq { background: none; opacity: .3; padding: 2px 5px; }
+table.board td .mv.new { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+table.board td .cellmv.wide .mv { font-size: 10px; }
+/* A number and its mark stay on one line, the mark to the number's right. */
+table.board td.n { white-space: nowrap; }
+.mv-key .mv { margin: 0 2px 0 0; }
 .tr { position: relative; height: 8px; background: var(--track); border-radius: 4px; }
 .tr i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--series); border-radius: 4px; }
 .tr b { position: absolute; top: -3px; bottom: -3px; width: 1px; background: currentColor; opacity: .45; }
@@ -724,10 +771,12 @@ table.board .short { display: none; }
    Form score, Cons. score, Rated rounds, Age, Peak score, Win % (each width is where the next column would no longer fit).
    Rank, Archer, Rating, Peak, Consistency and Form never drop. Below 1040px the table is also tightened (smaller type and
    padding, no (i) links, Consistency written "Cons."), and below 520px tightened again. */
-@media (max-width: 1259px) { table.board .hide-1 { display: none; } }
-@media (max-width: 1179px) { table.board .hide-2 { display: none; } }
-@media (max-width: 1119px) { table.board .hide-3 { display: none; } }
+@media (max-width: 1439px) { table.board .hide-1 { display: none; } }
+@media (max-width: 1319px) { table.board .hide-2 { display: none; } }
+@media (max-width: 1259px) { table.board .hide-3 { display: none; } }
 @media (max-width: 619px) { table.board .hide-4 { display: none; } }
+/* On a phone the board keeps its numbers and leaves the movement to the archer's own page. */
+@media (max-width: 759px) { table.board .cellmv, table.board .cellmv.wide { grid-template-columns: 3ch; } table.board .cellmv .slot { display: none; } }
 @media (max-width: 569px) { table.board .hide-5 { display: none; } }
 @media (max-width: 539px) { table.board .hide-6 { display: none; } }
 @media (max-width: 409px) { table.board .hide-7 { display: none; } }

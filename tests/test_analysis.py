@@ -671,6 +671,13 @@ class TestRecentYearsWindow:
         kept = pipe._recent([self._score(date(2015, 1, 1))], PipelineOutput())
         assert len(kept) == 1
 
+    def test_before_leaves_out_that_day_and_everything_after(self):
+        from analysis.pipeline import PipelineOutput
+        pipe = self._pipeline(before=date(2026, 8, 1))
+        kept = pipe._recent([self._score(date(2026, 7, 31)), self._score(date(2026, 8, 1)),
+                             self._score(date(2026, 8, 20))], PipelineOutput())
+        assert [s.competition.day for s in kept] == [date(2026, 7, 31)]
+
     def test_a_leap_day_run_does_not_crash(self):
         """29 February two years back is not a date."""
         from analysis.pipeline import PerformancePipeline, PipelineOutput

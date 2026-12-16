@@ -61,6 +61,7 @@ def test_a_row_carries_the_archers_numbers_for_that_filter():
                     "rating": 80.0, "competitions": 5, "provisional": False, "rank": 2,
                     "peak": 88.7, "consistency": 80.5, "form": 93.8,
                     "peak_score": 691.0, "consistency_score": 678.3, "form_score": 683.2,
+                    "change": None,
                     "medals": {"gold": 1, "silver": 0, "bronze": 2},
                     "win_pct": 60.0, "h2h_arrow_avg": 9.62, "qual_arrow_avg": 9.99, "gap": -4.0}
 

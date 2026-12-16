@@ -33,6 +33,7 @@ from webapp_publisher.documents.squad import build_squad
 from webapp_publisher.documents.talent import build_talent
 from webapp_publisher.documents.watchlist import build_watchlist
 from webapp_publisher.facts import load_facts
+from webapp_publisher import movement
 from webapp_publisher.rating import ratings_from_pipeline, run_pipeline
 from webapp_publisher.standing import build_standings
 
@@ -116,11 +117,18 @@ def guard(documents: list[Document], *, previous_archers: int | None,
     return reasons
 
 
-def build_documents(today: date) -> tuple[list[Document], dict, set[tuple[str, str]]]:
+def build_documents(today: date, since: str | None = None) -> tuple[list[Document], dict, set[tuple[str, str]]]:
     started = time.monotonic()
     facts = load_facts()
     people = load_people(facts.archers())
-    ratings = ratings_from_pipeline(run_pipeline(today))
+    output = run_pipeline(today)
+    ratings = ratings_from_pipeline(output)
+    # The movement (+/-/=) since the latest competition, or the one named by --since.
+    reference = movement.reference_competition(output, since)
+    moved = 0
+    if reference is not None:
+        moved = movement.attach(ratings, ratings_from_pipeline(run_pipeline(today, before=reference.day)))
+    since_doc = movement.describe(reference) if reference is not None else None
     ranks, lines, vbf = load_world_ranks(), load_world_lines(), load_vbf_ids()
 
     rounds, matches, rr = defaultdict(list), defaultdict(list), defaultdict(list)
@@ -143,9 +151,13 @@ def build_documents(today: date) -> tuple[list[Document], dict, set[tuple[str, s
         for aai, person in sorted(people.items())
     ]
     photos = add_photos(archer_docs)
+    for d in archer_docs:
+        d["movement_since"] = since_doc
     documents = [Document("archer", d["aai_id"], "all", d) for d in archer_docs]
     documents.append(Document("page", "search", "all", build_search_index(archer_docs)))
     boards = build_leaderboards(archer_docs, active_filters(facts.rounds, today=today))
+    for _key, _value, board in boards:
+        board["movement_since"] = since_doc
     documents.extend(Document("leaderboard", key, value, board) for key, value, board in boards)
     documents.append(Document("leaderboard", "index", "all", leaderboard_index(boards)))
     latest, podium_rows = load_latest()
@@ -176,6 +188,8 @@ def build_documents(today: date) -> tuple[list[Document], dict, set[tuple[str, s
         "archers": len(archer_docs),
         "facts_without_person": len(facts.archers() - set(people)),
         "rated": len(ratings),
+        "movement_since": since_doc and f"{since_doc['competition']} ({since_doc['day']})",
+        "ratings_moved": moved,
         "vbf": len(vbf),
         "photos": photos,
         "leaderboards": len(boards),
@@ -207,8 +221,8 @@ def _write(documents: list[Document], notes: dict, as_of: dict) -> int:
     return run_id
 
 
-def publish(*, today: date, dry_run: bool) -> int:
-    documents, notes, rated = build_documents(today)
+def publish(*, today: date, dry_run: bool, since: str | None = None) -> int:
+    documents, notes, rated = build_documents(today, since)
     previous = fetch_one("select count(*) as n from webapp.documents where kind = 'archer'")
     reasons = guard(documents, previous_archers=(previous or {}).get("n") or None, rated=rated)
     archers = [d for d in documents if d.kind == "archer"]

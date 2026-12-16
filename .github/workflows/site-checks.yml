@@ -1,0 +1,29 @@
+# Runs the webapp's tests and build on every push to staging and on every pull request,
+# so a change that breaks the site is caught on the testing URL, before anyone says "go live".
+name: Site checks
+
+on:
+  push:
+    branches: [staging]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  webapp:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: webapp
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: webapp/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build

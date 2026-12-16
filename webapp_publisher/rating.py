@@ -25,8 +25,11 @@ from webapp_publisher.categories import category_key
 MIN_COMPETITIONS_RANKED = 3
 
 
-def run_pipeline(today: date) -> PipelineOutput:
-    """The performance workbooks' computation, without writing a workbook."""
+def run_pipeline(today: date, *, before: date | None = None) -> PipelineOutput:
+    """The performance workbooks' computation, without writing a workbook.
+
+    `before` leaves out every competition from that day on, as of the same `today`:
+    the ratings as they stood before it, for the movement the site shows."""
     settings = Settings.from_env()
     results_dir = settings.paths.master_excel_path.parent
     wanted = tuple(s for s in SOURCE_SPECS if s.key in ("national", "profiles", "benchmarks"))
@@ -38,6 +41,7 @@ def run_pipeline(today: date) -> PipelineOutput:
         today=today,
         excluded_names=load_excluded_names(root / EXCLUDED_NAMES_FILE),
         confirmed_aliases=load_confirmed_aliases(root / CONFIRMED_ALIASES_FILE),
+        before=before,
     )
     return pipeline.run(read_sheet(sources["national"]), international_rows())
 

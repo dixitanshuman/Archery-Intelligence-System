@@ -60,6 +60,8 @@ def leaderboard_row(doc: dict, category: dict, value: str) -> dict:
         "form": _points(rating, "form"),
         "peak_score": _score(rating, "peak"), "consistency_score": _score(rating, "consistency"),
         "form_score": _score(rating, "form"),
+        # How each of those numbers moved with the latest competition; None when it made this rating new.
+        "change": rating.get("change"),
         "medals": doc["medals"],
         # Head to head: the win percentage already counts elimination and round robin together, and
         # the arrow average beside it now counts the same two and never qualification.
