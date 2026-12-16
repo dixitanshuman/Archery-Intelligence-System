@@ -1,12 +1,12 @@
 import { fmtDate } from "../lib/format";
 import type { MovementSince } from "../types";
 
-/** "+1.2", "−0.8" or "=": how a number moved with the latest competition. One decimal, so a change too small to
+/** "▲1.2", "▼0.8" or "=": how a number moved with the latest competition. One decimal, so a change too small to
  *  move the whole number beside it still shows. Nothing at all when there is no movement to show: a publish from
  *  before movement existed (`since` missing), or a measure missing on either side (`d` null). */
 export function fmtMove(d: number): string {
   if (d === 0) return "=";
-  return `${d > 0 ? "+" : "−"}${Math.abs(d).toFixed(1)}`;
+  return `${d > 0 ? "▲" : "▼"}${Math.abs(d).toFixed(1)}`;
 }
 
 export function sinceText(since: MovementSince): string {

@@ -281,7 +281,7 @@ export function Leaderboards() {
                 </p>
                 {current?.movement_since && (
                   <p className="sub mv-key">
-                    <span className="mv up">+</span> <span className="mv down">−</span> <span className="mv eq">=</span>{" "}
+                    <span className="mv up">▲</span> <span className="mv down">▼</span> <span className="mv eq">=</span>{" "}
                     how each number moved {sinceText(current.movement_since)}
                   </p>
                 )}

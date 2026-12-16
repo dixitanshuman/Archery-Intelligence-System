@@ -18,9 +18,9 @@ const html = (rating: Rating, s: typeof since | null = since) =>
   renderToStaticMarkup(createElement(MemoryRouter, null, createElement(RatingBlock, { rating, ageCategory: "Senior", since: s })));
 
 describe("movement marks", () => {
-  it("reads +, − (a true minus) or =, to one decimal", () => {
-    expect(fmtMove(1.25)).toBe("+1.3");
-    expect(fmtMove(-0.4)).toBe("−0.4");
+  it("reads ▲, ▼ or =, to one decimal", () => {
+    expect(fmtMove(1.25)).toBe("▲1.3");
+    expect(fmtMove(-0.4)).toBe("▼0.4");
     expect(fmtMove(0)).toBe("=");
   });
   it("shows nothing without a reference competition or a value", () => {
@@ -30,7 +30,7 @@ describe("movement marks", () => {
   it("marks the rating card's total, points and scores, and names the competition", () => {
     const out = html({ ...base, change: { final_points: 1.6, peak: { score: 2.5, points: 1.1 },
       consistency: { score: 0, points: 0 }, form: { score: -3, points: -2.2 } } });
-    for (const mark of ["+1.6", "+2.5", "+1.1", "=", "−3.0", "−2.2"]) expect(out).toContain(`>${mark}<`);
+    for (const mark of ["▲1.6", "▲2.5", "▲1.1", "=", "▼3.0", "▼2.2"]) expect(out).toContain(`>${mark}<`);
     expect(out).toContain("since 4th NTPC National Ranking Archery Tournament");
   });
   it("calls a rating the competition created new, and an older publish shows no marks at all", () => {
