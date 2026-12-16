@@ -48,7 +48,13 @@ from datetime import date
 from pathlib import Path
 from typing import Final
 
-import fitz  # PyMuPDF
+try:
+    import fitz  # PyMuPDF
+except Exception:                      # pragma: no cover - machine-dependent
+    # PyMuPDF's native library does not load everywhere; on this machine
+    # Windows Application Control blocks it. The fallback does the same five
+    # operations on pypdf and is used only when the real thing is unavailable.
+    from hpd_report import pdf_fallback as fitz
 
 from hpd_report.profile import PROFILES, Part, Tournament
 

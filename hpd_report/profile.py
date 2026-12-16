@@ -173,4 +173,5 @@ class Tournament:
 PROFILES: Final[dict[str, str]] = {
     "katra-2026": "hpd_report.katra_2026",
     "junior-nationals-2026": "hpd_report.junior_nationals_2026",
+    "senior-nationals-2026": "hpd_report.senior_nationals_2026",
 }

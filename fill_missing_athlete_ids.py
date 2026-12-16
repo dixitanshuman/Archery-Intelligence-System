@@ -235,6 +235,23 @@ DECISIONS: list[Decision] = [
              "AAI-3118", None,
              "'3A AAI-3118 Harsh kumar 04.01.2007 Anil Kumar Chandigarh 5' on the "
              "junior compound ranking page"),
+
+    # -- The senior nationals' one unidentified VBF archer --------------------
+    # The Shillong result sheet prints no AAI number for the recurve women and
+    # spells her a letter short. Everything else about the row is hers: the
+    # start list on page 9 enters 'TAMNNA DESHWA AAISCB', the team sheet on
+    # page 30 gives her state, and the roster has exactly one Tamnna Deshwal.
+    # The spelling is deliberately left as the sheet prints it. The report
+    # generator re-reads this PDF and adopts the master's identifiers by
+    # matching name, event, distance and total together, so repairing the name
+    # here would break that join and leave her unidentified in the report -
+    # which is the one thing this decision exists to fix.
+    Decision("33rd_NTPC_Senior_Indian_Round", "TAMNNA DESHWA",
+             "AAI-0995", None,
+             "page 30 reads 'TAMNNA DESHWA Haryana' and the roster has one "
+             "Tamnna Deshwal, AAI-0995, Haryana; she is on the VBF squad that "
+             "travelled to Shillong and the tour and physiotherapy reports both "
+             "count 13 athletes against the 12 this document could identify"),
 ]
 
 #: A score the same scan damage got wrong. Both the ranking page and the
