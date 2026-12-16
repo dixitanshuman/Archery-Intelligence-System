@@ -4,7 +4,8 @@ import { Info } from "../components/Info";
 import { useDoc } from "../lib/api";
 import { DASH, fmtArrow, fmtWhole } from "../lib/format";
 import type { MethodId } from "../lib/method";
-import type { LeaderIndex, LeaderRow, Leaderboard } from "../types";
+import { Move, NewMark, sinceText } from "../components/Move";
+import type { LeaderIndex, LeaderRow, Leaderboard, MovementSince } from "../types";
 
 type SortKey = "rank" | "name" | "age" | "rating" | "peak" | "consistency" | "form" | "competitions"
   | "peak_score" | "consistency_score" | "form_score" | "gap" | "win_pct" | "medals";
@@ -117,7 +118,8 @@ export function ordered(rows: LeaderRow[], key: SortKey, sense: Sense = natural(
     || (a.rank ?? Infinity) - (b.rank ?? Infinity) || a.name.localeCompare(b.name));
 }
 
-function Row({ r, cat, filter }: { r: LeaderRow; cat: string; filter: string }) {
+function Row({ r, cat, filter, since }: { r: LeaderRow; cat: string; filter: string; since?: MovementSince | null }) {
+  const c = r.change;
   const href = `/archer/${r.id}?cat=${cat}${filter !== "all" ? `&filter=${filter}` : ""}`;
   return (
     <tr>
@@ -130,13 +132,14 @@ function Row({ r, cat, filter }: { r: LeaderRow; cat: string; filter: string }) 
       </td>
       <td className={"n" + hide("age")}>{r.age ?? DASH}</td>
       <td className={"n" + hide("competitions")}>{r.competitions}</td>
-      <td className={"n" + band("rating")}><b>{fmtWhole(r.rating)}</b></td>
-      <td className={"n" + band("rating")}>{fmtWhole(r.peak)}</td>
-      <td className={"n" + band("rating")}>{fmtWhole(r.consistency)}</td>
-      <td className={"n" + band("rating")}>{fmtWhole(r.form)}</td>
-      <td className={"n" + band("scores") + hide("peak_score")}>{fmtWhole(r.peak_score)}</td>
-      <td className={"n" + band("scores") + hide("consistency_score")}>{fmtWhole(r.consistency_score)}</td>
-      <td className={"n" + band("scores") + hide("form_score")}>{fmtWhole(r.form_score)}</td>
+      <td className={"n" + band("rating")}><b>{fmtWhole(r.rating)}</b>
+        {c === null ? <NewMark since={since} /> : <Move d={c?.final_points} since={since} label="Overall" />}</td>
+      <td className={"n" + band("rating")}>{fmtWhole(r.peak)}<Move d={c?.peak.points} since={since} label="Peak points" /></td>
+      <td className={"n" + band("rating")}>{fmtWhole(r.consistency)}<Move d={c?.consistency.points} since={since} label="Consistency points" /></td>
+      <td className={"n" + band("rating")}>{fmtWhole(r.form)}<Move d={c?.form.points} since={since} label="Form points" /></td>
+      <td className={"n" + band("scores") + hide("peak_score")}>{fmtWhole(r.peak_score)}<Move d={c?.peak.score} since={since} label="Peak score" /></td>
+      <td className={"n" + band("scores") + hide("consistency_score")}>{fmtWhole(r.consistency_score)}<Move d={c?.consistency.score} since={since} label="Consistency score" /></td>
+      <td className={"n" + band("scores") + hide("form_score")}>{fmtWhole(r.form_score)}<Move d={c?.form.score} since={since} label="Form score" /></td>
       <td className={"n" + band("qual") + hide("gap")}>{fmtWhole(r.gap, true)}</td>
       <td className={"n" + band("h2h") + hide("win_pct")}>{fmtWhole(r.win_pct)}{r.win_pct !== null ? "%" : ""}</td>
       <td className={"n" + hide("medals")} title="National medals: gold · silver · bronze">
@@ -164,9 +167,9 @@ export function groupRuns(cols: Column[]): { label: string | null; span: number;
   }));
 }
 
-function BoardTable({ rows, cat, filter, sort, sense, onSort, label }: {
+function BoardTable({ rows, cat, filter, sort, sense, onSort, label, since }: {
   rows: LeaderRow[]; cat: string; filter: string; sort: SortKey; sense: Sense;
-  onSort: (key: SortKey) => void; label: string;
+  onSort: (key: SortKey) => void; label: string; since?: MovementSince | null;
 }) {
   if (rows.length === 0) return <p className="empty">No archer matches these filters.</p>;
   const cols = COLUMNS;
@@ -190,7 +193,7 @@ function BoardTable({ rows, cat, filter, sort, sense, onSort, label }: {
             ))}
           </tr>
         </thead>
-        <tbody>{rows.map((r) => <Row key={r.id} r={r} cat={cat} filter={filter} />)}</tbody>
+        <tbody>{rows.map((r) => <Row key={r.id} r={r} cat={cat} filter={filter} since={since} />)}</tbody>
       </table>
     </div>
   );
@@ -276,11 +279,17 @@ export function Leaderboards() {
                   {ranked.length} ranked · {provisional.length} provisional
                   {age !== "all" ? " · archers without a birth date appear only under All ages" : ""}
                 </p>
-                <BoardTable rows={ranked} cat={cat.key} filter={filter} sort={sort} sense={sense} onSort={onSort} label="Ranked" />
+                {current?.movement_since && (
+                  <p className="sub mv-key">
+                    <span className="mv up">+</span> <span className="mv down">−</span> <span className="mv eq">=</span>{" "}
+                    how each number moved {sinceText(current.movement_since)}
+                  </p>
+                )}
+                <BoardTable rows={ranked} cat={cat.key} filter={filter} sort={sort} sense={sense} onSort={onSort} label="Ranked" since={current?.movement_since} />
                 {provisional.length > 0 && (
                   <>
                     <h3 className="board-h">Provisional · fewer than 3 competitions in 2 years<Info id="provisional" /></h3>
-                    <BoardTable rows={provisional} cat={cat.key} filter={filter} sort={sort} sense={sense} onSort={onSort} label="Provisional" />
+                    <BoardTable rows={provisional} cat={cat.key} filter={filter} sort={sort} sense={sense} onSort={onSort} label="Provisional" since={current?.movement_since} />
                   </>
                 )}
               </>

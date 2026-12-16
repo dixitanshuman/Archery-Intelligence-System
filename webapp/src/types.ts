@@ -1,4 +1,11 @@
 export interface RatingPart { score: number | null; points: number | null }
+/** The competition movement is measured across: the latest national one unless the publish named another. */
+export interface MovementSince { competition: string; day: string }
+/** Each number's change across that competition, one decimal; null where either side had no value. */
+export interface RatingChange {
+  final_points: number | null;
+  peak: RatingPart; consistency: RatingPart; form: RatingPart;
+}
 export interface Rating {
   final_points: number | null;
   peak: RatingPart;
@@ -9,6 +16,8 @@ export interface Rating {
   competitions: number;
   provisional: boolean;
   benchmark: string | null;
+  /** Absent in a publish from before movement existed; null when the latest competition made this rating new. */
+  change?: RatingChange | null;
 }
 export interface BestScore { score: number; day: string; competition: string }
 export interface Elimination {
@@ -163,6 +172,7 @@ export interface ArcherDoc {
   medals: { gold: number; silver: number; bronze: number };
   last_competed: string | null;
   categories: ArcherCategory[];
+  movement_since?: MovementSince | null;
 }
 export interface SearchEntry { id: string; name: string; state: string | null; cats: string[]; vbf: boolean; prov: boolean }
 export interface SearchIndex { archers: SearchEntry[] }
@@ -181,8 +191,13 @@ export interface LeaderRow {
   win_pct: number | null; h2h_arrow_avg: number | null;
   /** Qualification only. */
   qual_arrow_avg: number | null; gap: number | null;
+  /** How the rating and each measure moved with the latest competition; null when it made the rating new. */
+  change?: RatingChange | null;
 }
-export interface Leaderboard { category: string; label: string; filter: string; ranked: LeaderRow[]; provisional: LeaderRow[]; states: string[] }
+export interface Leaderboard {
+  category: string; label: string; filter: string; ranked: LeaderRow[]; provisional: LeaderRow[]; states: string[];
+  movement_since?: MovementSince | null;
+}
 export interface LeaderIndex { categories: { key: string; label: string; filters: string[]; ranked: number; provisional: number }[] }
 export interface SquadMember {
   id: string; name: string; state: string | null; age: number | null; category: string; label: string;
