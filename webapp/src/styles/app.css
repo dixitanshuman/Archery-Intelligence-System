@@ -579,16 +579,24 @@ tr.squad-row td { background: color-mix(in srgb, var(--accent) 9%, transparent);
   vertical-align: middle; line-height: 1; text-shadow: none; letter-spacing: 0; }
 .mv.up { color: #1F9D55; }
 .mv.down { color: #D64545; }
+:root[data-theme="night"] .mv.up { color: #3DDC84; }
+:root[data-theme="night"] .mv.down { color: #FF6B6B; }
 .mv.eq { color: var(--ink2); opacity: .8; }
 .mv.new { text-transform: uppercase; font-size: 9px; letter-spacing: .06em; color: var(--accent); }
 .rv .mv { font-family: inherit; font-size: 16px; margin-left: 8px; vertical-align: top; margin-top: 10px; }
-.mv-table { width: auto; border-collapse: collapse; margin-top: 10px; font-size: 12px; }
-.mv-table caption { text-align: left; font-size: 11px; opacity: .75; padding-bottom: 4px; caption-side: top; }
-.mv-table th, .mv-table td { border: 0; padding: 2px 14px 2px 0; font-size: 11.5px; letter-spacing: 0; text-transform: none; color: inherit; }
-.mv-table thead th { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; opacity: .6; text-align: right; }
-.mv-table tbody th { font-weight: 400; opacity: .75; text-align: left; padding-right: 22px; }
-.mv-table td { text-align: right; min-width: 52px; }
-.mv-table .mv { margin: 0; font-size: 11.5px; }
+/* The rating card with movement: points over score, each followed by its change in a fixed slot, so the Peak,
+   Consistency and Form rows line up and the bars keep their width. The ticks under the bars follow the wider column. */
+.pr.withmv { grid-template-columns: 70px 1fr 84px; margin-top: 10px; }
+.pr em.pmv { display: grid; grid-template-columns: 3ch 1fr; column-gap: 5px; row-gap: 1px; align-items: baseline; line-height: 1.1; }
+.pr em.pmv .pv { text-align: right; }
+.pr em.pmv small.pv { margin-left: 0; font-size: .82em; }
+.pr em.pmv .ps { text-align: left; }
+.pr em.pmv .mv { margin: 0; font-size: 10.5px; font-weight: 600; }
+.pr em.pmv span { opacity: 1; }
+.pr em.pmv small.ps { opacity: 1; margin-left: 0; }
+.pr em.pmv small .mv { font-size: 9.5px; opacity: .8; }
+.pr em.pmv .mv.eq { opacity: .4; }
+.ticks.withmv { margin-right: 94px; }
 /* On the board a number and its mark share a fixed grid: the number right-aligned in a column of its own, the mark
    in a fixed slot after it, so the numbers line up down the column whether or not they moved. */
 table.board .cellmv { display: inline-grid; grid-template-columns: 3ch 30px; column-gap: 3px; align-items: center; }

@@ -31,6 +31,7 @@ export function RatingBlock({ rating, ageCategory, since }: {
   const parts: [string, RatingPart, RatingPart | undefined][] = [
     ["Peak", rating.peak, rating.change?.peak], ["Consistency", rating.consistency, rating.change?.consistency],
     ["Form", rating.form, rating.change?.form]];
+  const showMoves = Boolean(since && rating.change);
   return (
     <div className="rating">
       <div className="rl">Rating · Final Points{rating.provisional ? " · provisional" : ""}<Info id="rating" /></div>
@@ -40,35 +41,32 @@ export function RatingBlock({ rating, ageCategory, since }: {
         <span className="rlevel">{worldLevel(rating.final_points)}<Info id="points" /></span>
         <span>{rating.competitions} competition{rating.competitions === 1 ? "" : "s"}{years ? ` in ${years} year${years === 1 ? "" : "s"}` : ""}</span>
       </div>
-      {parts.map(([name, part]) => (
-        <div className={part.points === null ? "pr absent" : "pr"} key={name}>
+      {parts.map(([name, part, moved]) => (
+        <div className={(part.points === null ? "pr absent" : "pr") + (showMoves ? " withmv" : "")} key={name}>
           <span>{name}</span>
           <div className="tr">
             <i style={{ width: `${Math.min(part.points ?? 0, 100)}%` }} />
             {ANCHORS.map((a) => <b key={a.at} style={{ left: `${a.at}%` }} />)}
           </div>
           {/* Points, then the score they were measured from in brackets - both whole, as the leaderboard prints them. */}
-          <em>{fmtWhole(part.points)}{part.score !== null && <small title={`${name} score`}>({fmtWhole(part.score)})</small>}</em>
+          {showMoves ? (
+            // With movement: points over score, each with its change in a fixed slot to its right, so the rows
+            // line up and the bar keeps its width.
+            <em className="pmv">
+              <span className="pv">{fmtWhole(part.points)}</span>
+              <span className="ps"><Move d={moved?.points} since={since} label={`${name} points`} /></span>
+              {part.score !== null && <>
+                <small className="pv" title={`${name} score`}>{fmtWhole(part.score)}</small>
+                <small className="ps"><Move d={moved?.score} since={since} label={`${name} score`} /></small>
+              </>}
+            </em>
+          ) : (
+            <em>{fmtWhole(part.points)}{part.score !== null && <small title={`${name} score`}>({fmtWhole(part.score)})</small>}</em>
+          )}
         </div>
       ))}
-      <div className="ticks">{ANCHORS.map((a) => <span key={a.at} style={{ left: `${a.at}%` }}>{a.label}</span>)}</div>
-      {/* The movement in a table of its own under the bars, points and score in aligned columns, rather than
-          squeezed between the numbers on each bar's row. */}
-      {since && rating.change && (
-        <table className="mv-table">
-          <caption>Change {sinceText(since)}</caption>
-          <thead><tr><th scope="col"><span className="vh">Measure</span></th><th scope="col">Points</th><th scope="col">Score</th></tr></thead>
-          <tbody>
-            {parts.map(([name, , moved]) => (
-              <tr key={name}>
-                <th scope="row">{name}</th>
-                <td><Move d={moved?.points} since={since} label={`${name} points`} /></td>
-                <td><Move d={moved?.score} since={since} label={`${name} score`} /></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+      <div className={"ticks" + (showMoves ? " withmv" : "")}>{ANCHORS.map((a) => <span key={a.at} style={{ left: `${a.at}%` }}>{a.label}</span>)}</div>
+      {showMoves && since && <div className="note mv-note">Points over score · ▲ ▼ = change {sinceText(since)}</div>}
       {since && rating.change === null && <div className="note mv-note">New rating {sinceText(since)}</div>}
       {rating.provisional && <div className="note">Provisional: fewer than 3 competitions.</div>}
       {coverageNote(rating, windowDays) && <div className="note">{coverageNote(rating, windowDays)}</div>}
