@@ -11,6 +11,12 @@ import { Info } from "./Info";
 const ANCHORS = [{ at: 50, label: "#32" }, { at: 75, label: "#8" }, { at: 90, label: "#3" }];
 
 /** `ageCategory` is only read to say why an archer has no rating: with no age group there is no benchmark. */
+/** A change as a soft tinted pill, so it reads as a note on the number rather than a second number beside it. */
+function Pill({ d, since, label }: { d: number | null | undefined; since?: MovementSince | null; label: string }) {
+  if (!since || d === null || d === undefined) return <span className="pill-slot" />;
+  return <span className="pill-slot"><Move d={d} since={since} label={label} /></span>;
+}
+
 export function RatingBlock({ rating, ageCategory, since }: {
   rating: Rating | null; ageCategory: string | null; since?: MovementSince | null;
 }) {
@@ -41,32 +47,36 @@ export function RatingBlock({ rating, ageCategory, since }: {
         <span className="rlevel">{worldLevel(rating.final_points)}<Info id="points" /></span>
         <span>{rating.competitions} competition{rating.competitions === 1 ? "" : "s"}{years ? ` in ${years} year${years === 1 ? "" : "s"}` : ""}</span>
       </div>
-      {parts.map(([name, part, moved]) => (
-        <div className={(part.points === null ? "pr absent" : "pr") + (showMoves ? " withmv" : "")} key={name}>
+      {showMoves ? parts.map(([name, part, moved]) => (
+        // With movement each measure gets two lines: its name, score and points on top, each change as a soft pill,
+        // and the bar beneath at full width. Nothing has to share a narrow column, so nothing crowds.
+        <div className={part.points === null ? "prm absent" : "prm"} key={name}>
+          <div className="prm-top">
+            <span className="prm-name">{name}</span>
+            <span className="prm-score" title={`${name} score`}>
+              {part.score !== null && <>Score {fmtWhole(part.score)}<Pill d={moved?.score} since={since} label={`${name} score`} /></>}
+            </span>
+            <span className="prm-pts">{fmtWhole(part.points)}</span>
+            <Pill d={moved?.points} since={since} label={`${name} points`} />
+          </div>
+          <div className="tr">
+            <i style={{ width: `${Math.min(part.points ?? 0, 100)}%` }} />
+            {ANCHORS.map((a) => <b key={a.at} style={{ left: `${a.at}%` }} />)}
+          </div>
+        </div>
+      )) : parts.map(([name, part]) => (
+        <div className={part.points === null ? "pr absent" : "pr"} key={name}>
           <span>{name}</span>
           <div className="tr">
             <i style={{ width: `${Math.min(part.points ?? 0, 100)}%` }} />
             {ANCHORS.map((a) => <b key={a.at} style={{ left: `${a.at}%` }} />)}
           </div>
           {/* Points, then the score they were measured from in brackets - both whole, as the leaderboard prints them. */}
-          {showMoves ? (
-            // With movement: points over score, each with its change in a fixed slot to its right, so the rows
-            // line up and the bar keeps its width.
-            <em className="pmv">
-              <span className="pv">{fmtWhole(part.points)}</span>
-              <span className="ps"><Move d={moved?.points} since={since} label={`${name} points`} /></span>
-              {part.score !== null && <>
-                <small className="pv" title={`${name} score`}>{fmtWhole(part.score)}</small>
-                <small className="ps"><Move d={moved?.score} since={since} label={`${name} score`} /></small>
-              </>}
-            </em>
-          ) : (
-            <em>{fmtWhole(part.points)}{part.score !== null && <small title={`${name} score`}>({fmtWhole(part.score)})</small>}</em>
-          )}
+          <em>{fmtWhole(part.points)}{part.score !== null && <small title={`${name} score`}>({fmtWhole(part.score)})</small>}</em>
         </div>
       ))}
       <div className={"ticks" + (showMoves ? " withmv" : "")}>{ANCHORS.map((a) => <span key={a.at} style={{ left: `${a.at}%` }}>{a.label}</span>)}</div>
-      {showMoves && since && <div className="note mv-note">Points over score · ▲ ▼ = change {sinceText(since)}</div>}
+      {showMoves && since && <div className="note mv-note">▲ ▼ = change {sinceText(since)}</div>}
       {since && rating.change === null && <div className="note mv-note">New rating {sinceText(since)}</div>}
       {rating.provisional && <div className="note">Provisional: fewer than 3 competitions.</div>}
       {coverageNote(rating, windowDays) && <div className="note">{coverageNote(rating, windowDays)}</div>}
