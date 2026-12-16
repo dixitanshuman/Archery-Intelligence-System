@@ -2,6 +2,7 @@
 
     python -m webapp_publisher                 build and write every document (local)
     python -m webapp_publisher --dry-run       build and check, write nothing
+    python -m webapp_publisher --since "4th NTPC"   +/-/= measured across that competition (default: the latest)
     python -m webapp_publisher --status        the last publish
     python -m webapp_publisher migrate         apply db/webapp/ locally
     python -m webapp_publisher migrate --site  ... to the site project (Plan 2)
@@ -17,7 +18,7 @@ import argparse
 import sys
 from datetime import date
 
-from webapp_publisher import migrate, push, runner
+from webapp_publisher import migrate, movement, push, runner
 from webapp_publisher.devenv import write_devenv
 
 
@@ -33,6 +34,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--to", choices=tuple(migrate.TARGETS), default="live",
                         help="push / migrate --site: the live site (default) or staging")
     parser.add_argument("--as-of", help="publish as at this ISO date instead of today")
+    parser.add_argument("--since", help="measure the +/-/= movement across the national competition "
+                        "named like this (default: the latest one)")
     args = parser.parse_args(argv)
 
     if args.command == "push":
@@ -59,7 +62,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.status:
         return runner.status()
     today = date.fromisoformat(args.as_of) if args.as_of else date.today()
-    return runner.publish(today=today, dry_run=args.dry_run)
+    try:
+        return runner.publish(today=today, dry_run=args.dry_run, since=args.since)
+    except movement.ReferenceNotFound as exc:
+        print(f"\n  {exc}\n")
+        return 2
 
 
 if __name__ == "__main__":

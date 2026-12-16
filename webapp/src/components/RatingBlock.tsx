@@ -2,7 +2,8 @@ import { DASH, fmtWhole, worldLevel } from "../lib/format";
 import { useDoc } from "../lib/api";
 import { coverageNote, unratedReason } from "../lib/rating";
 import { formWindowOf } from "../lib/ratingProse";
-import type { MethodDoc, Rating, RatingPart } from "../types";
+import type { MethodDoc, MovementSince, Rating, RatingPart } from "../types";
+import { Move, NewMark, sinceText } from "./Move";
 import { Info } from "./Info";
 
 // The 50/75/90 marks are the fixed benchmark points of the #32, #8 and #3 world lines. They are not among the
@@ -10,7 +11,9 @@ import { Info } from "./Info";
 const ANCHORS = [{ at: 50, label: "#32" }, { at: 75, label: "#8" }, { at: 90, label: "#3" }];
 
 /** `ageCategory` is only read to say why an archer has no rating: with no age group there is no benchmark. */
-export function RatingBlock({ rating, ageCategory }: { rating: Rating | null; ageCategory: string | null }) {
+export function RatingBlock({ rating, ageCategory, since }: {
+  rating: Rating | null; ageCategory: string | null; since?: MovementSince | null;
+}) {
   // The Form window is the model's, so the note names it from the published constants (cached after the first read).
   const method = useDoc<MethodDoc>("page", "method");
   const windowDays = formWindowOf(method.data?.constants);
@@ -25,16 +28,19 @@ export function RatingBlock({ rating, ageCategory }: { rating: Rating | null; ag
       </div>
     );
   }
-  const parts: [string, RatingPart][] = [["Peak", rating.peak], ["Consistency", rating.consistency], ["Form", rating.form]];
+  const parts: [string, RatingPart, RatingPart | undefined][] = [
+    ["Peak", rating.peak, rating.change?.peak], ["Consistency", rating.consistency, rating.change?.consistency],
+    ["Form", rating.form, rating.change?.form]];
   return (
     <div className="rating">
       <div className="rl">Rating · Final Points{rating.provisional ? " · provisional" : ""}<Info id="rating" /></div>
-      <div className="rv">{fmtWhole(rating.final_points)}</div>
+      <div className="rv">{fmtWhole(rating.final_points)}
+        {rating.change === null ? <NewMark since={since} /> : <Move d={rating.change?.final_points} since={since} label="Final Points" />}</div>
       <div className="rs">
         <span className="rlevel">{worldLevel(rating.final_points)}<Info id="points" /></span>
         <span>{rating.competitions} competition{rating.competitions === 1 ? "" : "s"}{years ? ` in ${years} year${years === 1 ? "" : "s"}` : ""}</span>
       </div>
-      {parts.map(([name, part]) => (
+      {parts.map(([name, part, moved]) => (
         <div className={part.points === null ? "pr absent" : "pr"} key={name}>
           <span>{name}</span>
           <div className="tr">
@@ -42,10 +48,12 @@ export function RatingBlock({ rating, ageCategory }: { rating: Rating | null; ag
             {ANCHORS.map((a) => <b key={a.at} style={{ left: `${a.at}%` }} />)}
           </div>
           {/* Points, then the score they were measured from in brackets - both whole, as the leaderboard prints them. */}
-          <em>{fmtWhole(part.points)}{part.score !== null && <small title={`${name} score`}>({fmtWhole(part.score)})</small>}</em>
+          <em>{fmtWhole(part.points)}<Move d={moved?.points} since={since} label={`${name} points`} />
+            {part.score !== null && <small title={`${name} score`}>({fmtWhole(part.score)}<Move d={moved?.score} since={since} label={`${name} score`} />)</small>}</em>
         </div>
       ))}
       <div className="ticks">{ANCHORS.map((a) => <span key={a.at} style={{ left: `${a.at}%` }}>{a.label}</span>)}</div>
+      {since && rating.change !== undefined && <div className="note mv-note">+/−/= {sinceText(since)}</div>}
       {rating.provisional && <div className="note">Provisional: fewer than 3 competitions.</div>}
       {coverageNote(rating, windowDays) && <div className="note">{coverageNote(rating, windowDays)}</div>}
     </div>

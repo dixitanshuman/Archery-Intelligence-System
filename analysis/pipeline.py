@@ -102,8 +102,12 @@ class PerformancePipeline:
         split_conflicts: bool = False,
         excluded_names: frozenset[str] = frozenset(),
         confirmed_aliases: frozenset[tuple[str, str]] = frozenset(),
+        before: date | None = None,
     ) -> None:
         self._profiles = profiles
+        # Leave out every competition from this day on: the ratings as they stood
+        # before it, which is what a movement (+/-/=) is measured against.
+        self._before = before
         self._benchmarks = benchmarks
         self._today = today or date.today()
         self._min_score = min_score
@@ -151,7 +155,11 @@ class PerformancePipeline:
         The cut is by competition date against the run date, and it is applied
         once here rather than in each measure, so all three are computed over
         the same scores and cannot disagree about which competitions count.
+
+        With *before* set, every score from that day on is left out too.
         """
+        if self._before is not None:
+            scores = [s for s in scores if s.competition.day < self._before]
         if not self._recent_years:
             return scores
         year = self._today.year - self._recent_years
