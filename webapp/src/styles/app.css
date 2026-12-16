@@ -591,8 +591,9 @@ tr.squad-row td { background: color-mix(in srgb, var(--accent) 9%, transparent);
 .mv-table .mv { margin: 0; font-size: 11.5px; }
 /* On the board a number and its mark share a fixed grid: the number right-aligned in a column of its own, the mark
    in a fixed slot after it, so the numbers line up down the column whether or not they moved. */
-table.board .cellmv { display: inline-grid; grid-template-columns: 3ch 9px; column-gap: 3px; align-items: center; }
+table.board .cellmv { display: inline-grid; grid-template-columns: 3ch 30px; column-gap: 3px; align-items: center; }
 table.board .cellmv.wide { grid-template-columns: 3ch 34px; }
+table.board td .cellmv:not(.wide) .mv { font-size: 9.5px; }
 table.board .cellmv .v { text-align: right; }
 table.board .cellmv .slot { text-align: left; line-height: 1; }
 table.board td .mv { margin: 0; font-size: 9px; }
