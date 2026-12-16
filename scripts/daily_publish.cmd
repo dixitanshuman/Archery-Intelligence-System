@@ -26,4 +26,9 @@ if not "%PUBLISH%"=="0" (
 "%PY%" -m webapp_publisher push >> Logs\daily_publish.log 2>&1
 set PUSHED=%errorlevel%
 echo push exit %PUSHED% >> Logs\daily_publish.log
+
+rem Keep the testing site's data in step too, so staging never shows stale ages.
+rem Best effort: a missing STAGING_SITE_DATABASE_URL or a staging failure never fails the live run.
+"%PY%" -m webapp_publisher push --to staging >> Logs\daily_publish.log 2>&1
+echo staging push exit %errorlevel% >> Logs\daily_publish.log
 exit /b %PUSHED%
