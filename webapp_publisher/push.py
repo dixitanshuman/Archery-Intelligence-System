@@ -1,7 +1,8 @@
 """Copy the newest local publish to the site project, whole.
 
-    python -m webapp_publisher push             copy the latest publish
-    python -m webapp_publisher push --dry-run    say what would move
+    python -m webapp_publisher push --to staging   copy the latest publish to the testing site
+    python -m webapp_publisher push                copy it to the live site (BullsAi)
+    python -m webapp_publisher push --dry-run      say what would move
 
 A copy, not a rebuild: the numbers the site serves are the ones that were checked
 locally by ``publish``'s guards. The whole set moves in one transaction, so the
@@ -56,15 +57,16 @@ def check_source(row: dict | None) -> dict:
     return row
 
 
-def push(*, dry_run: bool) -> int:
+def push(*, dry_run: bool, target: str = "live") -> int:
     with connect() as local:
         source = check_source(latest_run(local))
         print(f"  source   : run {source['run_id']}, {source['documents']} documents "
               f"({(source['bytes'] or 0) / 1e6:.1f} MB)")
+        print(f"  target   : {target}")
         if dry_run:
             print("\n  Dry run: nothing pushed.")
             return 0
-        url = migrate.site_url()
+        url = migrate.site_url(target)
         # psycopg commits when this block exits normally and rolls back when it raises,
         # so every check that must stop the push sits inside it.
         with psycopg.connect(url, row_factory=dict_row) as site:
@@ -83,5 +85,5 @@ def push(*, dry_run: bool) -> int:
             if moved != source["documents"]:
                 raise PushError(f"Pushed {moved} documents but the publish held {source['documents']}. "
                                 f"The push was rolled back and the site is unchanged.")
-    print(f"\n  Pushed run {source['run_id']} as site run {run_id}: {moved} documents.")
+    print(f"\n  Pushed run {source['run_id']} to {target} as site run {run_id}: {moved} documents.")
     return 0

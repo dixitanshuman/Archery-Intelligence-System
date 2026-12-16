@@ -5,7 +5,9 @@
     python -m webapp_publisher --status        the last publish
     python -m webapp_publisher migrate         apply db/webapp/ locally
     python -m webapp_publisher migrate --site  ... to the site project (Plan 2)
-    python -m webapp_publisher push            copy the latest publish to the site (--dry-run: say what would move)
+    python -m webapp_publisher push            copy the latest publish to the live site (--dry-run: say what would move)
+    python -m webapp_publisher push --to staging   ... to the testing site instead
+    python -m webapp_publisher migrate --site --to staging   migrate the testing site's database
     python -m webapp_publisher devenv          local webapp_site role + webapp/.env
 """
 
@@ -28,18 +30,20 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--status", action="store_true", help="show the last publish")
     parser.add_argument("--site", action="store_true", help="migrate: target the site project")
     parser.add_argument("--grants", action="store_true", help="migrate: also apply grants.sql")
+    parser.add_argument("--to", choices=tuple(migrate.TARGETS), default="live",
+                        help="push / migrate --site: the live site (default) or staging")
     parser.add_argument("--as-of", help="publish as at this ISO date instead of today")
     args = parser.parse_args(argv)
 
     if args.command == "push":
         try:
-            return push.push(dry_run=args.dry_run)
+            return push.push(dry_run=args.dry_run, target=args.to)
         except (push.PushError, migrate.MigrationError) as exc:
             print(f"\n  {exc}\n")
             return 2
     if args.command == "migrate":
         try:
-            url = migrate.site_url() if args.site else migrate.local_url()
+            url = migrate.site_url(args.to) if args.site else migrate.local_url()
             done = migrate.apply(url, additive_only=args.site)
             print(f"  applied: {', '.join(done) or 'nothing (up to date)'}")
             if args.grants:
