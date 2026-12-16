@@ -118,6 +118,22 @@ export function ordered(rows: LeaderRow[], key: SortKey, sense: Sense = natural(
     || (a.rank ?? Infinity) - (b.rank ?? Infinity) || a.name.localeCompare(b.name));
 }
 
+/** A board number with its movement in a fixed slot to its right, so every number in a column sits at the same
+ *  place whether or not it moved. Overall carries the amount; the measures carry the arrow alone. */
+function Cell({ v, d, since, label, wide = false, isNew = false, bold = false }: {
+  v: number | null; d: number | null | undefined; since?: MovementSince | null; label: string;
+  wide?: boolean; isNew?: boolean; bold?: boolean;
+}) {
+  const text = fmtWhole(v);
+  if (!since) return bold ? <b>{text}</b> : <>{text}</>;
+  return (
+    <span className={"cellmv" + (wide ? " wide" : "")}>
+      <span className="v">{bold ? <b>{text}</b> : text}</span>
+      <span className="slot">{isNew ? <NewMark since={since} /> : <Move d={d} since={since} label={label} compact={!wide} />}</span>
+    </span>
+  );
+}
+
 function Row({ r, cat, filter, since }: { r: LeaderRow; cat: string; filter: string; since?: MovementSince | null }) {
   const c = r.change;
   const href = `/archer/${r.id}?cat=${cat}${filter !== "all" ? `&filter=${filter}` : ""}`;
@@ -132,14 +148,13 @@ function Row({ r, cat, filter, since }: { r: LeaderRow; cat: string; filter: str
       </td>
       <td className={"n" + hide("age")}>{r.age ?? DASH}</td>
       <td className={"n" + hide("competitions")}>{r.competitions}</td>
-      <td className={"n" + band("rating")}><b>{fmtWhole(r.rating)}</b>
-        {c === null ? <NewMark since={since} /> : <Move d={c?.final_points} since={since} label="Overall" />}</td>
-      <td className={"n" + band("rating")}>{fmtWhole(r.peak)}<Move d={c?.peak.points} since={since} label="Peak points" /></td>
-      <td className={"n" + band("rating")}>{fmtWhole(r.consistency)}<Move d={c?.consistency.points} since={since} label="Consistency points" /></td>
-      <td className={"n" + band("rating")}>{fmtWhole(r.form)}<Move d={c?.form.points} since={since} label="Form points" /></td>
-      <td className={"n" + band("scores") + hide("peak_score")}>{fmtWhole(r.peak_score)}<Move d={c?.peak.score} since={since} label="Peak score" /></td>
-      <td className={"n" + band("scores") + hide("consistency_score")}>{fmtWhole(r.consistency_score)}<Move d={c?.consistency.score} since={since} label="Consistency score" /></td>
-      <td className={"n" + band("scores") + hide("form_score")}>{fmtWhole(r.form_score)}<Move d={c?.form.score} since={since} label="Form score" /></td>
+      <td className={"n" + band("rating")}><Cell v={r.rating} d={c?.final_points} since={since} label="Overall" wide bold isNew={c === null} /></td>
+      <td className={"n" + band("rating")}><Cell v={r.peak} d={c?.peak.points} since={since} label="Peak points" /></td>
+      <td className={"n" + band("rating")}><Cell v={r.consistency} d={c?.consistency.points} since={since} label="Consistency points" /></td>
+      <td className={"n" + band("rating")}><Cell v={r.form} d={c?.form.points} since={since} label="Form points" /></td>
+      <td className={"n" + band("scores") + hide("peak_score")}><Cell v={r.peak_score} d={c?.peak.score} since={since} label="Peak score" /></td>
+      <td className={"n" + band("scores") + hide("consistency_score")}><Cell v={r.consistency_score} d={c?.consistency.score} since={since} label="Consistency score" /></td>
+      <td className={"n" + band("scores") + hide("form_score")}><Cell v={r.form_score} d={c?.form.score} since={since} label="Form score" /></td>
       <td className={"n" + band("qual") + hide("gap")}>{fmtWhole(r.gap, true)}</td>
       <td className={"n" + band("h2h") + hide("win_pct")}>{fmtWhole(r.win_pct)}{r.win_pct !== null ? "%" : ""}</td>
       <td className={"n" + hide("medals")} title="National medals: gold · silver · bronze">
@@ -282,7 +297,7 @@ export function Leaderboards() {
                 {current?.movement_since && (
                   <p className="sub mv-key">
                     <span className="mv up">▲</span> <span className="mv down">▼</span> <span className="mv eq">=</span>{" "}
-                    how each number moved {sinceText(current.movement_since)}
+                    how each number moved {sinceText(current.movement_since)}; hover an arrow for the amount
                   </p>
                 )}
                 <BoardTable rows={ranked} cat={cat.key} filter={filter} sort={sort} sense={sense} onSort={onSort} label="Ranked" since={current?.movement_since} />

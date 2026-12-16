@@ -13,13 +13,17 @@ export function sinceText(since: MovementSince): string {
   return `since ${since.competition} (${fmtDate(since.day)})`;
 }
 
-export function Move({ d, since, label }: { d: number | null | undefined; since: MovementSince | null | undefined; label?: string }) {
+/** `compact` shows the arrow alone (the amount is in the tooltip and read to a screen reader): the leaderboard's
+ *  measure columns, where a number beside every number is more than a reader can scan. */
+export function Move({ d, since, label, compact = false }: {
+  d: number | null | undefined; since: MovementSince | null | undefined; label?: string; compact?: boolean;
+}) {
   if (!since || d === null || d === undefined) return null;
   const cls = d > 0 ? "up" : d < 0 ? "down" : "eq";
   const words = d === 0 ? "unchanged" : `${d > 0 ? "up" : "down"} ${Math.abs(d).toFixed(1)}`;
   return (
     <span className={`mv ${cls}`} title={`${label ? `${label} ` : ""}${words} ${sinceText(since)}`}>
-      <span aria-hidden="true">{fmtMove(d)}</span><span className="vh">{words} {sinceText(since)}</span>
+      <span aria-hidden="true">{compact ? fmtMove(d).slice(0, 1) : fmtMove(d)}</span><span className="vh">{words} {sinceText(since)}</span>
     </span>
   );
 }
