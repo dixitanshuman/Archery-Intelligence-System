@@ -41,6 +41,9 @@ __all__ = [
     "DistanceGroup",
     "DISTANCE_GROUPS",
     "age_category",
+    "band_year",
+    "BANDS_ROLLED_FROM",
+    "BANDS_ROLLED_TO",
     "benchmark_category",
     "benchmark_label",
     "display_gender",
@@ -52,6 +55,35 @@ __all__ = [
 U18: Final = "U-18"
 U21: Final = "U-21"
 SENIOR_CATEGORY: Final = "21 or above"
+
+#: An early roll of the age bands: from :data:`BANDS_ROLLED_FROM` until the
+#: season itself begins, bands are read from :data:`BANDS_ROLLED_TO`.
+#:
+#: Bands normally follow the run date's own calendar year, so they turn over by
+#: themselves at midnight on 1 January. This roll brought the 2027 bands forward
+#: to 10 December 2026, three weeks early, because the 2026 calendar held no
+#: further competition: an archer who becomes a senior on 1 January had no 2026
+#: round left to shoot, so going on measuring them against a U-21 anchor
+#: described a season that was already over rather than the one they are about to
+#: shoot. 1,569 archers moved up, 440 of them with results on file.
+#:
+#: Only the *band* moves. Age, the Form window and every other date-driven figure
+#: stay on the real run date, so nothing is reported from the future.
+#:
+#: The window is closed at both ends on purpose. It lapses by itself once the
+#: season arrives - from 1 January 2027 the run date says the same thing - and it
+#: leaves a historical replay alone: ``--as-of 2025-06-01`` still gets the 2025
+#: bands, because that date is outside the window. Rolling the next season means
+#: moving both dates forward a year; deleting them is always safe.
+BANDS_ROLLED_FROM: Final = date(2026, 12, 10)
+BANDS_ROLLED_TO: Final = date(2027, 1, 1)
+
+if BANDS_ROLLED_TO.year != BANDS_ROLLED_FROM.year + 1:
+    raise ValueError(
+        f"an early roll reaches exactly one season ahead, but BANDS_ROLLED_FROM "
+        f"{BANDS_ROLLED_FROM} and BANDS_ROLLED_TO {BANDS_ROLLED_TO} are "
+        f"{BANDS_ROLLED_TO.year - BANDS_ROLLED_FROM.year} years apart"
+    )
 
 #: Age category implied by each competition level, used only when an athlete has
 #: no date of birth on file. These are **ceilings, not equalities**: an archer
@@ -90,6 +122,19 @@ DISTANCE_GROUPS: Final[tuple[DistanceGroup, ...]] = (
 )
 
 
+def band_year(today: date) -> int:
+    """The calendar year whose age bands apply to a run made on *today*.
+
+    The run date's own year, except inside the early-roll window described at
+    :data:`BANDS_ROLLED_FROM`, where it is the season being rolled to. Outside
+    that window - and that includes every date before it, so every historical
+    replay - the run date alone decides.
+    """
+    if BANDS_ROLLED_FROM <= today < BANDS_ROLLED_TO:
+        return BANDS_ROLLED_TO.year
+    return today.year
+
+
 def age_category(
     dob: date | None, today: date, fallback_level: str | None = None
 ) -> str | None:
@@ -101,6 +146,9 @@ def age_category(
     than on a birthday. An archer born in November 2005 is therefore a senior
     from 1 January 2026, four months before turning 21.
 
+    The year the bands are read from is :func:`band_year`, not ``today.year``,
+    so a season's bands can be brought forward once its competition is over.
+
     The *age* reported elsewhere is unaffected: it stays the true completed age,
     so a card reading "age 20, Senior" is correct rather than inconsistent.
 
@@ -109,7 +157,7 @@ def age_category(
     """
     if dob is None:
         return LEVEL_TO_CATEGORY.get(fallback_level or "")
-    reached = today.year - dob.year
+    reached = band_year(today) - dob.year
     if reached <= 17:
         return U18
     if reached <= 20:

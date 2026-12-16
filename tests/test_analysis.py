@@ -17,6 +17,9 @@ from analysis.categories import (
     U18,
     U21,
     age_category,
+    band_year,
+    BANDS_ROLLED_FROM,
+    BANDS_ROLLED_TO,
     benchmark_category,
     benchmark_label,
     compute_age,
@@ -488,6 +491,54 @@ class TestAgeCategory:
     def test_the_displayed_age_is_untouched(self):
         # The category promotes on 1 January; the age does not.
         assert compute_age(date(2005, 11, 15), self.TODAY) == 20
+
+
+class TestTheEarlyBandRoll:
+    """The 2027 bands were brought forward to 10 December 2026.
+
+    The 2026 calendar held no further competition, so an archer who becomes a
+    senior on 1 January had no 2026 round left to shoot. The roll is a closed
+    window: it lapses when the season arrives and it leaves the past alone.
+    """
+
+    def test_inside_the_window_the_next_season_s_bands_apply(self):
+        assert band_year(BANDS_ROLLED_FROM) == BANDS_ROLLED_TO.year
+
+    def test_the_day_before_the_roll_is_still_the_old_season(self):
+        assert band_year(BANDS_ROLLED_FROM - timedelta(days=1)) == BANDS_ROLLED_FROM.year
+
+    def test_an_archer_turning_21_next_year_is_senior_once_rolled(self):
+        # Born November 2006: 20 all through 2026, and 2026 has nothing left to shoot.
+        assert age_category(date(2006, 11, 11), BANDS_ROLLED_FROM) == SENIOR_CATEGORY
+
+    def test_the_same_archer_was_under_21_before_the_roll(self):
+        assert age_category(date(2006, 11, 11), date(2026, 9, 29)) == U21
+
+    def test_the_roll_lapses_when_the_season_arrives(self):
+        """From 1 January the run date says the same thing, so the window ends."""
+        assert band_year(BANDS_ROLLED_TO) == BANDS_ROLLED_TO.year
+        assert band_year(date(BANDS_ROLLED_TO.year + 1, 3, 1)) == BANDS_ROLLED_TO.year + 1
+
+    def test_a_historical_replay_keeps_its_own_bands(self):
+        """``--as-of 2025-06-01`` must rebuild the 2025 workbook, not a rolled one."""
+        assert band_year(date(2025, 6, 1)) == 2025
+        assert age_category(date(2005, 3, 2), date(2025, 6, 1)) == U21
+
+    def test_the_displayed_age_does_not_move_with_the_band(self):
+        """Only the band rolls; a card reading "age 20, Senior" is correct."""
+        assert compute_age(date(2006, 11, 11), BANDS_ROLLED_FROM) == 20
+
+    def test_the_roll_reaches_exactly_one_season(self):
+        assert BANDS_ROLLED_TO.year == BANDS_ROLLED_FROM.year + 1
+
+    def test_the_validator_reads_the_same_year_as_the_builder(self):
+        """Otherwise every rolled archer is reported as a band error."""
+        from validate_performance import _category_for
+
+        for dob in (date(2006, 11, 11), date(2009, 1, 13), date(2010, 7, 1)):
+            assert _category_for(dob, BANDS_ROLLED_FROM) == age_category(
+                dob, BANDS_ROLLED_FROM
+            )
 
 
 class TestAgeCategoryWithoutADateOfBirth:
