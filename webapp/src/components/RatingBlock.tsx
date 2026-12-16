@@ -53,7 +53,7 @@ export function RatingBlock({ rating, ageCategory, since }: {
         </div>
       ))}
       <div className="ticks">{ANCHORS.map((a) => <span key={a.at} style={{ left: `${a.at}%` }}>{a.label}</span>)}</div>
-      {since && rating.change !== undefined && <div className="note mv-note">+/−/= {sinceText(since)}</div>}
+      {since && rating.change !== undefined && <div className="note mv-note">▲/▼/= {sinceText(since)}</div>}
       {rating.provisional && <div className="note">Provisional: fewer than 3 competitions.</div>}
       {coverageNote(rating, windowDays) && <div className="note">{coverageNote(rating, windowDays)}</div>}
     </div>
