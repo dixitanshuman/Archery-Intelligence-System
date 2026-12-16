@@ -119,7 +119,7 @@ export function ordered(rows: LeaderRow[], key: SortKey, sense: Sense = natural(
 }
 
 /** A board number with its movement in a fixed slot to its right, so every number in a column sits at the same
- *  place whether or not it moved. Overall carries the amount; the measures carry the arrow alone. */
+ *  place whether or not it moved. Every mark carries its amount: ▲1.2, ▼0.8 or =. */
 function Cell({ v, d, since, label, wide = false, isNew = false, bold = false }: {
   v: number | null; d: number | null | undefined; since?: MovementSince | null; label: string;
   wide?: boolean; isNew?: boolean; bold?: boolean;
@@ -129,7 +129,7 @@ function Cell({ v, d, since, label, wide = false, isNew = false, bold = false }:
   return (
     <span className={"cellmv" + (wide ? " wide" : "")}>
       <span className="v">{bold ? <b>{text}</b> : text}</span>
-      <span className="slot">{isNew ? <NewMark since={since} /> : <Move d={d} since={since} label={label} compact={!wide} />}</span>
+      <span className="slot">{isNew ? <NewMark since={since} /> : <Move d={d} since={since} label={label} />}</span>
     </span>
   );
 }
@@ -297,7 +297,7 @@ export function Leaderboards() {
                 {current?.movement_since && (
                   <p className="sub mv-key">
                     <span className="mv up">▲</span> <span className="mv down">▼</span> <span className="mv eq">=</span>{" "}
-                    how each number moved {sinceText(current.movement_since)}; hover an arrow for the amount
+                    how each number moved {sinceText(current.movement_since)}
                   </p>
                 )}
                 <BoardTable rows={ranked} cat={cat.key} filter={filter} sort={sort} sense={sense} onSort={onSort} label="Ranked" since={current?.movement_since} />
