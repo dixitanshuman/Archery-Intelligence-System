@@ -90,7 +90,9 @@ python -m webapp_publisher push --to staging
 ### Vercel (BullsAi project)
 
 1. *Settings → Git*: connect `dixitanshuman/Archery-Intelligence-System`, Root Directory
-   `webapp`, **Production Branch `main`**.
+   `webapp`. Keep the Production Branch on `webapp` until the first go-live has moved
+   `main` up to `staging`; then set it to **`main`**. Switching before that would deploy
+   an older `main` and roll the live site back.
 2. *Settings → Environment Variables*: add each variable below for **Preview**, scoped to
    the branch `staging`. Production keeps its current values.
 
