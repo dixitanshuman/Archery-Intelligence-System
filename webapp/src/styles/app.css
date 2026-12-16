@@ -583,7 +583,9 @@ tr.squad-row td { background: color-mix(in srgb, var(--accent) 9%, transparent);
 .mv.new { text-transform: uppercase; font-size: 9px; letter-spacing: .06em; color: var(--accent); }
 .rv .mv { font-family: inherit; font-size: 16px; margin-left: 8px; vertical-align: top; margin-top: 10px; }
 .pr em small .mv { font-size: 10px; margin-left: 2px; }
-table.board td .mv { display: block; margin: 2px 0 0; font-size: 10px; }
+table.board td .mv { margin-left: 3px; font-size: 10px; }
+/* A number and its mark stay on one line, the mark to the number's right. */
+table.board td.n { white-space: nowrap; }
 .mv-key .mv { margin: 0 2px 0 0; }
 .tr { position: relative; height: 8px; background: var(--track); border-radius: 4px; }
 .tr i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--series); border-radius: 4px; }
