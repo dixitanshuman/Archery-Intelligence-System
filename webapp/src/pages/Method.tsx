@@ -88,6 +88,19 @@ export function Method() {
               performance workbooks, so the number here and the one in the workbook always match.
             </p>
           </Section>
+          <Section id="rating-history" target={target} where="the archer page's Rating over time chart">
+            <p>
+              The chart shows Peak, Consistency and Form points as they stood at the end of each quarter over the last
+              three years, with today's rating as the last point. Each point is the rating recomputed as of that day:
+              the same model, the same {c.rating_years}-year look-back and Form window, and the archer's age group on
+              that day, using only the scores shot by then. So a point is what this page would have shown on that day.
+            </p>
+            <p>
+              A quarter in which a measure could not be computed leaves a gap in that line rather than a drop to zero.
+              Form rising above Consistency means they are shooting above their own recent level; Peak sets the ceiling
+              they have reached.
+            </p>
+          </Section>
           <Section id="points" target={target} where="the three bars and the world level line under the rating">
             <p>
               Each benchmark row has four anchors: the scores that qualified <b>1st, 3rd, 8th and 32nd</b> at world events earn

@@ -127,10 +127,17 @@ export interface VenueRow {
   list: { id: number; name: string; day: string; index: number | null; band: DayBand | null }[];
 }
 export interface WorldLine { label: string; score: number }
+/** The rating as it stood on one day: a quarter end, or today for the last point. Points, not scores. */
+export interface RatingHistoryPoint {
+  day: string; final_points: number | null; peak: number | null; consistency: number | null; form: number | null;
+  competitions: number | null;
+}
 export interface ArcherCategory {
   key: string; label: string; rating: Rating | null; filters: string[];
   stats: Record<string, Stats>; world_lines: WorldLine[]; results: ResultRow[];
   matches: MatchRow[];
+  /** Peak, Consistency and Form at each quarter end, oldest first; absent from documents published before it existed. */
+  rating_history?: RatingHistoryPoint[];
   h2h: Record<string, { national: [number, number]; international: [number, number]; total?: [number, number] }>;
   /** Olympic distances only: their scores by age and per year of age. */
   age_curve?: {

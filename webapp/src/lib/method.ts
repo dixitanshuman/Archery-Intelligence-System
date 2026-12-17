@@ -7,6 +7,7 @@ export const METHOD_GROUPS = [
     { id: "rating", title: "Rating · Final Points" },
     { id: "points", title: "Benchmark points and world levels" },
     { id: "provisional", title: "Ranked and provisional" },
+    { id: "rating-history", title: "Rating over time" },
   ] },
   { title: "Scores", sections: [
     { id: "counted", title: "Which scores count" },

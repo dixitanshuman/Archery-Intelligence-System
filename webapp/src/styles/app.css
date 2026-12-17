@@ -973,3 +973,15 @@ th[aria-sort="descending"] .sort::after { content: " ▼"; }
   .session { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* Rating history: Peak, Consistency and Form points over time. */
+.rh-peak { fill: none; stroke: var(--series); stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
+.rh-consistency { fill: none; stroke: var(--lead); stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
+.rh-form { fill: none; stroke: var(--third); stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
+.rh-dot-peak { fill: var(--series); } .rh-dot-consistency { fill: var(--lead); } .rh-dot-form { fill: var(--third); }
+.rh-hit { fill: transparent; cursor: default; }
+.rh-hit:focus { outline: none; fill: var(--grid); }
+.rh-cursor { stroke: var(--line); stroke-width: 1; }
+.lg-peak { width: 16px; height: 3px; border-radius: 2px; background: var(--series); }
+.lg-consistency { width: 16px; height: 3px; border-radius: 2px; background: var(--lead); }
+.lg-form { width: 16px; height: 3px; border-radius: 2px; background: var(--third); }
