@@ -69,6 +69,9 @@ export function Archer() {
   const chartParam = params.get("chart");
   const view = chartParam === "leader" || chartParam === "top8" || chartParam === "field" ? chartParam : "score";
   const historyMeasure = params.get("history") === "score" ? "score" : "points";
+  // Rating over time and Age and the champions share one row, side by side, when both are there.
+  const hasHistory = (category.rating_history?.length ?? 0) > 0;
+  const hasAge = Boolean(category.age_curve && champions.data?.[category.key]);
   const gapMedian = view === "leader" ? g?.leader ?? null : view === "top8" ? g?.top8 ?? null : null;
 
   const update = (changes: Record<string, string | null>) => {
@@ -141,8 +144,9 @@ export function Archer() {
           sub={rr ? `${rr.wins}–${rr.losses} in selection trials${rr.win_pct === null ? " · win % from 6 matches" : ""}` : "no round-robin matches"} />
       </section>
 
-      {(category.rating_history?.length ?? 0) > 0 && (
-        <section className="row1">
+      {(hasHistory || hasAge) && (
+        <section className={hasHistory && hasAge ? "row2 even" : "row1"}>
+          {hasHistory && (
           <div className="card">
             <h3>Rating over time<Info id="rating-history" /></h3>
             <div className="switch" role="group" aria-label="Rating over time scale">
@@ -164,6 +168,13 @@ export function Archer() {
             <RatingHistory history={category.rating_history ?? []} measure={historyMeasure}
               worldLines={category.world_lines} />
           </div>
+          )}
+          {hasAge && category.age_curve && champions.data?.[category.key] && (
+          <div className="card">
+            <h3>Age and the champions<Info id="age-curve" /></h3>
+            <AgeChampions name={data.name} eventKey={category.key} age={category.age_curve} champions={champions.data[category.key]} />
+          </div>
+          )}
         </section>
       )}
 
@@ -226,15 +237,6 @@ export function Archer() {
             benchmarks={arrowBench.data?.[category.key] ?? []} />
         </div>
       </section>
-
-      {category.age_curve && champions.data?.[category.key] && (
-        <section className="row1">
-          <div className="card">
-            <h3>Age and the champions<Info id="age-curve" /></h3>
-            <AgeChampions name={data.name} eventKey={category.key} age={category.age_curve} champions={champions.data[category.key]} />
-          </div>
-        </section>
-      )}
 
       <section className="row2 even">
         <div className="card">
