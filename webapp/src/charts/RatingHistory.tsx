@@ -38,12 +38,15 @@ function utc(iso: string): Date {
 
 /** The rating and its parts as they stood at each quarter end, with today's rating as the last point.
  *  `measure` picks the scale: benchmark points (with the Rating itself), or the 720 score behind each part. */
-export function RatingHistory({ history, measure = "points", worldLines = [] }: {
+export function RatingHistory({ history, measure = "points", worldLines = [], hidden = [] }: {
   history: RatingHistoryPoint[]; measure?: HistoryMeasure; worldLines?: WorldLine[];
+  /** Line keys switched off in the legend: rating, peak, consistency, form. */
+  hidden?: string[];
 }) {
   const [active, setActive] = useState<number | null>(null);
   useEffect(() => { setActive(null); }, [history, measure]);
-  const series = seriesFor(measure);
+  const series = seriesFor(measure).filter((s) => !hidden.includes(s.key));
+  if (series.length === 0) return <p className="empty">Every line is switched off: pick one above to show it.</p>;
   const drawn = series.filter((s) => history.some((h) => s.get(h) !== null));
   if (history.length < 2 || drawn.length === 0) {
     return <p className="empty">{history.length >= 2 && measure === "score"

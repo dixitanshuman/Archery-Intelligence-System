@@ -69,6 +69,12 @@ export function Archer() {
   const chartParam = params.get("chart");
   const view = chartParam === "leader" || chartParam === "top8" || chartParam === "field" ? chartParam : "score";
   const historyMeasure = params.get("history") === "score" ? "score" : "points";
+  // Lines switched off on Rating over time, kept in the address so a shared link shows the same chart.
+  const hiddenLines = (params.get("hide") ?? "").split(",").filter(Boolean);
+  const toggleLine = (key: string) => {
+    const next = hiddenLines.includes(key) ? hiddenLines.filter((k) => k !== key) : [...hiddenLines, key];
+    update({ hide: next.length ? next.join(",") : null });
+  };
   const gapMedian = view === "leader" ? g?.leader ?? null : view === "top8" ? g?.top8 ?? null : null;
 
   const update = (changes: Record<string, string | null>) => {
@@ -202,13 +208,14 @@ export function Archer() {
       </section>
 
       {(() => {
-        // Rating over time and Age and the champions sit side by side; either alone takes the full width.
+        // Rating over time, full width, directly above Age and the champions.
         const hasHistory = (category.rating_history?.length ?? 0) > 0;
         const hasAge = Boolean(category.age_curve && champions.data?.[category.key]);
         if (!hasHistory && !hasAge) return null;
         return (
-          <section className={hasHistory && hasAge ? "row2 even" : "row1"}>
+          <>
             {hasHistory && (
+            <section className="row1">
             <div className="card">
               <h3>Rating over time<Info id="rating-history" /></h3>
               <div className="switch" role="group" aria-label="Rating over time scale">
@@ -220,24 +227,30 @@ export function Archer() {
               <p className="sub">{historyMeasure === "points"
                 ? "The rating (Final Points) and its Peak, Consistency and Form points at the end of each quarter, and now"
                 : "The 720 score behind Peak, Consistency and Form at the end of each quarter, and now"} · the rating ignores the competition filter</p>
-              <div className="legend">
-                {historyMeasure === "points" && <span><i className="lg-rating" />Rating</span>}
-                <span><i className="lg-peak" />Peak</span>
-                <span><i className="lg-consistency" />Consistency</span>
-                <span><i className="lg-form" />Form</span>
+              <div className="legend lg-toggles" role="group" aria-label="Lines shown">
+                {([...(historyMeasure === "points" ? [["rating", "Rating"]] : []),
+                  ["peak", "Peak"], ["consistency", "Consistency"], ["form", "Form"]] as [string, string][]).map(([key, label]) => (
+                  <button key={key} type="button" className="lg-toggle" aria-pressed={!hiddenLines.includes(key)}
+                    title={hiddenLines.includes(key) ? `Show ${label}` : `Hide ${label}`} onClick={() => toggleLine(key)}>
+                    <i className={`lg-${key}`} />{label}
+                  </button>
+                ))}
                 <span><i className="lg-dash" />{historyMeasure === "points" ? "World line points" : "World qualifying score"}</span>
               </div>
               <RatingHistory history={category.rating_history ?? []} measure={historyMeasure}
-                worldLines={category.world_lines} />
+                worldLines={category.world_lines} hidden={hiddenLines} />
             </div>
+            </section>
             )}
             {hasAge && category.age_curve && champions.data?.[category.key] && (
+            <section className="row1">
             <div className="card">
               <h3>Age and the champions<Info id="age-curve" /></h3>
               <AgeChampions name={data.name} eventKey={category.key} age={category.age_curve} champions={champions.data[category.key]} />
             </div>
+            </section>
             )}
-          </section>
+          </>
         );
       })()}
 
