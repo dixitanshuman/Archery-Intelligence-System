@@ -33,7 +33,7 @@ from webapp_publisher.documents.squad import build_squad
 from webapp_publisher.documents.talent import build_talent
 from webapp_publisher.documents.watchlist import build_watchlist
 from webapp_publisher.facts import load_facts
-from webapp_publisher import movement
+from webapp_publisher import history as rating_history, movement
 from webapp_publisher.rating import ratings_from_pipeline, run_pipeline
 from webapp_publisher.standing import build_standings
 
@@ -117,7 +117,8 @@ def guard(documents: list[Document], *, previous_archers: int | None,
     return reasons
 
 
-def build_documents(today: date, since: str | None = None) -> tuple[list[Document], dict, set[tuple[str, str]]]:
+def build_documents(today: date, since: str | None = None,
+                    with_history: bool = True) -> tuple[list[Document], dict, set[tuple[str, str]]]:
     started = time.monotonic()
     facts = load_facts()
     people = load_people(facts.archers())
@@ -129,6 +130,9 @@ def build_documents(today: date, since: str | None = None) -> tuple[list[Documen
     if reference is not None:
         moved = movement.attach(ratings, ratings_from_pipeline(run_pipeline(today, before=reference.day)))
     since_doc = movement.describe(reference) if reference is not None else None
+    # Peak, Consistency and Form at each quarter end: one pipeline run per point.
+    histories = (rating_history.build_history(today, ratings, rating_history.rate_as_of)
+                 if with_history else {})
     ranks, lines, vbf = load_world_ranks(), load_world_lines(), load_vbf_ids()
 
     rounds, matches, rr = defaultdict(list), defaultdict(list), defaultdict(list)
@@ -147,7 +151,8 @@ def build_documents(today: date, since: str | None = None) -> tuple[list[Documen
         build_archer_document(person, rounds[aai], matches[aai], rr[aai], ratings=ratings,
                               world_rank=ranks.get(aai), lines=lines,
                               medals=facts.medals.get(aai, no_medals), vbf=aai in vbf, today=today,
-                              standings=standings, conditions=conditions, champions=champions)
+                              standings=standings, conditions=conditions, champions=champions,
+                              histories=histories)
         for aai, person in sorted(people.items())
     ]
     photos = add_photos(archer_docs)
@@ -190,6 +195,7 @@ def build_documents(today: date, since: str | None = None) -> tuple[list[Documen
         "rated": len(ratings),
         "movement_since": since_doc and f"{since_doc['competition']} ({since_doc['day']})",
         "ratings_moved": moved,
+        "history_lines": len(histories),
         "vbf": len(vbf),
         "photos": photos,
         "leaderboards": len(boards),
@@ -221,8 +227,8 @@ def _write(documents: list[Document], notes: dict, as_of: dict) -> int:
     return run_id
 
 
-def publish(*, today: date, dry_run: bool, since: str | None = None) -> int:
-    documents, notes, rated = build_documents(today, since)
+def publish(*, today: date, dry_run: bool, since: str | None = None, with_history: bool = True) -> int:
+    documents, notes, rated = build_documents(today, since, with_history)
     previous = fetch_one("select count(*) as n from webapp.documents where kind = 'archer'")
     reasons = guard(documents, previous_archers=(previous or {}).get("n") or None, rated=rated)
     archers = [d for d in documents if d.kind == "archer"]

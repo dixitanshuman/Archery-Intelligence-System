@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from "react-router";
 import { ArrowTarget } from "../charts/ArrowTarget";
 import { GapHistory } from "../charts/GapHistory";
 import { LeaderLines } from "../charts/LeaderLines";
+import { RatingHistory } from "../charts/RatingHistory";
 import { ScoreHistory } from "../charts/ScoreHistory";
 import { SeedFinish } from "../charts/SeedFinish";
 import { StandingChart } from "../charts/StandingChart";
@@ -138,6 +139,22 @@ export function Archer() {
         <StatTile label="Round robin" info="round-robin" value={fmtPct(rr?.win_pct)} unit="%"
           sub={rr ? `${rr.wins}–${rr.losses} in selection trials${rr.win_pct === null ? " · win % from 6 matches" : ""}` : "no round-robin matches"} />
       </section>
+
+      {(category.rating_history?.length ?? 0) > 0 && (
+        <section className="row1">
+          <div className="card">
+            <h3>Rating over time<Info id="rating-history" /></h3>
+            <p className="sub">Peak, Consistency and Form points at the end of each quarter, and now · the rating ignores the competition filter</p>
+            <div className="legend">
+              <span><i className="lg-peak" />Peak</span>
+              <span><i className="lg-consistency" />Consistency</span>
+              <span><i className="lg-form" />Form</span>
+              <span><i className="lg-dash" />World line points</span>
+            </div>
+            <RatingHistory history={category.rating_history ?? []} />
+          </div>
+        </section>
+      )}
 
       <section className="row2">
         <div className="card">

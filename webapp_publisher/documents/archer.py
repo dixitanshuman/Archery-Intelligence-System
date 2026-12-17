@@ -94,7 +94,8 @@ def build_archer_document(person: Person, rounds: Sequence[Round], matches: Sequ
                           rr: Sequence[RoundRobinMatch], *, ratings: dict, world_rank: dict | None,
                           lines: WorldLines, medals: dict, vbf: bool, today: date,
                           standings: Standings | None = None, conditions: Conditions | None = None,
-                          champions: dict | None = None) -> dict:
+                          champions: dict | None = None,
+                          histories: dict[tuple[str, str], list[dict]] | None = None) -> dict:
     categories = []
     own_band = age_category(person.date_of_birth, today)      # the category the rating itself uses
     for key in sorted({x.category for x in (*rounds, *matches, *rr)}):
@@ -113,6 +114,8 @@ def build_archer_document(person: Person, rounds: Sequence[Round], matches: Sequ
             "key": key,
             "label": category_label(key),
             "rating": rating,
+            # Peak, Consistency and Form points at each quarter end, oldest first, today's rating last.
+            "rating_history": (histories or {}).get((person.aai_id, key), []),
             "filters": filters,
             "stats": stats,
             "world_lines": lines.for_category(key, rating["benchmark"] if rating else None),

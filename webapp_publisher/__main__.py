@@ -3,6 +3,7 @@
     python -m webapp_publisher                 build and write every document (local)
     python -m webapp_publisher --dry-run       build and check, write nothing
     python -m webapp_publisher --since "4th NTPC"   +/-/= measured across that competition (default: the latest)
+    python -m webapp_publisher --no-history    skip the quarterly rating history (faster; the chart is left empty)
     python -m webapp_publisher --status        the last publish
     python -m webapp_publisher migrate         apply db/webapp/ locally
     python -m webapp_publisher migrate --site  ... to the site project (Plan 2)
@@ -36,6 +37,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--as-of", help="publish as at this ISO date instead of today")
     parser.add_argument("--since", help="measure the +/-/= movement across the national competition "
                         "named like this (default: the latest one)")
+    parser.add_argument("--no-history", action="store_true",
+                        help="skip the quarterly Peak/Consistency/Form history (one pipeline run per quarter)")
     args = parser.parse_args(argv)
 
     if args.command == "push":
@@ -63,7 +66,8 @@ def main(argv: list[str] | None = None) -> int:
         return runner.status()
     today = date.fromisoformat(args.as_of) if args.as_of else date.today()
     try:
-        return runner.publish(today=today, dry_run=args.dry_run, since=args.since)
+        return runner.publish(today=today, dry_run=args.dry_run, since=args.since,
+                              with_history=not args.no_history)
     except movement.ReferenceNotFound as exc:
         print(f"\n  {exc}\n")
         return 2
