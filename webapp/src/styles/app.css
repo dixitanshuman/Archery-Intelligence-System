@@ -765,22 +765,18 @@ table.board .gb { background: color-mix(in srgb, var(--ink) 4%, transparent); }
 table.board .gs { border-left: 1px solid var(--line); }
 table.board tbody tr:hover .gb { background: color-mix(in srgb, var(--ink) 7%, transparent); }
 table.board th.wrap { white-space: normal; }
-table.board .nm { min-width: 180px; }
+table.board .nm { min-width: 168px; }
 table.board .short { display: none; }
-/* The board never scrolls sideways. As the screen narrows, columns drop out whole, in this order: Medals, Gap to leader,
-   Form score, Cons. score, Rated rounds, Age, Peak score, Win % (each width is where the next column would no longer fit).
-   Rank, Archer, Rating, Peak, Consistency and Form never drop. Below 1040px the table is also tightened (smaller type and
-   padding, no (i) links, Consistency written "Cons."), and below 520px tightened again. */
-@media (max-width: 1439px) { table.board .hide-1 { display: none; } }
-@media (max-width: 1319px) { table.board .hide-2 { display: none; } }
-@media (max-width: 1259px) { table.board .hide-3 { display: none; } }
-@media (max-width: 619px) { table.board .hide-4 { display: none; } }
-/* On a phone the board keeps its numbers and leaves the movement to the archer's own page. */
-@media (max-width: 759px) { table.board .cellmv, table.board .cellmv.wide { grid-template-columns: 3ch; } table.board .cellmv .slot { display: none; } }
-@media (max-width: 569px) { table.board .hide-5 { display: none; } }
-@media (max-width: 539px) { table.board .hide-6 { display: none; } }
-@media (max-width: 409px) { table.board .hide-7 { display: none; } }
-@media (max-width: 369px) { table.board .hide-8 { display: none; } }
+/* Every column shows at every width. When the table is wider than the card it scrolls sideways inside the card (never
+   past the card's edge), with Rank and Archer pinned on the left so the name stays beside its numbers. Below 1040px the
+   table is tightened (smaller type and padding, no (i) links, Consistency written "Cons."), and below 520px again. */
+.board-card { overflow: hidden; }
+.board-card .table-wrap { position: relative; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+table.board { width: 100%; }
+table.board .pin { position: sticky; z-index: 1; background: var(--card); }
+table.board .pin1 { left: 0; box-sizing: border-box; width: 52px; min-width: 52px; max-width: 52px; }
+table.board .pin2 { left: 52px; box-shadow: 6px 0 6px -6px rgba(0,0,0,.18); }
+table.board tbody tr:hover .pin { background: color-mix(in srgb, var(--ink) 4%, var(--card)); }
 @media (max-width: 1039px) {
   .board-card { padding: 12px 8px; }
   table.board { font-size: 12.5px; }
@@ -797,6 +793,8 @@ table.board .short { display: none; }
   table.board th, table.board td { padding-left: 2px; padding-right: 2px; }
   table.board th { font-size: 9.5px; letter-spacing: 0; }
   table.board .nm { min-width: 76px; }
+  table.board .pin1 { width: 34px; min-width: 34px; max-width: 34px; }
+  table.board .pin2 { left: 34px; }
 }
 td .cn { font-weight: 600; }
 td .dt, .muted { color: var(--ink2); font-size: 12px; }
