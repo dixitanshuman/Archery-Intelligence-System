@@ -4,7 +4,10 @@ import { DASH, fmtDate } from "../src/lib/format";
 import type { RatingHistoryPoint } from "../src/types";
 
 const pt = (day: string, peak: number | null, consistency: number | null, form: number | null): RatingHistoryPoint =>
-  ({ day, final_points: null, peak, consistency, form, competitions: 4 });
+  ({ day, final_points: peak === null ? null : peak - 2, peak, consistency, form,
+     peak_score: peak === null ? null : 600 + peak, consistency_score: consistency === null ? null : 600 + consistency,
+     form_score: form === null ? null : 600 + form, competitions: 4,
+     level: day < "2026-06-01" ? "Sub Junior" : "Junior" });
 
 describe("the archer page: Rating over time", () => {
   const history = [pt("2026-03-31", 60, 55, 52), pt("2026-06-30", 66, null, 61), pt("2026-12-17", 72, 68, 74)];
@@ -20,9 +23,39 @@ describe("the archer page: Rating over time", () => {
     expect(marks).toEqual(expect.arrayContaining(["#32", "#8", "#3"]));
   });
 
+  it("draws the Rating itself as a line in the points view", () => {
+    const { html, text } = renderArcher(archer({ rating_history: history }));
+    expect(html).toContain('class="rh-rating"');
+    expect(text).toContain("Rating & points");
+  });
+
+  it("switches to the 720 score behind each part, against the world qualifying scores", () => {
+    const doc = archer({ rating_history: history,
+      world_lines: [{ label: "World #1", score: 678 }, { label: "#8", score: 662 }, { label: "#32", score: 641 }] });
+    const { html } = renderArcher(doc, {}, "?history=score");
+    expect(html).not.toContain('class="rh-rating"');
+    expect(html).toContain('class="rh-peak"');
+    expect(html).toContain(`aria-label="${fmtDate("2026-06-30")} (Junior): Peak 666, Consistency ${DASH}, Form 661"`);
+    const marks = [...html.matchAll(/<text class="wt"[^>]*>([^<]*)</g)].map((m) => m[1]);
+    expect(marks).toEqual(expect.arrayContaining(["#1", "#8", "#32"]));
+  });
+
+  it("labels each run of quarters with the age level, with a divider where it changed", () => {
+    const { html } = renderArcher(archer({ rating_history: history }));
+    const labels = [...html.matchAll(/<text class="rh-level-t"[^>]*>([^<]*)</g)].map((m) => m[1]);
+    expect(labels).toEqual(["Sub Junior", "Junior"]);
+    expect(html.match(/class="rh-level-div"/g)?.length).toBe(1);
+  });
+
+  it("runs the points scale to exactly 100", () => {
+    const { html } = renderArcher(archer({ rating_history: history }));
+    const ticks = [...html.matchAll(/<text class="ax"[^>]*text-anchor="end"[^>]*>([^<]*)</g)].map((m) => Number(m[1]));
+    expect(Math.max(...ticks)).toBe(100);
+  });
+
   it("names every quarter's three numbers for a screen reader, a missing one as a dash", () => {
     const { html } = renderArcher(archer({ rating_history: history }));
-    expect(html).toContain(`aria-label="${fmtDate("2026-06-30")}: Peak 66, Consistency ${DASH}, Form 61"`);
+    expect(html).toContain(`aria-label="${fmtDate("2026-06-30")} (Junior): Rating 64, Peak 66, Consistency ${DASH}, Form 61"`);
   });
 
   it("breaks a line where a measure is missing rather than dropping it to zero", () => {

@@ -130,6 +130,10 @@ export interface WorldLine { label: string; score: number }
 /** The rating as it stood on one day: a quarter end, or today for the last point. Points, not scores. */
 export interface RatingHistoryPoint {
   day: string; final_points: number | null; peak: number | null; consistency: number | null; form: number | null;
+  /** The 720 score each part's points were drawn from; absent from documents published before they were added. */
+  peak_score?: number | null; consistency_score?: number | null; form_score?: number | null;
+  /** Their age level on that day: Sub Junior, Junior or Senior; null without a date of birth. */
+  level?: string | null;
   competitions: number | null;
 }
 export interface ArcherCategory {
