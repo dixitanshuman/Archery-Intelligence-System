@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { archer, renderArcher } from "./archerPage.test";
+import { RM70, age } from "./championFixtures";
 import { DASH, fmtDate } from "../src/lib/format";
 import type { RatingHistoryPoint } from "../src/types";
 
@@ -62,6 +63,19 @@ describe("the archer page: Rating over time", () => {
     const { html } = renderArcher(archer({ rating_history: history }));
     const d = html.match(/class="rh-consistency" d="([^"]*)"/)?.[1] ?? "";
     expect(d.match(/M/g)?.length).toBe(2);
+  });
+
+  it("sits beside Age and the champions in one two-column row", () => {
+    const { html } = renderArcher(archer({ rating_history: history, age_curve: age("U-21") }), { RM70 });
+    const row = html.match(/<section class="row2 even">([\s\S]*?)<\/section>/)?.[1] ?? "";
+    expect(row).toContain("Rating over time");
+    expect(row).toContain("Age and the champions");
+  });
+
+  it("takes the full width when there is no age curve", () => {
+    const { html } = renderArcher(archer({ rating_history: history }));
+    const row = html.match(/<section class="row1">([\s\S]*?)<\/section>/)?.[1] ?? "";
+    expect(row).toContain("Rating over time");
   });
 
   it("leaves the card out for documents published before the history existed", () => {
