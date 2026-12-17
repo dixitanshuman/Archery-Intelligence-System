@@ -141,32 +141,6 @@ export function Archer() {
           sub={rr ? `${rr.wins}–${rr.losses} in selection trials${rr.win_pct === null ? " · win % from 6 matches" : ""}` : "no round-robin matches"} />
       </section>
 
-      {(category.rating_history?.length ?? 0) > 0 && (
-        <section className="row1">
-          <div className="card">
-            <h3>Rating over time<Info id="rating-history" /></h3>
-            <div className="switch" role="group" aria-label="Rating over time scale">
-              {([["points", "Rating & points"], ["score", "Score"]] as const).map(([key, label]) => (
-                <button key={key} type="button" className="pill" aria-pressed={historyMeasure === key}
-                  onClick={() => update({ history: key === "points" ? null : key })}>{label}</button>
-              ))}
-            </div>
-            <p className="sub">{historyMeasure === "points"
-              ? "The rating (Final Points) and its Peak, Consistency and Form points at the end of each quarter, and now"
-              : "The 720 score behind Peak, Consistency and Form at the end of each quarter, and now"} · the rating ignores the competition filter</p>
-            <div className="legend">
-              {historyMeasure === "points" && <span><i className="lg-rating" />Rating</span>}
-              <span><i className="lg-peak" />Peak</span>
-              <span><i className="lg-consistency" />Consistency</span>
-              <span><i className="lg-form" />Form</span>
-              <span><i className="lg-dash" />{historyMeasure === "points" ? "World line points" : "World qualifying score"}</span>
-            </div>
-            <RatingHistory history={category.rating_history ?? []} measure={historyMeasure}
-              worldLines={category.world_lines} />
-          </div>
-        </section>
-      )}
-
       <section className="row2">
         <div className="card">
           <h3>{HEADINGS[view]}<Info id={HEADING_INFO[view]} /></h3>
@@ -227,14 +201,45 @@ export function Archer() {
         </div>
       </section>
 
-      {category.age_curve && champions.data?.[category.key] && (
-        <section className="row1">
-          <div className="card">
-            <h3>Age and the champions<Info id="age-curve" /></h3>
-            <AgeChampions name={data.name} eventKey={category.key} age={category.age_curve} champions={champions.data[category.key]} />
-          </div>
-        </section>
-      )}
+      {(() => {
+        // Rating over time and Age and the champions sit side by side; either alone takes the full width.
+        const hasHistory = (category.rating_history?.length ?? 0) > 0;
+        const hasAge = Boolean(category.age_curve && champions.data?.[category.key]);
+        if (!hasHistory && !hasAge) return null;
+        return (
+          <section className={hasHistory && hasAge ? "row2 even" : "row1"}>
+            {hasHistory && (
+            <div className="card">
+              <h3>Rating over time<Info id="rating-history" /></h3>
+              <div className="switch" role="group" aria-label="Rating over time scale">
+                {([["points", "Rating & points"], ["score", "Score"]] as const).map(([key, label]) => (
+                  <button key={key} type="button" className="pill" aria-pressed={historyMeasure === key}
+                    onClick={() => update({ history: key === "points" ? null : key })}>{label}</button>
+                ))}
+              </div>
+              <p className="sub">{historyMeasure === "points"
+                ? "The rating (Final Points) and its Peak, Consistency and Form points at the end of each quarter, and now"
+                : "The 720 score behind Peak, Consistency and Form at the end of each quarter, and now"} · the rating ignores the competition filter</p>
+              <div className="legend">
+                {historyMeasure === "points" && <span><i className="lg-rating" />Rating</span>}
+                <span><i className="lg-peak" />Peak</span>
+                <span><i className="lg-consistency" />Consistency</span>
+                <span><i className="lg-form" />Form</span>
+                <span><i className="lg-dash" />{historyMeasure === "points" ? "World line points" : "World qualifying score"}</span>
+              </div>
+              <RatingHistory history={category.rating_history ?? []} measure={historyMeasure}
+                worldLines={category.world_lines} />
+            </div>
+            )}
+            {hasAge && category.age_curve && champions.data?.[category.key] && (
+            <div className="card">
+              <h3>Age and the champions<Info id="age-curve" /></h3>
+              <AgeChampions name={data.name} eventKey={category.key} age={category.age_curve} champions={champions.data[category.key]} />
+            </div>
+            )}
+          </section>
+        );
+      })()}
 
       <section className="row2 even">
         <div className="card">
