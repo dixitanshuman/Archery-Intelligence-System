@@ -6,4 +6,4 @@ and goes live only when Anshuman says "go live".
 
 | Picked up | Idea (as written in Notion) | Status | PR |
 | --- | --- | --- | --- |
-| 2026-12-17 | Make a historical graph for peak, form and consistency in the players individual pages. | Built, on staging | see PR "Rating over time on the archer page" |
+| 2026-12-17 | Make a historical graph for peak, form and consistency in the players individual pages. | Built, on staging | [#13](https://github.com/dixitanshuman/Archery-Intelligence-System/pull/13) |
