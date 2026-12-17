@@ -65,11 +65,13 @@ describe("the archer page: Rating over time", () => {
     expect(d.match(/M/g)?.length).toBe(2);
   });
 
-  it("sits beside Age and the champions in one two-column row", () => {
+  it("sits full width directly above Age and the champions", () => {
     const { html } = renderArcher(archer({ rating_history: history, age_curve: age("U-21") }), { RM70 });
-    const row = html.match(/<section class="row2 even">([\s\S]*?)<\/section>/)?.[1] ?? "";
-    expect(row).toContain("Rating over time");
-    expect(row).toContain("Age and the champions");
+    expect(html).not.toMatch(/<section class="row2 even">[^]*?Rating over time/);
+    const rows = [...html.matchAll(/<section class="row1">([\s\S]*?)<\/section>/g)].map((m) => m[1]);
+    const at = rows.findIndex((r) => r.includes("Rating over time"));
+    expect(at).toBeGreaterThanOrEqual(0);
+    expect(rows[at + 1]).toContain("Age and the champions");
   });
 
   it("takes the full width when there is no age curve", () => {

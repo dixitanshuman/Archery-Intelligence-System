@@ -202,13 +202,14 @@ export function Archer() {
       </section>
 
       {(() => {
-        // Rating over time and Age and the champions sit side by side; either alone takes the full width.
+        // Rating over time, full width, directly above Age and the champions.
         const hasHistory = (category.rating_history?.length ?? 0) > 0;
         const hasAge = Boolean(category.age_curve && champions.data?.[category.key]);
         if (!hasHistory && !hasAge) return null;
         return (
-          <section className={hasHistory && hasAge ? "row2 even" : "row1"}>
+          <>
             {hasHistory && (
+            <section className="row1">
             <div className="card">
               <h3>Rating over time<Info id="rating-history" /></h3>
               <div className="switch" role="group" aria-label="Rating over time scale">
@@ -230,14 +231,17 @@ export function Archer() {
               <RatingHistory history={category.rating_history ?? []} measure={historyMeasure}
                 worldLines={category.world_lines} />
             </div>
+            </section>
             )}
             {hasAge && category.age_curve && champions.data?.[category.key] && (
+            <section className="row1">
             <div className="card">
               <h3>Age and the champions<Info id="age-curve" /></h3>
               <AgeChampions name={data.name} eventKey={category.key} age={category.age_curve} champions={champions.data[category.key]} />
             </div>
+            </section>
             )}
-          </section>
+          </>
         );
       })()}
 
