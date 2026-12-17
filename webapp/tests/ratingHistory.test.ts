@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { archer, renderArcher } from "./archerPage.test";
 import { DASH, fmtDate } from "../src/lib/format";
-import type { RatingHistoryPoint } from "../src/types";
+import type { RatingHistoryPoint, ResultRow } from "../src/types";
 
 const pt = (day: string, peak: number | null, consistency: number | null, form: number | null): RatingHistoryPoint =>
   ({ day, final_points: null, peak, consistency, form, competitions: 4 });
@@ -29,6 +29,24 @@ describe("the archer page: Rating over time", () => {
     const { html } = renderArcher(archer({ rating_history: history }));
     const d = html.match(/class="rh-consistency" d="([^"]*)"/)?.[1] ?? "";
     expect(d.match(/M/g)?.length).toBe(2);
+  });
+
+  it("puts every full 720 score of the period behind the lines, on a score axis of its own", () => {
+    const score = (day: string, value: number, extra: Partial<ResultRow> = {}) => ({
+      day, competition: `Cup ${day}`, competition_id: day, archive: "national", age: "Senior", filters: ["all"],
+      score: value, rounds: 1, rank: null, rank_calculated: false, finish: null, medal: null, source: null, page: null,
+      single_distance: false, first_distance: null, below_floor: false, gap_leader: null, gap_top8: null,
+      best_other: null, top8_mean: null, ...extra,
+    }) as ResultRow;
+    const results = [
+      score("2026-02-10", 640), score("2026-09-01", 668),
+      score("2026-10-01", 610, { below_floor: true }), score("2023-01-01", 600),
+    ];
+    const { html, text } = renderArcher(archer({ rating_history: history, results }));
+    expect(text).toContain("720 score");
+    expect(html.match(/class="rh-score"/g)?.length).toBe(2);
+    expect(html).toContain(`aria-label="Cup 2026-09-01, ${fmtDate("2026-09-01")}: score 668"`);
+    expect(html).not.toContain(": score 600");
   });
 
   it("leaves the card out for documents published before the history existed", () => {

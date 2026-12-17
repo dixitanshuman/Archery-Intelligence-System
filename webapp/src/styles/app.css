@@ -982,6 +982,12 @@ th[aria-sort="descending"] .sort::after { content: " ▼"; }
 .rh-hit { fill: transparent; cursor: default; }
 .rh-hit:focus { outline: none; fill: var(--grid); }
 .rh-cursor { stroke: var(--line); stroke-width: 1; }
+.rh-score { fill: var(--ink2); opacity: .75; }
+.rh-score-i { fill: var(--card); stroke: var(--ink2); stroke-width: 1.8; }
+.rh-score-hit { fill: transparent; cursor: default; }
+.rh-score-hit:focus { outline: none; stroke: var(--card-ink); stroke-width: 2; }
+.rh-score-ax { text-anchor: start; }
+.lg-score { width: 8px; height: 8px; border-radius: 50%; background: var(--ink2); }
 .lg-peak { width: 16px; height: 3px; border-radius: 2px; background: var(--series); }
 .lg-consistency { width: 16px; height: 3px; border-radius: 2px; background: var(--lead); }
 .lg-form { width: 16px; height: 3px; border-radius: 2px; background: var(--third); }
