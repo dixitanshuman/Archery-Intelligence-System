@@ -80,6 +80,20 @@ describe("the archer page: Rating over time", () => {
     expect(row).toContain("Rating over time");
   });
 
+  it("hides the lines switched off in the legend, and marks their buttons off", () => {
+    const { html } = renderArcher(archer({ rating_history: history }), {}, "?hide=rating,form");
+    expect(html).not.toContain('class="rh-rating"');
+    expect(html).not.toContain('class="rh-form"');
+    expect(html).toContain('class="rh-peak"');
+    expect(html).toMatch(/aria-pressed="false"[^>]*>(<i[^>]*><\/i>)?Rating/);
+    expect(html).toMatch(/aria-pressed="true"[^>]*>(<i[^>]*><\/i>)?Peak/);
+  });
+
+  it("says so when every line is switched off", () => {
+    const { text } = renderArcher(archer({ rating_history: history }), {}, "?hide=rating,peak,consistency,form");
+    expect(text).toContain("Every line is switched off");
+  });
+
   it("leaves the card out for documents published before the history existed", () => {
     const { text } = renderArcher(archer());
     expect(text).not.toContain("Rating over time");
