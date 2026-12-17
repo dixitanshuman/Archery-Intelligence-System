@@ -1,12 +1,12 @@
 import { scaleLinear, scaleUtc } from "d3-scale";
-import { line } from "d3-shape";
+import { area, curveMonotoneX, line } from "d3-shape";
 import { useEffect, useState } from "react";
 import { MONTHS, fmtDate, fmtWhole } from "../lib/format";
 import type { RatingHistoryPoint, WorldLine } from "../types";
 
 const W = 760;
 const H = 300;
-const M = { l: 44, r: 52, t: 30, b: 30 };
+const M = { l: 40, r: 96, t: 30, b: 30 };
 
 // The same fixed marks as the rating card's bars: the benchmark points of the #32, #8 and #3 world lines.
 const ANCHORS = [{ at: 50, label: "#32" }, { at: 75, label: "#8" }, { at: 90, label: "#3" }];
@@ -69,9 +69,16 @@ export function RatingHistory({ history, measure = "points", worldLines = [], hi
   const x = scaleUtc().domain([new Date(Math.min(...times) - pad), new Date(Math.max(...times) + pad)]).range([M.l, W - M.r]);
   const y = scaleLinear().domain([lo, hi]).range([H - M.b, M.t]).clamp(true);
   const path = (s: Series) => line<RatingHistoryPoint>()
+    .curve(curveMonotoneX)
     .defined((h) => s.get(h) !== null)
     .x((h) => x(utc(h.day)))
     .y((h) => y(s.get(h) as number))(history) ?? "";
+  // A soft wash under the first line drawn (the Rating, in points), fading to nothing at the axis.
+  const lead = drawn[0];
+  const wash = area<RatingHistoryPoint>().curve(curveMonotoneX)
+    .defined((h) => lead.get(h) !== null)
+    .x((h) => x(utc(h.day))).y0(H - M.b).y1((h) => y(lead.get(h) as number))(history) ?? "";
+  const gradId = `rh-wash-${measure}`;
   // Each point owns the strip of the chart halfway to its neighbours, so hovering anywhere near a day picks it.
   const xs = history.map((h) => x(utc(h.day)));
   const edges = xs.map((v, i) => [i === 0 ? M.l : (xs[i - 1] + v) / 2, i === xs.length - 1 ? W - M.r : (v + xs[i + 1]) / 2]);
@@ -93,7 +100,7 @@ export function RatingHistory({ history, measure = "points", worldLines = [], hi
       aria-label={`${drawn.map((s) => s.name).join(", ")} ${unit} from ${fmtDate(history[0].day)} to ${fmtDate(last.day)}; now ${summary}`}>
       {y.ticks(5).map((v) => (
         <g key={v}>
-          <line className="gl" x1={M.l} x2={W - M.r} y1={y(v)} y2={y(v)} />
+          <line className="gl rh-grid" x1={M.l} x2={W - M.r} y1={y(v)} y2={y(v)} />
           <text className="ax" x={M.l - 8} y={y(v) + 4} textAnchor="end">{v}</text>
         </g>
       ))}
@@ -102,10 +109,17 @@ export function RatingHistory({ history, measure = "points", worldLines = [], hi
       ))}
       {marks.filter((a) => a.at >= lo && a.at <= hi).map((a) => (
         <g key={a.label}>
-          <line className="wl" x1={M.l} x2={W - M.r} y1={y(a.at)} y2={y(a.at)} />
-          <text className="wt" x={W - M.r + 8} y={y(a.at) + 4}>{a.label}</text>
+          <line className="rh-mark" x1={M.l} x2={W - M.r} y1={y(a.at)} y2={y(a.at)} />
+          <text className="wt rh-mark-t" x={M.l + 6} y={y(a.at) - 5}>{a.label}</text>
         </g>
       ))}
+      <defs>
+        <linearGradient id={gradId} x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0%" className={`rh-wash-top rh-wash-${lead.cls}`} />
+          <stop offset="100%" className="rh-wash-bottom" />
+        </linearGradient>
+      </defs>
+      <path className="rh-wash" d={wash} fill={`url(#${gradId})`} />
       {levels.map((run, k) => {
         const x0 = edges[run.from][0];
         const x1 = edges[run.to][1];
@@ -120,10 +134,30 @@ export function RatingHistory({ history, measure = "points", worldLines = [], hi
         <line className="rh-cursor" x1={xs[active]} x2={xs[active]} y1={M.t} y2={H - M.b} />
       )}
       {drawn.map((s) => <path key={s.key} className={`rh-${s.cls}`} d={path(s)} />)}
-      {drawn.map((s) => history.map((h, i) => s.get(h) === null ? null : (
-        <circle key={`${s.key}:${h.day}`} className={`rh-dot-${s.cls}`} cx={xs[i]} cy={y(s.get(h) as number)}
-          r={active === i ? 4.6 : 3} pointerEvents="none" />
-      )))}
+      {active !== null && drawn.map((s) => {
+        const v = s.get(history[active]);
+        return v === null ? null : (
+          <circle key={`a:${s.key}`} className={`rh-dot rh-dot-${s.cls}`} cx={xs[active]} cy={y(v)} r={3.6} pointerEvents="none" />
+        );
+      })}
+      {(() => {
+        // The latest value of each line, labelled at its end; labels are nudged apart so none overlap.
+        const ends = drawn.map((s) => {
+          let i = history.length - 1;
+          while (i >= 0 && s.get(history[i]) === null) i -= 1;
+          return i < 0 ? null : { s, i, v: s.get(history[i]) as number };
+        }).filter((e): e is { s: Series; i: number; v: number } => e !== null)
+          .map((e) => ({ ...e, ly: y(e.v) })).sort((a, b) => a.ly - b.ly);
+        for (let k = 1; k < ends.length; k += 1) ends[k].ly = Math.max(ends[k].ly, ends[k - 1].ly + 14);
+        return ends.map((e) => (
+          <g key={`end:${e.s.key}`} pointerEvents="none">
+            <circle className={`rh-dot rh-dot-${e.s.cls}`} cx={xs[e.i]} cy={y(e.v)} r={3} />
+            <text className={`rh-end rh-end-${e.s.cls}`} x={W - M.r + 10} y={e.ly + 4}>
+              <tspan className="rh-end-v">{fmtWhole(e.v)}</tspan> {e.s.name}
+            </text>
+          </g>
+        ));
+      })()}
       {history.map((h, i) => {
         const label = `${fmtDate(h.day)}${h.level ? ` (${h.level})` : ""}: ${series.map((s) => `${s.name} ${fmtWhole(s.get(h))}`).join(", ")}`;
         return (

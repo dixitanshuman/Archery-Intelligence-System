@@ -20,7 +20,7 @@ describe("the archer page: Rating over time", () => {
     expect(html).toContain('class="rh-consistency"');
     expect(html).toContain('class="rh-form"');
     expect(html).toContain('href="/method#rating-history"');
-    const marks = [...html.matchAll(/<text class="wt"[^>]*>([^<]*)</g)].map((m) => m[1]);
+    const marks = [...html.matchAll(/<text class="wt rh-mark-t"[^>]*>([^<]*)</g)].map((m) => m[1]);
     expect(marks).toEqual(expect.arrayContaining(["#32", "#8", "#3"]));
   });
 
@@ -37,7 +37,7 @@ describe("the archer page: Rating over time", () => {
     expect(html).not.toContain('class="rh-rating"');
     expect(html).toContain('class="rh-peak"');
     expect(html).toContain(`aria-label="${fmtDate("2026-06-30")} (Junior): Peak 666, Consistency ${DASH}, Form 661"`);
-    const marks = [...html.matchAll(/<text class="wt"[^>]*>([^<]*)</g)].map((m) => m[1]);
+    const marks = [...html.matchAll(/<text class="wt rh-mark-t"[^>]*>([^<]*)</g)].map((m) => m[1]);
     expect(marks).toEqual(expect.arrayContaining(["#1", "#8", "#32"]));
   });
 
