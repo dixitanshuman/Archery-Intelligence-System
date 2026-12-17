@@ -144,14 +144,15 @@ export function Archer() {
         <section className="row1">
           <div className="card">
             <h3>Rating over time<Info id="rating-history" /></h3>
-            <p className="sub">Peak, Consistency and Form points at the end of each quarter, and now · the rating ignores the competition filter</p>
+            <p className="sub">Peak, Consistency and Form points at the end of each quarter, and now, with every full 720 score of the period behind them · the rating ignores the competition filter</p>
             <div className="legend">
               <span><i className="lg-peak" />Peak</span>
               <span><i className="lg-consistency" />Consistency</span>
               <span><i className="lg-form" />Form</span>
               <span><i className="lg-dash" />World line points</span>
+              <span><i className="lg-score" />720 score · right axis</span>
             </div>
-            <RatingHistory history={category.rating_history ?? []} />
+            <RatingHistory history={category.rating_history ?? []} results={category.results} />
           </div>
         </section>
       )}
