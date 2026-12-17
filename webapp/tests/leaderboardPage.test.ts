@@ -152,7 +152,7 @@ describe("the leaderboard page, item 5: Rank renumbers 1..n over the rows shown,
     const body = render(BOARD, "?state=Goa&sort=age", [row({ id: "P", name: "Prov", rank: null, provisional: true })]).body;
     expect(body.map((r) => `${r[0]}:${r[1].replace(/Goa$/, "")}`)).toEqual(["1:B", "1:D", "3:E", "4:G"]);
     const html = render(BOARD, "", [row({ id: "P", name: "Prov", rank: null, provisional: true })]).html;
-    expect(html).toMatch(/<td class="n">—<\/td><td class="nm"><a[^>]*>Prov<\/a>/);
+    expect(html).toMatch(/<td class="n pin pin1">—<\/td><td class="nm pin pin2"><a[^>]*>Prov<\/a>/);
   });
 
   it("puts the rows missing the sorted column last, level with each other", () => {
@@ -231,34 +231,29 @@ describe("the leaderboard page, item 8: value columns centred, the archer column
   });
 });
 
-describe("the leaderboard page, never scrolling sideways: columns drop out whole as the screen narrows", () => {
-  const css = readFileSync(new URL("../src/styles/app.css", import.meta.url), "utf-8");
-  const breakpoints = [...css.matchAll(/@media \(max-width: (\d+)px\) \{ table\.board \.hide-(\d) \{ display: none; \} \}/g)]
-    .map((m) => ({ width: Number(m[1]), tier: Number(m[2]) }));
+describe("the leaderboard page, every column at every width: the board scrolls inside its card instead", () => {
+  const css = readFileSync(new URL("../src/styles/app.css", import.meta.url), "utf-8").replace(/\/\*[^]*?\*\//g, "");
 
-  it("has a media rule for every tier a column carries, Medals first and Gap to leader second", () => {
+  it("drops no column at any width: no hide classes on the page and no rule that hides a board column", () => {
     const { html } = render([row()]);
-    const tierOf = (label: string) => html.match(new RegExp(`<th class="[^"]*hide-([0-9])[^"]*"[^>]*><button[^>]*>${label}`))?.[1];
-    expect(tierOf("Medals")).toBe("1");         // Medals sorts like every other column, so its heading is a button
-    expect(html).toMatch(/<th class="n hide-1" title="National medals[^>]*data-col="medals"/);
-    expect(tierOf("Gap to leader")).toBe("2");
-    const used = new Set([...html.matchAll(/hide-(\d)/g)].map((m) => Number(m[1])));
-    expect([...used].sort()).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
-    expect(breakpoints.map((b) => b.tier).sort()).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(html).not.toMatch(/hide-\d/);
+    expect(css).not.toMatch(/table\.board \.hide-/);
+    expect(css).not.toMatch(/\.cellmv \.slot \{ display: none/);   // the movement marks stay on phones too
+    expect(html).toMatch(/<th class="n" title="National medals[^>]*data-col="medals"/);
   });
 
-  it("drops a later tier at the same width or narrower than an earlier one, so a column never comes back as the screen shrinks", () => {
-    const byTier = [...breakpoints].sort((a, b) => a.tier - b.tier);
-    for (let i = 1; i < byTier.length; i++) expect(byTier[i].width).toBeLessThanOrEqual(byTier[i - 1].width);
+  it("scrolls the table inside the card, never past its edge, and keeps screen-reader text inside the scroll box", () => {
+    expect(css).toMatch(/\.board-card \{ overflow: hidden; \}/);
+    expect(css).toMatch(/\.board-card \.table-wrap \{ position: relative;[^}]*overflow-x: auto/);
   });
 
-  it("never drops Rank, Archer, Overall, Peak, Consistency or Form", () => {
+  it("pins Rank and Archer at the left, in the heading rows and the body", () => {
     const { html } = render([row()]);
-    for (const label of ["Rank", "Archer", "Overall", "Peak", "Cons.", "Form"]) {
-      const th = html.match(new RegExp(`<th class="([^"]*)"[^>]*><button[^>]*>(?:<span[^>]*>)?${label}`))?.[1];
-      expect(th, label).toBeDefined();
-      expect(th, label).not.toMatch(/hide-/);
-    }
+    expect(html).toMatch(/<th class="n pin pin1"[^>]*data-col="rank"/);
+    expect(html).toMatch(/<th class="nm pin pin2"[^>]*data-col="name"/);
+    expect(html).toMatch(/<td class="n pin pin1">/);
+    expect(html).toMatch(/<td class="nm pin pin2">/);
+    expect(css).toMatch(/table\.board \.pin \{ position: sticky;/);
   });
 
   it("writes Consistency as Cons. at every width, with the full word still the accessible name", () => {

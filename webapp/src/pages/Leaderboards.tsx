@@ -44,15 +44,6 @@ const natural = (key: SortKey): Sense => (ASCENDING.has(key) ? "asc" : "desc");
 const flip = (sense: Sense): Sense => (sense === "asc" ? "desc" : "asc");
 /** Headings of more than one word may wrap, so the board fits a laptop screen without squeezing the names. */
 const WRAPS = new Set<SortKey>(["competitions", "gap"]);
-/** The order columns drop out as the screen narrows (see "table.board .hide-n" in app.css, which holds the widths):
- *  1 goes first. A hidden column is not shown at all, never clipped. Rank, Archer, Overall, Peak, Cons. and Form
- *  never drop.
- *
- *  The H2H arrow average goes early, with tier 4: it exists only on the compound boards, and keeping both arrow
- *  averages to the narrowest widths left a phone carrying two columns of the same heading. */
-const DROPS: Partial<Record<SortKey, number>> = {
-  medals: 1, gap: 2, form_score: 3, consistency_score: 4, competitions: 5, age: 6, peak_score: 7, win_pct: 8,
-};
 /** Shading and the rule at a group's left edge. The first column of a group opens it; `gb` alternates
  *  the band so neighbouring groups differ, which is what makes a column traceable up to its heading. */
 const GROUP_ORDER: Group[] = ["rating", "scores", "qual", "h2h"];
@@ -62,7 +53,6 @@ const groupStart = (c: Column, i: number): string =>
 /** A header cell carries its group's band and the boundary rule, as the body cells do. */
 const headClass = (c: Column, i: number): string =>
   (c.group ? band(c.group) : "") + groupStart(c, i);
-const hide = (key: SortKey) => (DROPS[key] ? ` hide-${DROPS[key]}` : "");
 const AGES = [["all", "All ages"], ["u21", "Under 21"], ["u18", "Under 18"], ["21plus", "21 and over"]] as const;
 
 export function inAge(row: LeaderRow, age: string): boolean {
@@ -139,25 +129,25 @@ function Row({ r, cat, filter, since }: { r: LeaderRow; cat: string; filter: str
   const href = `/archer/${r.id}?cat=${cat}${filter !== "all" ? `&filter=${filter}` : ""}`;
   return (
     <tr>
-      <td className="n">{r.rank ?? DASH}</td>
-      <td className="nm">
+      <td className="n pin pin1">{r.rank ?? DASH}</td>
+      <td className="nm pin pin2">
         <Link to={href}>{r.name}</Link>
         {r.vbf && <VbfMark />}
         {r.prov_id && <span className="tag">not on roster</span>}
         <div className="dt">{r.state ?? DASH}</div>
       </td>
-      <td className={"n" + hide("age")}>{r.age ?? DASH}</td>
-      <td className={"n" + hide("competitions")}>{r.competitions}</td>
+      <td className={"n"}>{r.age ?? DASH}</td>
+      <td className={"n"}>{r.competitions}</td>
       <td className={"n" + band("rating")}><Cell v={r.rating} d={c?.final_points} since={since} label="Overall" wide bold isNew={c === null} /></td>
       <td className={"n" + band("rating")}><Cell v={r.peak} d={c?.peak.points} since={since} label="Peak points" /></td>
       <td className={"n" + band("rating")}><Cell v={r.consistency} d={c?.consistency.points} since={since} label="Consistency points" /></td>
       <td className={"n" + band("rating")}><Cell v={r.form} d={c?.form.points} since={since} label="Form points" /></td>
-      <td className={"n" + band("scores") + hide("peak_score")}><Cell v={r.peak_score} d={c?.peak.score} since={since} label="Peak score" /></td>
-      <td className={"n" + band("scores") + hide("consistency_score")}><Cell v={r.consistency_score} d={c?.consistency.score} since={since} label="Consistency score" /></td>
-      <td className={"n" + band("scores") + hide("form_score")}><Cell v={r.form_score} d={c?.form.score} since={since} label="Form score" /></td>
-      <td className={"n" + band("qual") + hide("gap")}>{fmtWhole(r.gap, true)}</td>
-      <td className={"n" + band("h2h") + hide("win_pct")}>{fmtWhole(r.win_pct)}{r.win_pct !== null ? "%" : ""}</td>
-      <td className={"n" + hide("medals")} title="National medals: gold · silver · bronze">
+      <td className={"n" + band("scores")}><Cell v={r.peak_score} d={c?.peak.score} since={since} label="Peak score" /></td>
+      <td className={"n" + band("scores")}><Cell v={r.consistency_score} d={c?.consistency.score} since={since} label="Consistency score" /></td>
+      <td className={"n" + band("scores")}><Cell v={r.form_score} d={c?.form.score} since={since} label="Form score" /></td>
+      <td className={"n" + band("qual")}>{fmtWhole(r.gap, true)}</td>
+      <td className={"n" + band("h2h")}>{fmtWhole(r.win_pct)}{r.win_pct !== null ? "%" : ""}</td>
+      <td className={"n"} title="National medals: gold · silver · bronze">
         {r.medals.gold}<span className="vh"> gold</span> · {r.medals.silver}<span className="vh"> silver</span> · {r.medals.bronze}<span className="vh"> bronze</span>
       </td>
     </tr>
@@ -165,22 +155,19 @@ function Row({ r, cat, filter, since }: { r: LeaderRow; cat: string; filter: str
 }
 
 /** The group heading row: one cell per run of columns sharing a group, plus a blank for each that has none. */
-export function groupRuns(cols: Column[]): { label: string | null; span: number; cls: string; hide: string }[] {
-  const runs: { label: string | null; span: number; group?: Group; tiers: (number | undefined)[] }[] = [];
+export function groupRuns(cols: Column[]): { label: string | null; span: number; cls: string }[] {
+  const runs: { label: string | null; span: number; group?: Group }[] = [];
   for (const c of cols) {
     const last = runs[runs.length - 1];
     const label = c.group ? GROUP_LABEL[c.group] : null;
-    if (last && last.label === label && label !== null) { last.span += 1; last.tiers.push(DROPS[c.key]); }
-    else runs.push({ label, span: 1, group: c.group, tiers: [DROPS[c.key]] });
+    if (last && last.label === label && label !== null) last.span += 1;
+    else runs.push({ label, span: 1, group: c.group });
   }
-  // A heading must vanish with the last of its columns, or it would stand as a phantom column once
-  // they have all dropped. It never vanishes while any column under it never drops.
-  return runs.map(({ label, span, group, tiers }) => ({
-    label, span,
-    cls: group ? band(group) + " gs" : "",
-    hide: tiers.some((t) => t === undefined) ? "" : ` hide-${Math.max(...(tiers as number[]))}`,
-  }));
+  return runs.map(({ label, span, group }) => ({ label, span, cls: group ? band(group) + " gs" : "" }));
 }
+
+/** Rank and Archer stay pinned at the left while the rest of the board scrolls sideways under them. */
+const PIN: Partial<Record<SortKey, string>> = { rank: " pin pin1", name: " pin pin2" };
 
 function BoardTable({ rows, cat, filter, sort, sense, onSort, label, since }: {
   rows: LeaderRow[]; cat: string; filter: string; sort: SortKey; sense: Sense;
@@ -195,12 +182,12 @@ function BoardTable({ rows, cat, filter, sort, sense, onSort, label, since }: {
         <thead>
           <tr className="groups">
             {runs.map((g, i) => (
-              <th key={i} className={(g.label ? "g" : "") + g.cls + g.hide} colSpan={g.span} scope="colgroup">{g.label}</th>
+              <th key={i} className={(g.label ? "g" : "") + g.cls + (i < 2 && !g.label ? ` pin pin${i + 1}` : "")} colSpan={g.span} scope="colgroup">{g.label}</th>
             ))}
           </tr>
           <tr>
             {cols.map((c, i) => (
-              <th key={c.key} className={(c.key === "name" ? "nm" : WRAPS.has(c.key) ? "n wrap" : "n") + headClass(c, i) + hide(c.key)} title={c.title}
+              <th key={c.key} className={(c.key === "name" ? "nm" : WRAPS.has(c.key) ? "n wrap" : "n") + headClass(c, i) + (PIN[c.key] ?? "")} title={c.title}
                 data-col={c.key}
                 aria-sort={sort === c.key ? (sense === "asc" ? "ascending" : "descending") : "none"}>
                 <button type="button" className="sort" aria-label={c.aria} onClick={() => onSort(c.key)}>{c.label}</button>{c.info && <Info id={c.info} />}
