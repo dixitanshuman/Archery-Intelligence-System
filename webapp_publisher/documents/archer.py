@@ -115,7 +115,10 @@ def build_archer_document(person: Person, rounds: Sequence[Round], matches: Sequ
             "label": category_label(key),
             "rating": rating,
             # Peak, Consistency and Form points at each quarter end, oldest first, today's rating last.
-            "rating_history": (histories or {}).get((person.aai_id, key), []),
+            # Each point carries the age level (Sub Junior, Junior, Senior) the archer was on that day.
+            "rating_history": [{**h, "level": AGE_LABELS.get(age_category(person.date_of_birth,
+                                                                          date.fromisoformat(h["day"])) or "")}
+                               for h in (histories or {}).get((person.aai_id, key), [])],
             "filters": filters,
             "stats": stats,
             "world_lines": lines.for_category(key, rating["benchmark"] if rating else None),

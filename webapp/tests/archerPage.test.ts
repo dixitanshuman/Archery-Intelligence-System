@@ -37,10 +37,10 @@ export function archer(category: Partial<ArcherCategory> = {}, over: Partial<Arc
 }
 
 /** The Archer page for one archer, as text with the tags removed, and the markup. */
-export function renderArcher(doc: ArcherDoc, champions: ChampionsDoc = {}): { text: string; html: string } {
+export function renderArcher(doc: ArcherDoc, champions: ChampionsDoc = {}, search = ""): { text: string; html: string } {
   store.archer = doc;
   store.champions = champions;
-  const html = renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: ["/archer/AAI-1"] },
+  const html = renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: [`/archer/AAI-1${search}`] },
     createElement(Routes, null, createElement(Route, { path: "/archer/:aai", element: createElement(Archer) }))));
   return { html, text: html.replace(/<[^>]*>/g, " ").replace(/&#x27;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ") };
 }

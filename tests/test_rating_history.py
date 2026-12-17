@@ -35,7 +35,8 @@ def test_todays_rating_closes_the_line_and_matches_the_card():
     line = out[key]
     assert [p["day"] for p in line] == ["2026-09-30", "2026-12-17"]
     assert line[-1] == {"day": "2026-12-17", "final_points": 70.0, "peak": 72.0,
-                        "consistency": 68.0, "form": 71.0, "competitions": 4}
+                        "consistency": 68.0, "form": 71.0, "peak_score": 650.0,
+                        "consistency_score": 640.0, "form_score": 655.0, "competitions": 4}
 
 
 def test_a_quarter_with_nothing_rated_is_left_out_not_drawn_as_zero():
@@ -53,3 +54,11 @@ def test_snapshots_in_any_order_come_out_oldest_first():
     out = history.assemble([(date(2026, 6, 30), {key: _rating(1, 1, 1, 1)}),
                             (date(2026, 3, 31), {key: _rating(2, 2, 2, 2)})])
     assert [p["day"] for p in out[key]] == ["2026-03-31", "2026-06-30"]
+
+
+def test_each_point_on_the_archer_page_names_the_age_level_of_that_day():
+    from analysis.categories import age_category
+    from webapp_publisher.documents.archer import AGE_LABELS
+    # Born 2007: Sub Junior through 2024 (17 that year), Junior 2025-2027 by the calendar-year rule.
+    assert AGE_LABELS[age_category(date(2007, 6, 1), date(2024, 12, 31))] == "Sub Junior"
+    assert AGE_LABELS[age_category(date(2007, 6, 1), date(2025, 3, 31))] == "Junior"

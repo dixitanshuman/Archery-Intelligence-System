@@ -33,11 +33,13 @@ def quarter_ends(today: date, years: int = HISTORY_YEARS) -> list[date]:
 
 
 def point(day: date, rating: dict) -> dict | None:
-    """One day's numbers: Final Points and each part's points. None when nothing was rated."""
+    """One day's numbers: Final Points, each part's points and score. None when nothing was rated."""
     values = {part: (rating.get(part) or {}).get("points") for part in PARTS}
     if rating.get("final_points") is None and all(v is None for v in values.values()):
         return None
-    return {"day": day.isoformat(), "final_points": rating.get("final_points"), **values,
+    # The score each part's points were drawn from (a 720 score), so the chart can show either scale.
+    scores = {f"{part}_score": (rating.get(part) or {}).get("score") for part in PARTS}
+    return {"day": day.isoformat(), "final_points": rating.get("final_points"), **values, **scores,
             "competitions": rating.get("competitions")}
 
 

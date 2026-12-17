@@ -68,6 +68,7 @@ export function Archer() {
     : "rounds, not events";
   const chartParam = params.get("chart");
   const view = chartParam === "leader" || chartParam === "top8" || chartParam === "field" ? chartParam : "score";
+  const historyMeasure = params.get("history") === "score" ? "score" : "points";
   const gapMedian = view === "leader" ? g?.leader ?? null : view === "top8" ? g?.top8 ?? null : null;
 
   const update = (changes: Record<string, string | null>) => {
@@ -144,14 +145,24 @@ export function Archer() {
         <section className="row1">
           <div className="card">
             <h3>Rating over time<Info id="rating-history" /></h3>
-            <p className="sub">Peak, Consistency and Form points at the end of each quarter, and now · the rating ignores the competition filter</p>
+            <div className="switch" role="group" aria-label="Rating over time scale">
+              {([["points", "Rating & points"], ["score", "Score"]] as const).map(([key, label]) => (
+                <button key={key} type="button" className="pill" aria-pressed={historyMeasure === key}
+                  onClick={() => update({ history: key === "points" ? null : key })}>{label}</button>
+              ))}
+            </div>
+            <p className="sub">{historyMeasure === "points"
+              ? "The rating (Final Points) and its Peak, Consistency and Form points at the end of each quarter, and now"
+              : "The 720 score behind Peak, Consistency and Form at the end of each quarter, and now"} · the rating ignores the competition filter</p>
             <div className="legend">
+              {historyMeasure === "points" && <span><i className="lg-rating" />Rating</span>}
               <span><i className="lg-peak" />Peak</span>
               <span><i className="lg-consistency" />Consistency</span>
               <span><i className="lg-form" />Form</span>
-              <span><i className="lg-dash" />World line points</span>
+              <span><i className="lg-dash" />{historyMeasure === "points" ? "World line points" : "World qualifying score"}</span>
             </div>
-            <RatingHistory history={category.rating_history ?? []} />
+            <RatingHistory history={category.rating_history ?? []} measure={historyMeasure}
+              worldLines={category.world_lines} />
           </div>
         </section>
       )}
