@@ -202,12 +202,12 @@ export function Archer() {
       </section>
 
       {(() => {
-        // Rating over time and Age and the champions sit side by side; either alone takes the full width.
+        // Rating over time sits directly above Age and the champions, each at full width.
         const hasHistory = (category.rating_history?.length ?? 0) > 0;
         const hasAge = Boolean(category.age_curve && champions.data?.[category.key]);
         if (!hasHistory && !hasAge) return null;
         return (
-          <section className={hasHistory && hasAge ? "row2 even" : "row1"}>
+          <section className="row1 stack">
             {hasHistory && (
             <div className="card">
               <h3>Rating over time<Info id="rating-history" /></h3>

@@ -670,6 +670,7 @@ table.board td.n { white-space: nowrap; }
 .row2 { display: grid; grid-template-columns: 1.75fr 1fr; gap: 14px; padding: 14px 24px 0; }
 .row2.even { grid-template-columns: 1fr 1fr; }
 .row1 { padding: 14px 24px 0; }
+.row1.stack { display: grid; gap: 14px; }
 .card { padding: 16px 18px; min-width: 0; }
 :root[data-theme="light"] .card { border: 0; clip-path: polygon(0 0, calc(100% - 20px) 0, 100% 20px, 100% 100%, 0 100%); }
 /* A card holding a search keeps its suggestions visible: the cut corner would clip the list below it. */
