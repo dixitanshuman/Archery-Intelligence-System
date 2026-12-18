@@ -3,7 +3,8 @@ import { EventBoards } from "../components/EventBoards";
 import { SquadRange } from "../components/SquadRange";
 import { WatchList } from "../components/WatchList";
 import { VbfMark } from "../components/VbfMark";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
+import { GROUPINGS, groupMembers, groupingOf } from "../lib/squadGroups";
 import { useDoc } from "../lib/api";
 import { DASH, fmtDate, fmtScore, ordinal } from "../lib/format";
 import type { SquadDoc } from "../types";
@@ -15,6 +16,13 @@ function Finish({ finish, medal }: { finish: number | null; medal: string | null
 
 export function Squad() {
   const { data, error, loading } = useDoc<SquadDoc>("page", "squad");
+  const [params, setParams] = useSearchParams();
+  const grouping = groupingOf(params.get("group"));
+  const setGrouping = (g: string) => {
+    const next = new URLSearchParams(params);
+    if (g === "level") next.delete("group"); else next.set("group", g);
+    setParams(next, { replace: true });
+  };
   if (loading) return <div className="loading">Loading the squad…</div>;
   if (error || !data) return <div className="problem">The squad couldn't be loaded. Try again in a minute.</div>;
   return (
@@ -71,12 +79,22 @@ export function Squad() {
         <div className="card">
           <h3>Members<Info id="squad" /></h3>
           <p className="sub">Each archer's main category is the one they shot most recently; rank is that category's leaderboard rank</p>
+          <div className="switch" role="group" aria-label="Group members by">
+            {GROUPINGS.map((g) => (
+              <button key={g.key} type="button" className="pill" aria-pressed={grouping === g.key}
+                onClick={() => setGrouping(g.key)}>{g.label}</button>
+            ))}
+          </div>
           {data.members.length === 0 ? <p className="empty">No squad member has a result on record.</p> : (
             <div className="table-wrap">
               <table aria-label="Squad members">
                 <thead><tr><th>Archer</th><th>Category</th><th className="n">Rating<Info id="rating" /></th><th className="n">Rank</th><th className="n">Form<Info id="rating" /></th><th>Latest result</th></tr></thead>
-                <tbody>
-                  {data.members.map((m) => (
+                {groupMembers(data.members, grouping).map((group) => (
+                <tbody key={group.name ?? "all"}>
+                  {group.name !== null && (
+                    <tr className="group-row"><th colSpan={6} scope="rowgroup">{group.name}<span className="group-n">{group.members.length}</span></th></tr>
+                  )}
+                  {group.members.map((m) => (
                     <tr key={m.id}>
                       <td>
                         <Link to={`/archer/${m.id}?cat=${m.category}`}>{m.name}</Link>
@@ -97,6 +115,7 @@ export function Squad() {
                     </tr>
                   ))}
                 </tbody>
+                ))}
               </table>
             </div>
           )}

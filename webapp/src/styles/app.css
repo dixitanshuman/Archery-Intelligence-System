@@ -1005,3 +1005,8 @@ th[aria-sort="descending"] .sort::after { content: " ▼"; }
 .lg-toggle:hover { background: var(--grid); }
 .lg-toggle[aria-pressed="false"] { opacity: .35; }
 .lg-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* Squad members, grouped: a quiet heading row above each group. */
+.group-row th { text-align: left; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
+  color: var(--ink2); padding-top: 18px; border-bottom: 1px solid var(--line); }
+.group-n { margin-left: 8px; font-weight: 600; opacity: .7; letter-spacing: 0; }

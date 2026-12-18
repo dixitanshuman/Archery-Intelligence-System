@@ -118,3 +118,11 @@ def test_the_band_is_the_world_level_the_rating_reaches():
     from webapp_publisher.documents.squad import band
     assert [band(p) for p in (95.0, 90.0, 89.9, 75.0, 50.0, 49.9, None)] == [
         "world3", "world3", "world8", "world8", "world32", "below", "unrated"]
+
+
+def test_each_member_carries_their_level_and_bow_for_grouping():
+    docs = [{**DOCS[0], "age_category": "Junior"}, DOCS[1], DOCS[2]]
+    members = {m["id"]: m for m in build_squad(docs, BOARDS)["members"]}
+    assert members["A"]["level"] == "Junior" and members["A"]["bow"] == "Recurve"
+    assert members["B"]["level"] is None
+    assert members["C"]["bow"] == "Compound"

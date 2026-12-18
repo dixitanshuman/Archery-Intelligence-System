@@ -12,7 +12,7 @@ a number: the page is rebuilt from the new results on every publish.
 
 from __future__ import annotations
 
-from webapp_publisher.categories import category_label
+from webapp_publisher.categories import bow_of, category_label
 
 
 def _ranks(boards: list[tuple[str, str, dict]]) -> dict[tuple[str, str], int]:
@@ -74,6 +74,8 @@ def _member(doc: dict, ranks: dict[tuple[str, str], int]) -> dict:
     return {
         "id": doc["aai_id"], "name": doc["name"], "state": doc["state"], "age": doc["age"],
         "category": main["key"], "label": main["label"],
+        # What the page can group the members by: their age level today (the default) and their bow.
+        "level": doc.get("age_category"), "bow": (bow_of(main["key"]) or "").capitalize() or None,
         "rating": rating["final_points"] if rating else None,
         "provisional": bool(rating and rating["provisional"]),
         "rank": ranks.get((doc["aai_id"], main["key"])),

@@ -215,6 +215,8 @@ export interface SquadMember {
   rating: number | null; provisional: boolean; rank: number | null;
   form: { score: number | null; points: number | null } | null;
   last_competed: string | null; latest: ResultRow | null; others: string[];
+  /** Age level today (Sub Junior, Junior, Senior) and bow, for grouping; absent before they were published. */
+  level?: string | null; bow?: string | null;
 }
 /** The squad watch-list: what needs attention and what is good news. */
 export interface WatchItem {
