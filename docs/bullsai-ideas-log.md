@@ -6,4 +6,5 @@ and goes live only when Anshuman says "go live".
 
 | Picked up | Idea (as written in Notion) | Status | PR |
 | --- | --- | --- | --- |
-| 2026-12-17 | Make a historical graph for peak, form and consistency in the players individual pages. | Built, on staging | [#13](https://github.com/dixitanshuman/Archery-Intelligence-System/pull/13) |
+| 2026-12-17 | Make a historical graph for peak, form and consistency in the players individual pages. | Live (2026-12-17), with follow-ups #14, #19, #21, #23 | [#13](https://github.com/dixitanshuman/Archery-Intelligence-System/pull/13) |
+| 2026-12-18 | In squad bifurcate using level. make an option to bifurcate using whatever user wants. by default it should be level. | Built, on staging | [#25](https://github.com/dixitanshuman/Archery-Intelligence-System/pull/25) |
