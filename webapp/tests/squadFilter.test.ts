@@ -75,7 +75,24 @@ describe("filtering the whole squad page", () => {
     expect(g[1].boards.map((b) => b.label)).toEqual(["Recurve Men", "Recurve Women"]);
     expect(g[1].boards[0].rows.map((r) => `${r.id}@${r.category}`)).toEqual(["J70@RM70"]);
     expect(g[2].boards.map((b) => b.label)).toEqual(["Compound Women"]);
+    // J60 is a junior rated only at 60 m: listed once, unrated, as having no 70 m rating yet.
+    expect(g[1].boards[1].rows.map((r) => [r.id, r.rating, r.event])).toEqual([["J60", null, "not rated at 70 m as a junior yet"]]);
     expect(levelBoards(rated, { mode: "level", level: "Junior", distance: null }).map((x) => x.level)).toEqual(["Junior"]);
+  });
+
+  it("rates each archer once, at their level's distance: juniors at 70 m even with a better 60 m rating", () => {
+    const both = {
+      ...doc,
+      events: [
+        { key: "RM70", label: "RM70", rows: [{ ...doc.events![0].rows[1], rating: 80 }] },
+        { key: "RM60", label: "RM60", rows: [{ ...doc.events![0].rows[1], rating: 95 }] },
+      ],
+    };
+    const board = levelBoards(both, { mode: "level", level: "Junior", distance: null })[0].boards[0];
+    expect(board.rows.map((r) => `${r.id}@${r.category}:${r.rating}`)).toEqual(["J70@RM70:80"]);
+    const sub = levelBoards({ ...both, members: both.members.map((m) => (m.id === "J70" ? { ...m, level: "Sub Junior" } : m)) },
+      { mode: "level", level: "Sub Junior", distance: null })[0].boards[0];
+    expect(sub.rows.map((r) => `${r.id}@${r.category}:${r.rating}`)).toEqual(["J70@RM60:95"]);
   });
 
   it("lays the range out as each level's four bow-and-gender lanes, columns lined up, ratings taken again", () => {
@@ -85,9 +102,12 @@ describe("filtering the whole squad page", () => {
       "Recurve Men Senior", "Recurve Women Senior", "Compound Men Senior", "Compound Women Senior",
       "Recurve Men Junior", "Recurve Women Junior", "Compound Men Junior", "Compound Women Junior",
       "Recurve Men Sub Junior", "Recurve Women Sub Junior", "Compound Men Sub Junior", "Compound Women Sub Junior"]);
-    expect(r.lanes.map((l) => l.ranked.map((c) => c.id).join(",")).filter(Boolean)).toEqual(["S70", "J70", "J60"]);
+    expect(r.lanes.map((l) => l.ranked.map((c) => c.id).join(",")).filter(Boolean)).toEqual(["S70", "J70"]);
     expect(r.lanes[4].team_ratings[0]).toBe(80);
-    expect(r.on_line[2]).toBe(3);
+    expect(r.on_line[2]).toBe(2);
+    // A junior rated only at 60 m is not shown with that rating: they are named as not yet rated at 70 m.
+    expect(r.unrated).toContain("J60 (not rated at 70 m as a junior yet)");
+    expect(r.mains.map((c) => c.id)).not.toContain("J60");
     expect(levelLanes(doc.lineup!, levels, "Junior").lanes.map((l) => l.level)).toEqual(["Junior", "Junior", "Junior", "Junior"]);
   });
 });
