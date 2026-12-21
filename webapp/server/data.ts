@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readSession } from "./cookie.js";
 import { FILTERS } from "./filters.js";
 import { jsonResponse } from "./http.js";
@@ -40,7 +41,9 @@ export async function getDocument(deps: DataDeps, req: Request): Promise<Respons
   }
   if (!hit) return jsonResponse(404, { error: "not_found" });
 
-  const etag = `"${hit.run}"`;
+  // The publish number and a fingerprint of the content: a document corrected in place within one publish
+  // gets a new tag, so browsers holding the old copy fetch the new one instead of being told it is unchanged.
+  const etag = `"${hit.run}-${createHash("sha256").update(hit.doc).digest("base64url").slice(0, 16)}"`;
   const headers = { etag, "cache-control": "private, max-age=300" };
   if (req.headers.get("if-none-match") === etag) return new Response(null, { status: 304, headers });
   return new Response(hit.doc, { status: 200, headers: { ...headers, "content-type": "application/json; charset=utf-8" } });
