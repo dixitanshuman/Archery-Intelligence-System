@@ -22,12 +22,21 @@ describe("GET /api/doc", () => {
     const res = await get("/api/doc/archer/AAI-2416", { cookie: cookie(LIVE) });
     expect(res.status).toBe(200);
     expect(await res.text()).toBe('{"aai_id":"AAI-2416"}');
-    expect(res.headers.get("etag")).toBe('"7"');
+    expect(res.headers.get("etag")).toMatch(/^"7-[\w-]{16}"$/);
     expect(res.headers.get("cache-control")).toBe("private, max-age=300");
   });
-  it("answers 304 when the publish has not changed", async () => {
-    const res = await get("/api/doc/archer/AAI-2416", { cookie: cookie(LIVE), "if-none-match": '"7"' });
+  it("answers 304 when the document has not changed", async () => {
+    const etag = (await get("/api/doc/archer/AAI-2416", { cookie: cookie(LIVE) })).headers.get("etag")!;
+    const res = await get("/api/doc/archer/AAI-2416", { cookie: cookie(LIVE), "if-none-match": etag });
     expect(res.status).toBe(304);
+  });
+  it("changes the ETag when a document is corrected within the same publish", async () => {
+    const before = (await get("/api/doc/archer/AAI-2416", { cookie: cookie(LIVE) })).headers.get("etag")!;
+    const patched = new FakeDocStore(new Set([LIVE]), new Map([["archer|AAI-2416|all", { doc: '{"aai_id":"AAI-2416","level":"Junior"}', run: 7 }]]));
+    const res = await getDocument({ ...deps, store: patched },
+      new Request("http://localhost/api/doc/archer/AAI-2416", { headers: { cookie: cookie(LIVE), "if-none-match": before } }));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("etag")).not.toBe(before);
   });
   it("decodes keys and takes the filter from the query", async () => {
     const res = await get("/api/doc/analytics/age_score%3ARM70?filter=nrt", { cookie: cookie(LIVE) });
