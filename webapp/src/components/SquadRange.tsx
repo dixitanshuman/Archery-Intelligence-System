@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { fmtScore, worldLevel } from "../lib/format";
+import { LANE_MODES, arrangeLineup, type LaneMode } from "../lib/squadFilter";
 import type { Lineup } from "../types";
 import { Info } from "./Info";
 import { MiniCard } from "./PlayerCard";
@@ -21,8 +22,10 @@ function Butt() {
 
 /** The squad laid out on an archery range: a lane per event, its team on the line, reserves on the bench.
  *  The team size is the viewer's choice; every figure for every size comes published. */
-export function SquadRange({ lineup }: { lineup: Lineup }) {
-  const [size, setSize] = useState(lineup.team_size);
+export function SquadRange({ lineup: published, levels }: { lineup: Lineup; levels: Map<string, string | null> }) {
+  const [size, setSize] = useState(published.team_size);
+  const [by, setBy] = useState<LaneMode>("event");
+  const lineup = arrangeLineup(published, by, levels);
   const k = size - 1;
   const onLine = new Set(lineup.lanes.flatMap((l) => l.ranked.slice(0, size).map((c) => c.id)));
   const reserves = lineup.mains.filter((c) => !onLine.has(c.id));
@@ -34,6 +37,12 @@ export function SquadRange({ lineup }: { lineup: Lineup }) {
           <div className="rg-k"><VbfMark size={22} decorative /> VBF squad</div>
           <div className="rg-line"><span>Members</span><b>{lineup.members}</b></div>
           <div className="rg-line"><span>On the line</span><b>{lineup.on_line[k]}</b></div>
+          <div className="rg-line rg-by"><span>Lanes by</span></div>
+          <div className="switch rg-switch" role="group" aria-label="Lanes by">
+            {LANE_MODES.map((m) => (
+              <button key={m.key} type="button" className="pill" aria-pressed={by === m.key} onClick={() => setBy(m.key)}>{m.label}</button>
+            ))}
+          </div>
           <label className="rg-size" htmlFor="rg-size">
             <span>Team size <b>{size}</b></span>
             <input id="rg-size" type="range" min={1} max={lineup.max_team} step={1} value={size}
@@ -57,7 +66,7 @@ export function SquadRange({ lineup }: { lineup: Lineup }) {
             const rating = lane.team_ratings[k];
             return (
               <section key={lane.key} className="rg-lane" aria-label={`${lane.label}: team of ${team.length}`}>
-                <div className="rg-end"><Butt /><span className="rg-dist">{lane.distance} m</span></div>
+                <div className="rg-end"><Butt /><span className="rg-dist">{lane.tag ?? `${lane.distance} m`}</span></div>
                 <div className="rg-team">
                   {team.map((c, i) => (
                     <div key={c.id} className={i === 0 ? "rg-slot lead" : "rg-slot"}><MiniCard c={c} role={i === 0 && size > 1 ? "Lead" : undefined} /></div>

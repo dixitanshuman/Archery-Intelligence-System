@@ -43,22 +43,65 @@ const mean = (xs: number[]): number | null => (xs.length ? Math.round((xs.reduce
 
 /** The line-up for only the filtered archers. Team and overall ratings are the same means the publisher takes
  *  (a lane's first k, every place on the line), taken again over who is left. */
-function filterLineup(lineup: Lineup, keep: (c: PlayerCardRow) => boolean, unratedKept: (name: string) => boolean,
-  distanceOk: (d: number) => boolean): Lineup {
-  const lanes = lineup.lanes.filter((l) => distanceOk(l.distance)).map((l) => {
-    const ranked = l.ranked.filter(keep);
-    return { ...l, ranked, team_ratings: Array.from({ length: lineup.max_team }, (_, i) => mean(ranked.slice(0, i + 1).map((r) => r.rating))) };
-  });
+/** Team ratings, the overall squad rating and who stands on the line, for every team size, taken again over the
+ *  given lanes with the same means the publisher uses (a lane's first k; every place on the line). */
+function rebuild(lineup: Lineup, lanes: Lineup["lanes"]): Lineup {
+  const withTeams = lanes.map((l) => ({
+    ...l, team_ratings: Array.from({ length: lineup.max_team }, (_, i) => mean(l.ranked.slice(0, i + 1).map((r) => r.rating))),
+  }));
   const overall: (number | null)[] = [];
   const on_line: number[] = [];
   for (let k = 1; k <= lineup.max_team; k++) {
-    const places = lanes.flatMap((l) => l.ranked.slice(0, k));
+    const places = withTeams.flatMap((l) => l.ranked.slice(0, k));
     overall.push(mean(places.map((r) => r.rating)));
     on_line.push(new Set(places.map((r) => r.id)).size);
   }
+  return { ...lineup, lanes: withTeams, overall, on_line };
+}
+
+/** The line-up for only the filtered archers. */
+function filterLineup(lineup: Lineup, keep: (c: PlayerCardRow) => boolean, unratedKept: (name: string) => boolean,
+  distanceOk: (d: number) => boolean): Lineup {
+  const lanes = lineup.lanes.filter((l) => distanceOk(l.distance)).map((l) => ({ ...l, ranked: l.ranked.filter(keep) }));
   const mains = lineup.mains.filter((c) => keep(c) && distanceOk(distanceOf(c.category) ?? -1));
   const unrated = lineup.unrated.filter(unratedKept);
-  return { ...lineup, lanes, mains, unrated, overall, on_line, members: mains.length + unrated.length };
+  return { ...rebuild(lineup, lanes), mains, unrated, members: mains.length + unrated.length };
+}
+
+/** How the range lays out its lanes: one per event (as published), one per distance, or one per age level. */
+export const LANE_MODES = [
+  { key: "event", label: "Event" },
+  { key: "distance", label: "Distance" },
+  { key: "level", label: "Level" },
+] as const;
+export type LaneMode = (typeof LANE_MODES)[number]["key"];
+
+/** One lane from several: every card once (an archer on two of them keeps their better card), best rated first. */
+function merged(cards: PlayerCardRow[]): PlayerCardRow[] {
+  const best = new Map<string, PlayerCardRow>();
+  for (const c of [...cards].sort((a, b) => b.rating - a.rating || a.name.localeCompare(b.name))) {
+    if (!best.has(c.id)) best.set(c.id, c);
+  }
+  return [...best.values()];
+}
+
+/** The line-up with its lanes arranged by distance (70 m, 60 m, 50 m: men and women, recurve and compound
+ *  together) or by age level (each level's best, whatever the event), the ratings taken again. */
+export function arrangeLineup(lineup: Lineup, by: LaneMode, levelOf: Map<string, string | null>): Lineup {
+  if (by === "event") return lineup;
+  if (by === "distance") {
+    const distances = [...new Set(lineup.lanes.map((l) => l.distance))].sort((a, b) => b - a);
+    return rebuild(lineup, distances.map((d) => ({
+      key: `d${d}`, label: `${d} m`, distance: d, team_ratings: [],
+      ranked: merged(lineup.lanes.filter((l) => l.distance === d).flatMap((l) => l.ranked)),
+    })));
+  }
+  const all = lineup.lanes.flatMap((l) => l.ranked);
+  const lanes = LEVELS.map((lv) => ({
+    key: `l-${lv.key}`, label: lv.label, distance: 0, tag: lv.label, team_ratings: [],
+    ranked: merged(all.filter((c) => levelOf.get(c.id) === lv.value)),
+  })).filter((l) => l.ranked.length > 0);
+  return rebuild(lineup, lanes);
 }
 
 /** The squad document with only the archers the filter keeps, in every section. An archer's level is who they are
@@ -91,17 +134,23 @@ export function filterSquad(doc: SquadDoc, f: SquadFilter): SquadDoc {
   };
 }
 
-/** The squad by level: a board per age level, each holding its members' rows from every event board they are on
- *  (so an archer rated at 60 m and 70 m appears twice, each row naming its event), best rated first. Built from
- *  the event boards already filtered, so it follows the page's filter too. Members whose level is not on record
- *  are left off. */
-export function levelBoards(doc: SquadDoc, f: SquadFilter): BoardData[] {
+const BOW_GENDERS = [["RM", "Recurve Men"], ["RW", "Recurve Women"], ["CM", "Compound Men"], ["CW", "Compound Women"]] as const;
+
+/** The squad by level: for each age level, a board per bow and gender (Recurve Men, Recurve Women, Compound Men,
+ *  Compound Women), each holding its members' rows from every event board of that bow and gender (a junior at 60 m
+ *  and 70 m appears twice, each row naming its event), best rated first. Built from the event boards already
+ *  filtered, so it follows the page's filter too. Boards with nobody on them are left out; members whose level is
+ *  not on record are left off. */
+export function levelBoards(doc: SquadDoc, f: SquadFilter): { level: string; boards: BoardData[] }[] {
   const levelOf = new Map(doc.members.map((m) => [m.id, m.level ?? null]));
   const rows = (doc.events ?? []).flatMap((e) => e.rows.map((r) => ({ ...r, category: e.key, event: e.label })));
   const levels = f.level !== null ? LEVELS.filter((l) => l.value === f.level) : LEVELS;
   return levels.map((l) => ({
-    key: `level-${l.key}`, label: l.label,
-    rows: rows.filter((r) => levelOf.get(r.id) === l.value)
-      .sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1) || a.name.localeCompare(b.name)),
+    level: l.label,
+    boards: BOW_GENDERS.map(([code, label]) => ({
+      key: `level-${l.key}-${code}`, label,
+      rows: rows.filter((r) => levelOf.get(r.id) === l.value && r.category.startsWith(code))
+        .sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1) || a.name.localeCompare(b.name)),
+    })).filter((b) => b.rows.length > 0),
   }));
 }
