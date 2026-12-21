@@ -1050,6 +1050,5 @@ th[aria-sort="descending"] .sort::after { content: " ▼"; }
 .wi-line i { font-style: normal; font-size: 10px; flex: none; }
 .wi-line.dipping i { color: #E5533D; } .wi-line.inactive i { color: #8B93A7; } .wi-line.pb i { color: #C9A10F; }
 .wi-line.near_level i { color: #1E88E5; } .wi-line.in_form i { color: #2E9E5B; }
-/* With a portrait, the crest moves under the rating so it never sits on the archer's face */
-.pcard.mini:has(.mc-fig.photo) .mc-top { flex-direction: column; align-items: flex-start; gap: 4px; width: max-content; }
-.pcard.mini:has(.mc-fig.photo) .mc-top .pc-club { margin-left: 4px; }
+/* With a portrait, the crest stays top right but behind the archer, so the head sits in front of it */
+.pcard.mini .mc-fig.photo { z-index: 2; }
