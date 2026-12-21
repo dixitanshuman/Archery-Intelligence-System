@@ -20,6 +20,19 @@ function Butt() {
   );
 }
 
+/** A level's bench: its members not on the line, at their main event. */
+function Bench({ title, cards }: { title: string; cards: Lineup["mains"] }) {
+  if (cards.length === 0) return null;
+  return (
+    <div className="rg-bench">
+      <div className="rg-bench-k">{title}</div>
+      <div className="rg-bench-row">
+        {cards.map((c) => <div key={c.id} className="rg-slot"><MiniCard c={c} /></div>)}
+      </div>
+    </div>
+  );
+}
+
 /** The squad laid out on an archery range: a lane per event, its team on the line, reserves on the bench.
  *  The team size is the viewer's choice; every figure for every size comes published. */
 export function SquadRange({ lineup: published, levels, only }: { lineup: Lineup; levels: Map<string, string | null>; only: string | null }) {
@@ -83,16 +96,12 @@ export function SquadRange({ lineup: published, levels, only }: { lineup: Lineup
         </div>
         <div className="rg-shooting-line" aria-hidden="true" style={{ minWidth: row.lanes.length * 222 }}><span>Shooting line</span></div>
       </div>
+      <Bench title={`${row.level} reserves`} cards={reserves.filter((c) => levels.get(c.id) === row.level)} />
       </div>
       ))}
-      {reserves.length > 0 && (
-        <div className="rg-bench">
-          <div className="rg-bench-k">Reserves</div>
-          <div className="rg-bench-row">
-            {reserves.map((c) => <div key={c.id} className="rg-slot"><MiniCard c={c} /></div>)}
-          </div>
-        </div>
-      )}
+      {/* Anyone whose level is not on record has no level row: their reserves come last, so nobody drops off. */}
+      <Bench title="Reserves · level not on record"
+        cards={reserves.filter((c) => !rows.some((r) => r.level === levels.get(c.id)))} />
       {lineup.unrated.length > 0 && <p className="sub rg-unrated">Not rated yet: {lineup.unrated.join(", ")}.</p>}
     </div>
   );
