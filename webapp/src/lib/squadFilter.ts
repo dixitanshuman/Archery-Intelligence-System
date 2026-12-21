@@ -1,3 +1,4 @@
+import type { BoardData } from "../components/EventBoards";
 import type { Lineup, PlayerCardRow, SquadDoc } from "../types";
 
 /** The Squad page's own filter: an age level, a distance, or both. Every section of the page follows it. */
@@ -88,4 +89,19 @@ export function filterSquad(doc: SquadDoc, f: SquadFilter): SquadDoc {
     no_results: [],
     roster: members.length,
   };
+}
+
+/** The squad by level: a board per age level, each holding its members' rows from every event board they are on
+ *  (so an archer rated at 60 m and 70 m appears twice, each row naming its event), best rated first. Built from
+ *  the event boards already filtered, so it follows the page's filter too. Members whose level is not on record
+ *  are left off. */
+export function levelBoards(doc: SquadDoc, f: SquadFilter): BoardData[] {
+  const levelOf = new Map(doc.members.map((m) => [m.id, m.level ?? null]));
+  const rows = (doc.events ?? []).flatMap((e) => e.rows.map((r) => ({ ...r, category: e.key, event: e.label })));
+  const levels = f.level !== null ? LEVELS.filter((l) => l.value === f.level) : LEVELS;
+  return levels.map((l) => ({
+    key: `level-${l.key}`, label: l.label,
+    rows: rows.filter((r) => levelOf.get(r.id) === l.value)
+      .sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1) || a.name.localeCompare(b.name)),
+  }));
 }
