@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Info } from "../components/Info";
 import { EventBoards } from "../components/EventBoards";
 import { SquadRange } from "../components/SquadRange";
@@ -17,6 +18,8 @@ function Finish({ finish, medal }: { finish: number | null; medal: string | null
 
 export function Squad() {
   const { data: full, error, loading } = useDoc<SquadDoc>("page", "squad");
+  const [levelsOpen, setLevelsOpen] = useState(false);
+  const [boardsBy, setBoardsBy] = useState<"level" | "event">("level");
   const [params, setParams] = useSearchParams();
   const filter = filterOf(params);
   const grouping = groupingOf(params.get("group"), filter.mode);
@@ -74,18 +77,27 @@ export function Squad() {
       {data.events && data.events.length > 0 && (
         <section className="row1">
           <div className="card">
-            <h3>The squad by event<Info id="squad" /></h3>
-            <p className="sub">Each event's squad archers by BullsAi rating, best first, against the world levels · rebuilt with every new competition</p>
-            <EventBoards events={data.events.map((e) => ({ ...e, link: `/leaderboards?cat=${e.key}` }))} />
-          </div>
-        </section>
-      )}
-      {data.events && data.events.length > 0 && (
-        <section className="row1">
-          <div className="card">
-            <h3>The squad by level<Info id="squad" /></h3>
-            <p className="sub">Each age level's squad archers by bow and gender, best rated first, in every event they are rated in, against the world levels · rebuilt with every new competition</p>
-            <EventBoards groups={levelBoards(data, filter)} />
+            <h3>The squad<Info id="squad" /></h3>
+            <p className="sub">
+              {boardsBy === "level"
+                ? "Each age level's squad archers by BullsAi rating, best first, in every event they are rated in, against the world levels"
+                : "Each event's squad archers by BullsAi rating, best first, against the world levels"} · rebuilt with every new competition
+            </p>
+            <div className="switch boards-switch" role="group" aria-label="Boards by">
+              <button type="button" className="pill" aria-pressed={boardsBy === "level"} onClick={() => setBoardsBy("level")}>By level</button>
+              <button type="button" className="pill" aria-pressed={boardsBy === "event"} onClick={() => setBoardsBy("event")}>By event</button>
+              {boardsBy === "level" && (
+                <button type="button" className="pill lv-toggle" aria-expanded={levelsOpen} onClick={() => setLevelsOpen(!levelsOpen)}>
+                  {levelsOpen ? "− Collapse: one board per level" : "+ Expand: by bow and gender"}
+                </button>
+              )}
+            </div>
+            {boardsBy === "event" ? <EventBoards events={data.events.map((e) => ({ ...e, link: `/leaderboards?cat=${e.key}` }))} />
+              : levelsOpen ? <EventBoards groups={levelBoards(data, filter)} />
+              : <EventBoards events={levelBoards(data, filter).map((g) => ({
+                  key: `level-${g.level}`, label: g.level,
+                  rows: g.boards.flatMap((b) => b.rows).sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1) || a.name.localeCompare(b.name)),
+                }))} />}
           </div>
         </section>
       )}
@@ -173,8 +185,8 @@ export function Squad() {
         <section className="row1">
           <div className="card range-card">
             <h3>The squad on the range<Info id="squad-range" /></h3>
-            <p className="sub">Each lane's best three on the line, as its team · lanes by event, distance or level · the rest in reserve · rebuilt with every new competition</p>
-            <SquadRange lineup={data.lineup} levels={new Map(data.members.map((m) => [m.id, m.level ?? null]))} />
+            <p className="sub">Each level's events side by side, Recurve Men, Recurve Women, Compound Men, Compound Women · each lane's best three on the line, as its team · the rest in reserve · rebuilt with every new competition</p>
+            <SquadRange lineup={data.lineup} levels={new Map(full.members.map((m) => [m.id, m.level ?? null]))} only={filter.level} />
           </div>
         </section>
       )}
