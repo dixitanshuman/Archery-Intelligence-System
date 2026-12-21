@@ -1042,3 +1042,11 @@ th[aria-sort="descending"] .sort::after { content: " ▼"; }
 .watch-item { flex: none; min-width: 0; }
 @media (max-width: 980px) { .watch-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 560px) { .watch-list { grid-template-columns: 1fr; } }
+/* One card per archer: the name once, then each note on its own line. */
+.watch-h.star { color: #F5C518; }
+:root[data-theme="light"] .watch-h.star { color: #A87900; }
+.wi-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.wi-line { display: flex; gap: 5px; align-items: baseline; }
+.wi-line i { font-style: normal; font-size: 10px; flex: none; }
+.wi-line.dipping i { color: #E5533D; } .wi-line.inactive i { color: #8B93A7; } .wi-line.pb i { color: #C9A10F; }
+.wi-line.near_level i { color: #1E88E5; } .wi-line.in_form i { color: #2E9E5B; }
