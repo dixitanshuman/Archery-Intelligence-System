@@ -542,7 +542,7 @@ export function Method() {
               place in two lanes, say at 60 m and 70 m, and counts once in the overall.
             </p>
           </Section>
-          <Section id="watch" target={target} where="the top of the Squad page">
+          <Section id="watch" target={target} where="the Squad page, below the event and level boards">
             <p>What a coach should look at first, across the squad's six events. It is rebuilt every time new results are published.</p>
             <ul>
               <li><b>▼ Dipping</b>: the rating's Form points {fmtGap(c.watch_dip)} or lower against its Consistency points: shooting

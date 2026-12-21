@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterLabel, filterOf, filterSquad } from "../src/lib/squadFilter";
+import { filterLabel, filterOf, filterSquad, levelBoards } from "../src/lib/squadFilter";
 import type { PlayerCardRow, SquadDoc, SquadMember } from "../src/types";
 
 const m = (id: string, level: string | null, category: string, rating: number): SquadMember => ({
@@ -67,4 +67,12 @@ describe("filtering the whole squad page", () => {
     expect(d.lineup!.on_line[2]).toBe(3);
   });
 
+
+  it("builds a board per level from every event, best first, each row naming its event", () => {
+    const rated = { ...doc, events: doc.events!.map((e) => ({ ...e, rows: e.rows.map((r, i) => ({ ...r, rating: 90 - i * 5 })) })) };
+    const b = levelBoards(rated, { mode: "level", level: null, distance: null });
+    expect(b.map((x) => x.label)).toEqual(["Senior", "Junior", "Sub Junior"]);
+    expect(b[1].rows.map((r) => `${r.id}@${r.category}:${r.rating}`)).toEqual(["J60@RW60:90", "J70@RM70:85"]);
+    expect(levelBoards(rated, { mode: "level", level: "Junior", distance: null }).map((x) => x.label)).toEqual(["Junior"]);
+  });
 });

@@ -5,7 +5,7 @@ import { WatchList } from "../components/WatchList";
 import { VbfMark } from "../components/VbfMark";
 import { Link, useSearchParams } from "react-router";
 import { GROUPINGS, groupMembers, groupingOf } from "../lib/squadGroups";
-import { DISTANCES, LEVELS, filterLabel, filterOf, filterSquad, isFiltered, type SquadMode } from "../lib/squadFilter";
+import { DISTANCES, LEVELS, filterLabel, filterOf, filterSquad, isFiltered, levelBoards, type SquadMode } from "../lib/squadFilter";
 import { useDoc } from "../lib/api";
 import { DASH, fmtDate, fmtScore, ordinal } from "../lib/format";
 import type { SquadDoc } from "../types";
@@ -71,21 +71,30 @@ export function Squad() {
           </div>
         )}
       </div>
-      {data.watch && (
+      {data.events && data.events.length > 0 && (
         <section className="row1">
           <div className="card">
-            <h3>Watch-list<Info id="watch" /></h3>
-            <p className="sub">What to look at first · rebuilt with every new competition</p>
-            <WatchList watch={data.watch} />
+            <h3>The squad by event<Info id="squad" /></h3>
+            <p className="sub">Each event's squad archers by BullsAi rating, best first, against the world levels · rebuilt with every new competition</p>
+            <EventBoards events={data.events.map((e) => ({ ...e, link: `/leaderboards?cat=${e.key}` }))} />
           </div>
         </section>
       )}
       {data.events && data.events.length > 0 && (
         <section className="row1">
           <div className="card">
-            <h3>The squad by event<Info id="squad" /></h3>
-            <p className="sub">Each event's squad archers by BullsAi rating, best first, against the world levels · rebuilt with every new competition</p>
-            <EventBoards events={data.events} />
+            <h3>The squad by level<Info id="squad" /></h3>
+            <p className="sub">Each age level's squad archers by BullsAi rating, best first, in every event they are rated in, against the world levels · rebuilt with every new competition</p>
+            <EventBoards events={levelBoards(data, filter)} />
+          </div>
+        </section>
+      )}
+      {data.watch && (
+        <section className="row1">
+          <div className="card">
+            <h3>Watch-list<Info id="watch" /></h3>
+            <p className="sub">What to look at first · rebuilt with every new competition</p>
+            <WatchList watch={data.watch} />
           </div>
         </section>
       )}
