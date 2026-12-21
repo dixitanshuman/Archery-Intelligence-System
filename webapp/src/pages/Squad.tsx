@@ -135,6 +135,15 @@ export function Squad() {
           </div>
         </section>
       )}
+      {data.lineup && (
+        <section className="row1">
+          <div className="card range-card">
+            <h3>The squad on the range<Info id="squad-range" /></h3>
+            <p className="sub">Each level's events side by side, Recurve Men, Recurve Women, Compound Men, Compound Women · each lane's best three on the line, as its team · the rest in reserve · rebuilt with every new competition</p>
+            <SquadRange lineup={data.lineup} levels={new Map(full.members.map((m) => [m.id, m.level ?? null]))} only={filter.level} />
+          </div>
+        </section>
+      )}
       <section className="row1">
         <div className="card">
           <h3>Members<Info id="squad" /></h3>
@@ -181,15 +190,6 @@ export function Squad() {
           )}
         </div>
       </section>
-      {data.lineup && (
-        <section className="row1">
-          <div className="card range-card">
-            <h3>The squad on the range<Info id="squad-range" /></h3>
-            <p className="sub">Each level's events side by side, Recurve Men, Recurve Women, Compound Men, Compound Women · each lane's best three on the line, as its team · the rest in reserve · rebuilt with every new competition</p>
-            <SquadRange lineup={data.lineup} levels={new Map(full.members.map((m) => [m.id, m.level ?? null]))} only={filter.level} />
-          </div>
-        </section>
-      )}
     </>
   );
 }
