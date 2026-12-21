@@ -84,8 +84,8 @@ export function Squad() {
         <section className="row1">
           <div className="card">
             <h3>The squad by level<Info id="squad" /></h3>
-            <p className="sub">Each age level's squad archers by BullsAi rating, best first, in every event they are rated in, against the world levels · rebuilt with every new competition</p>
-            <EventBoards events={levelBoards(data, filter)} />
+            <p className="sub">Each age level's squad archers by bow and gender, best rated first, in every event they are rated in, against the world levels · rebuilt with every new competition</p>
+            <EventBoards groups={levelBoards(data, filter)} />
           </div>
         </section>
       )}
@@ -173,8 +173,8 @@ export function Squad() {
         <section className="row1">
           <div className="card range-card">
             <h3>The squad on the range<Info id="squad-range" /></h3>
-            <p className="sub">Each event's best three on the line, as its team · the rest in reserve · rebuilt with every new competition</p>
-            <SquadRange lineup={data.lineup} />
+            <p className="sub">Each lane's best three on the line, as its team · lanes by event, distance or level · the rest in reserve · rebuilt with every new competition</p>
+            <SquadRange lineup={data.lineup} levels={new Map(data.members.map((m) => [m.id, m.level ?? null]))} />
           </div>
         </section>
       )}

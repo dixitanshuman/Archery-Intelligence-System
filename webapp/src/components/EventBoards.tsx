@@ -52,14 +52,21 @@ function Board({ event }: { event: BoardData }) {
 }
 
 /** The squad by event (or by level): who leads and who trails in each, against the world levels. */
-export function EventBoards({ events }: { events: BoardData[] }) {
+export function EventBoards({ events, groups }: { events?: BoardData[]; groups?: { level: string; boards: BoardData[] }[] }) {
   return (
     <>
       <p className="sub ev-key">
         {BANDS.map(([k, label]) => <span key={k}><i className={`sw ${k}`} />{label}</span>)}
         <span><b className="up">▲</b>/<b className="down">▼</b> form above or below their own level<Info id="squad" /></span>
       </p>
-      <div className="evboards">{events.map((e) => <Board key={e.key} event={e} />)}</div>
+      {events && <div className="evboards">{events.map((e) => <Board key={e.key} event={e} />)}</div>}
+      {groups?.map((g) => (
+        <div key={g.level} className="evgroup">
+          <h4 className="evgroup-h">{g.level}<span>{((n) => `${n} archer${n === 1 ? "" : "s"}`)(new Set(g.boards.flatMap((b) => b.rows.map((r) => r.id))).size)}</span></h4>
+          {g.boards.length === 0 ? <p className="empty">No {g.level} squad archer is rated here yet.</p>
+            : <div className="evboards">{g.boards.map((b) => <Board key={b.key} event={b} />)}</div>}
+        </div>
+      ))}
     </>
   );
 }

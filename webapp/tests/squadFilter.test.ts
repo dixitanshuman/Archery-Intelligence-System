@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterLabel, filterOf, filterSquad, levelBoards } from "../src/lib/squadFilter";
+import { arrangeLineup, filterLabel, filterOf, filterSquad, levelBoards } from "../src/lib/squadFilter";
 import type { PlayerCardRow, SquadDoc, SquadMember } from "../src/types";
 
 const m = (id: string, level: string | null, category: string, rating: number): SquadMember => ({
@@ -68,11 +68,24 @@ describe("filtering the whole squad page", () => {
   });
 
 
-  it("builds a board per level from every event, best first, each row naming its event", () => {
+  it("builds each level's boards by bow and gender from every event, best first, each row naming its event", () => {
     const rated = { ...doc, events: doc.events!.map((e) => ({ ...e, rows: e.rows.map((r, i) => ({ ...r, rating: 90 - i * 5 })) })) };
-    const b = levelBoards(rated, { mode: "level", level: null, distance: null });
-    expect(b.map((x) => x.label)).toEqual(["Senior", "Junior", "Sub Junior"]);
-    expect(b[1].rows.map((r) => `${r.id}@${r.category}:${r.rating}`)).toEqual(["J60@RW60:90", "J70@RM70:85"]);
-    expect(levelBoards(rated, { mode: "level", level: "Junior", distance: null }).map((x) => x.label)).toEqual(["Junior"]);
+    const g = levelBoards(rated, { mode: "level", level: null, distance: null });
+    expect(g.map((x) => x.level)).toEqual(["Senior", "Junior", "Sub Junior"]);
+    expect(g[1].boards.map((b) => b.label)).toEqual(["Recurve Men", "Recurve Women"]);
+    expect(g[1].boards[0].rows.map((r) => `${r.id}@${r.category}`)).toEqual(["J70@RM70"]);
+    expect(g[2].boards.map((b) => b.label)).toEqual(["Compound Women"]);
+    expect(levelBoards(rated, { mode: "level", level: "Junior", distance: null }).map((x) => x.level)).toEqual(["Junior"]);
+  });
+
+  it("lays the range out by distance or by level, each archer once per lane, ratings taken again", () => {
+    const levels = new Map(doc.members.map((x) => [x.id, x.level ?? null]));
+    const byDist = arrangeLineup(doc.lineup!, "distance", levels);
+    expect(byDist.lanes.map((l) => l.label)).toEqual(["70 m", "60 m"]);
+    const byLevel = arrangeLineup(doc.lineup!, "level", levels);
+    expect(byLevel.lanes.map((l) => [l.tag, l.ranked.map((c) => c.id)])).toEqual([["Senior", ["S70"]], ["Junior", ["J70", "J60"]]]);
+    expect(byLevel.lanes[1].team_ratings[1]).toBe(75);
+    expect(byLevel.on_line[2]).toBe(3);
+    expect(arrangeLineup(doc.lineup!, "event", levels)).toBe(doc.lineup);
   });
 });
