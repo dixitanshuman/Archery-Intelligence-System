@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { arrangeLineup, filterLabel, filterOf, filterSquad, levelBoards } from "../src/lib/squadFilter";
+import { filterLabel, levelLanes, filterOf, filterSquad, levelBoards } from "../src/lib/squadFilter";
 import type { PlayerCardRow, SquadDoc, SquadMember } from "../src/types";
 
 const m = (id: string, level: string | null, category: string, rating: number): SquadMember => ({
@@ -78,14 +78,16 @@ describe("filtering the whole squad page", () => {
     expect(levelBoards(rated, { mode: "level", level: "Junior", distance: null }).map((x) => x.level)).toEqual(["Junior"]);
   });
 
-  it("lays the range out by distance or by level, each archer once per lane, ratings taken again", () => {
+  it("lays the range out as each level's four bow-and-gender lanes, columns lined up, ratings taken again", () => {
     const levels = new Map(doc.members.map((x) => [x.id, x.level ?? null]));
-    const byDist = arrangeLineup(doc.lineup!, "distance", levels);
-    expect(byDist.lanes.map((l) => l.label)).toEqual(["70 m", "60 m"]);
-    const byLevel = arrangeLineup(doc.lineup!, "level", levels);
-    expect(byLevel.lanes.map((l) => [l.tag, l.ranked.map((c) => c.id)])).toEqual([["Senior", ["S70"]], ["Junior", ["J70", "J60"]]]);
-    expect(byLevel.lanes[1].team_ratings[1]).toBe(75);
-    expect(byLevel.on_line[2]).toBe(3);
-    expect(arrangeLineup(doc.lineup!, "event", levels)).toBe(doc.lineup);
+    const r = levelLanes(doc.lineup!, levels);
+    expect(r.lanes.map((l) => l.label)).toEqual([
+      "Recurve Men Senior", "Recurve Women Senior", "Compound Men Senior", "Compound Women Senior",
+      "Recurve Men Junior", "Recurve Women Junior", "Compound Men Junior", "Compound Women Junior",
+      "Recurve Men Sub Junior", "Recurve Women Sub Junior", "Compound Men Sub Junior", "Compound Women Sub Junior"]);
+    expect(r.lanes.map((l) => l.ranked.map((c) => c.id).join(",")).filter(Boolean)).toEqual(["S70", "J70", "J60"]);
+    expect(r.lanes[4].team_ratings[0]).toBe(80);
+    expect(r.on_line[2]).toBe(3);
+    expect(levelLanes(doc.lineup!, levels, "Junior").lanes.map((l) => l.level)).toEqual(["Junior", "Junior", "Junior", "Junior"]);
   });
 });

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router";
 import { fmtDate, fmtGap, fmtScore } from "../lib/format";
 import type { WatchItem, WatchList as Watch } from "../types";
@@ -24,9 +25,19 @@ function Item({ w }: { w: WatchItem }) {
   );
 }
 
+/** The exceptional good news: archers who set a personal best lately, each with the rest of their good news
+ *  (in form, near the next world level) beside it, so the strip names the standouts, not every rising rating. */
+export function exceptional(good: WatchItem[]): WatchItem[] {
+  const stars = [...new Set(good.filter((w) => w.kind === "pb").map((w) => w.id))];
+  return stars.flatMap((id) => good.filter((w) => w.id === id).sort((a, b) => (a.kind === "pb" ? 0 : 1) - (b.kind === "pb" ? 0 : 1)));
+}
+
 /** Needs attention on one side, good news on the other. */
 export function WatchList({ watch }: { watch: Watch }) {
   const t = watch.thresholds;
+  const [allGood, setAllGood] = useState(false);
+  const stars = exceptional(watch.good);
+  const good = allGood ? watch.good : stars;
   return (
     <div className="watch">
       <div>
@@ -35,9 +46,16 @@ export function WatchList({ watch }: { watch: Watch }) {
           : <ul className="watch-list">{watch.attention.map((w, i) => <Item key={`${w.kind}:${w.id}:${w.category}:${i}`} w={w} />)}</ul>}
       </div>
       <div>
-        <h4 className="watch-h good">Good news · {watch.good.length}</h4>
-        {watch.good.length === 0 ? <p className="empty">Nothing new yet.</p>
-          : <ul className="watch-list">{watch.good.map((w, i) => <Item key={`${w.kind}:${w.id}:${w.category}:${i}`} w={w} />)}</ul>}
+        <h4 className="watch-h good">
+          {allGood ? `Good news · ${watch.good.length}` : `Exceptional · ${new Set(stars.map((w) => w.id)).size}`}
+          {watch.good.length > stars.length && (
+            <button type="button" className="pill watch-more" onClick={() => setAllGood(!allGood)}>
+              {allGood ? "Only the exceptional" : `Show all good news (${watch.good.length})`}
+            </button>
+          )}
+        </h4>
+        {good.length === 0 ? <p className="empty">{allGood ? "Nothing new yet." : "No personal best in the last " + t.pb_days + " days."}</p>
+          : <ul className="watch-list">{good.map((w, i) => <Item key={`${w.kind}:${w.id}:${w.category}:${i}`} w={w} />)}</ul>}
       </div>
       <p className="sub watch-key">
         ▼ form {fmtGap(t.dip)} or lower against their Consistency · ⏸ no competition in {t.inactive_days}+ days · ★ personal best in

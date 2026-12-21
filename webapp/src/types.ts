@@ -277,7 +277,9 @@ export interface Lineup {
   /** Each event's squad archers best first; team_ratings[k - 1] is the team rating at team size k. */
   lanes: { key: string; label: string; distance: number; ranked: PlayerCardRow[]; team_ratings: (number | null)[];
     /** Shown at the target in place of the distance, for lanes that are not one distance (a level's lane). */
-    tag?: string }[];
+    tag?: string;
+    /** The age level a lane belongs to, when the range is laid out by level. */
+    level?: string }[];
   /** Every rated member's card at their main event, best first: the bench is those not on the line. */
   mains: PlayerCardRow[]; unrated: string[]; team_size: number; max_team: number;
   /** Per team size k at index k - 1. */

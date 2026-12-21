@@ -41,8 +41,6 @@ export function distanceOf(category: string | null | undefined): number | null {
 
 const mean = (xs: number[]): number | null => (xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 10) / 10 : null);
 
-/** The line-up for only the filtered archers. Team and overall ratings are the same means the publisher takes
- *  (a lane's first k, every place on the line), taken again over who is left. */
 /** Team ratings, the overall squad rating and who stands on the line, for every team size, taken again over the
  *  given lanes with the same means the publisher uses (a lane's first k; every place on the line). */
 function rebuild(lineup: Lineup, lanes: Lineup["lanes"]): Lineup {
@@ -68,13 +66,6 @@ function filterLineup(lineup: Lineup, keep: (c: PlayerCardRow) => boolean, unrat
   return { ...rebuild(lineup, lanes), mains, unrated, members: mains.length + unrated.length };
 }
 
-/** How the range lays out its lanes: one per event (as published), one per distance, or one per age level. */
-export const LANE_MODES = [
-  { key: "event", label: "Event" },
-  { key: "distance", label: "Distance" },
-  { key: "level", label: "Level" },
-] as const;
-export type LaneMode = (typeof LANE_MODES)[number]["key"];
 
 /** One lane from several: every card once (an archer on two of them keeps their better card), best rated first. */
 function merged(cards: PlayerCardRow[]): PlayerCardRow[] {
@@ -85,22 +76,18 @@ function merged(cards: PlayerCardRow[]): PlayerCardRow[] {
   return [...best.values()];
 }
 
-/** The line-up with its lanes arranged by distance (70 m, 60 m, 50 m: men and women, recurve and compound
- *  together) or by age level (each level's best, whatever the event), the ratings taken again. */
-export function arrangeLineup(lineup: Lineup, by: LaneMode, levelOf: Map<string, string | null>): Lineup {
-  if (by === "event") return lineup;
-  if (by === "distance") {
-    const distances = [...new Set(lineup.lanes.map((l) => l.distance))].sort((a, b) => b - a);
-    return rebuild(lineup, distances.map((d) => ({
-      key: `d${d}`, label: `${d} m`, distance: d, team_ratings: [],
-      ranked: merged(lineup.lanes.filter((l) => l.distance === d).flatMap((l) => l.ranked)),
-    })));
-  }
+/** The range laid out by age level and event: for each level (Senior, Junior, Sub Junior) the same four lanes in the
+ *  same order, Recurve Men, Recurve Women, Compound Men, Compound Women, so the columns line up level under level.
+ *  A lane holds that level's archers from every event of its bow and gender (a junior at 60 m and 70 m once, with
+ *  their better card); a lane with nobody stays, as open spots. Team ratings, the overall squad rating and who
+ *  stands on the line are taken again. `only` keeps one level (the page's filter). */
+export function levelLanes(lineup: Lineup, levelOf: Map<string, string | null>, only: string | null = null): Lineup {
   const all = lineup.lanes.flatMap((l) => l.ranked);
-  const lanes = LEVELS.map((lv) => ({
-    key: `l-${lv.key}`, label: lv.label, distance: 0, tag: lv.label, team_ratings: [],
-    ranked: merged(all.filter((c) => levelOf.get(c.id) === lv.value)),
-  })).filter((l) => l.ranked.length > 0);
+  const levels = only !== null ? LEVELS.filter((l) => l.value === only) : LEVELS;
+  const lanes = levels.flatMap((lv) => BOW_GENDERS.map(([code, label]) => ({
+    key: `${lv.key}-${code}`, label: `${label} ${lv.label}`, distance: 0, tag: label, level: lv.label, team_ratings: [],
+    ranked: merged(all.filter((c) => levelOf.get(c.id) === lv.value && c.category.startsWith(code))),
+  })));
   return rebuild(lineup, lanes);
 }
 
