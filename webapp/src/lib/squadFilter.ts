@@ -8,13 +8,19 @@ export const LEVELS = [
 ] as const;
 export const DISTANCES = [70, 60, 50] as const;
 
-export interface SquadFilter { level: string | null; distance: number | null }
+/** The page is viewed either by level or by distance, never both: the mode picks which, then one value of it
+ *  (or all) narrows every section. */
+export type SquadMode = "level" | "distance";
+export interface SquadFilter { mode: SquadMode; level: string | null; distance: number | null }
 
-/** The filter from the page's address: `?level=junior&dist=70`. Anything it does not know means no filter. */
+/** The filter from the page's address: `?by=distance&dist=70`, or `?level=junior` (level is the default mode).
+ *  A value of the other mode is ignored, and anything it does not know means all. */
 export function filterOf(params: URLSearchParams): SquadFilter {
-  const level = LEVELS.find((l) => l.key === params.get("level"))?.value ?? null;
-  const d = Number(params.get("dist"));
-  return { level, distance: (DISTANCES as readonly number[]).includes(d) ? d : null };
+  if (params.get("by") === "distance") {
+    const d = Number(params.get("dist"));
+    return { mode: "distance", level: null, distance: (DISTANCES as readonly number[]).includes(d) ? d : null };
+  }
+  return { mode: "level", level: LEVELS.find((l) => l.key === params.get("level"))?.value ?? null, distance: null };
 }
 
 export function isFiltered(f: SquadFilter): boolean {

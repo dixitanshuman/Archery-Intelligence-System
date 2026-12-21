@@ -5,7 +5,7 @@ import { WatchList } from "../components/WatchList";
 import { VbfMark } from "../components/VbfMark";
 import { Link, useSearchParams } from "react-router";
 import { GROUPINGS, groupMembers, groupingOf } from "../lib/squadGroups";
-import { DISTANCES, LEVELS, filterLabel, filterOf, filterSquad, isFiltered } from "../lib/squadFilter";
+import { DISTANCES, LEVELS, filterLabel, filterOf, filterSquad, isFiltered, type SquadMode } from "../lib/squadFilter";
 import { useDoc } from "../lib/api";
 import { DASH, fmtDate, fmtScore, ordinal } from "../lib/format";
 import type { SquadDoc } from "../types";
@@ -18,14 +18,21 @@ function Finish({ finish, medal }: { finish: number | null; medal: string | null
 export function Squad() {
   const { data: full, error, loading } = useDoc<SquadDoc>("page", "squad");
   const [params, setParams] = useSearchParams();
-  const grouping = groupingOf(params.get("group"));
   const filter = filterOf(params);
+  const grouping = groupingOf(params.get("group"), filter.mode);
   const set = (key: string, value: string | null) => {
     const next = new URLSearchParams(params);
     if (value === null) next.delete(key); else next.set(key, value);
     setParams(next, { replace: true });
   };
-  const setGrouping = (g: string) => set("group", g === "level" ? null : g);
+  const setGrouping = (g: string) => set("group", g === filter.mode ? null : g);
+  /** Switching between level and distance starts the new mode at All, and the members follow it. */
+  const setMode = (mode: SquadMode) => {
+    const next = new URLSearchParams(params);
+    for (const k of ["by", "level", "dist", "group"]) next.delete(k);
+    if (mode === "distance") next.set("by", "distance");
+    setParams(next, { replace: true });
+  };
   if (loading) return <div className="loading">Loading the squad…</div>;
   if (error || !full) return <div className="problem">The squad couldn't be loaded. Try again in a minute.</div>;
   const data = filterSquad(full, filter);
@@ -42,20 +49,27 @@ export function Squad() {
         )}
       </section>
       <div className="filters squad-filter">
-        <label id="sf-level">Level</label>
-        <div className="switch" role="group" aria-labelledby="sf-level">
-          <button type="button" className="pill" aria-pressed={levelKey === null} onClick={() => set("level", null)}>All</button>
-          {LEVELS.map((l) => (
-            <button key={l.key} type="button" className="pill" aria-pressed={levelKey === l.key} onClick={() => set("level", l.key)}>{l.label}</button>
-          ))}
+        <label id="sf-mode">View by</label>
+        <div className="switch" role="group" aria-labelledby="sf-mode">
+          <button type="button" className="pill" aria-pressed={filter.mode === "level"} onClick={() => setMode("level")}>Level</button>
+          <button type="button" className="pill" aria-pressed={filter.mode === "distance"} onClick={() => setMode("distance")}>Distance</button>
         </div>
-        <label id="sf-dist">Distance</label>
-        <div className="switch" role="group" aria-labelledby="sf-dist">
-          <button type="button" className="pill" aria-pressed={filter.distance === null} onClick={() => set("dist", null)}>All</button>
-          {DISTANCES.map((d) => (
-            <button key={d} type="button" className="pill" aria-pressed={filter.distance === d} onClick={() => set("dist", String(d))}>{d} m</button>
-          ))}
-        </div>
+        <span className="sf-sep" aria-hidden="true" />
+        {filter.mode === "level" ? (
+          <div className="switch" role="group" aria-label="Level">
+            <button type="button" className="pill" aria-pressed={levelKey === null} onClick={() => set("level", null)}>All levels</button>
+            {LEVELS.map((l) => (
+              <button key={l.key} type="button" className="pill" aria-pressed={levelKey === l.key} onClick={() => set("level", l.key)}>{l.label}</button>
+            ))}
+          </div>
+        ) : (
+          <div className="switch" role="group" aria-label="Distance">
+            <button type="button" className="pill" aria-pressed={filter.distance === null} onClick={() => set("dist", null)}>All distances</button>
+            {DISTANCES.map((d) => (
+              <button key={d} type="button" className="pill" aria-pressed={filter.distance === d} onClick={() => set("dist", String(d))}>{d} m</button>
+            ))}
+          </div>
+        )}
       </div>
       {data.watch && (
         <section className="row1">
