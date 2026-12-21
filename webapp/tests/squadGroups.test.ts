@@ -17,6 +17,7 @@ describe("grouping the squad members", () => {
     expect(groupingOf(null)).toBe("level");
     expect(groupingOf("nonsense")).toBe("level");
     expect(groupingOf("state")).toBe("state");
+    expect(groupingOf(null, "distance")).toBe("distance");
   });
 
   it("orders levels Senior, Junior, Sub Junior and keeps each group's own order", () => {

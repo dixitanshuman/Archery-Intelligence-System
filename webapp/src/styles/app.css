@@ -1014,3 +1014,4 @@ th[aria-sort="descending"] .sort::after { content: " ▼"; }
 /* The Squad page's filter: one level and one distance, followed by every section. */
 .squad-filter .switch { margin: 0 10px 0 0; }
 .board-head .filter-note { color: var(--accent); }
+.squad-filter .sf-sep { width: 1px; align-self: stretch; background: var(--chip-line); margin: 2px 10px 2px 0; }

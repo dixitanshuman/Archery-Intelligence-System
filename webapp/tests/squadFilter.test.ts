@@ -31,17 +31,23 @@ const doc: SquadDoc = {
 
 describe("filtering the whole squad page", () => {
   it("reads the filter from the address, ignoring what it does not know", () => {
-    expect(filterOf(new URLSearchParams("level=junior&dist=70"))).toEqual({ level: "Junior", distance: 70 });
-    expect(filterOf(new URLSearchParams("level=x&dist=65"))).toEqual({ level: null, distance: null });
-    expect(filterLabel({ level: "Sub Junior", distance: 50 })).toBe("Sub Junior · 50 m");
+    expect(filterOf(new URLSearchParams("level=junior"))).toEqual({ mode: "level", level: "Junior", distance: null });
+    expect(filterOf(new URLSearchParams("by=distance&dist=70"))).toEqual({ mode: "distance", level: null, distance: 70 });
+    expect(filterOf(new URLSearchParams("level=x&dist=65"))).toEqual({ mode: "level", level: null, distance: null });
+    expect(filterLabel({ mode: "distance", level: null, distance: 50 })).toBe("50 m");
+  });
+
+  it("is one mode at a time: a value of the other mode is ignored", () => {
+    expect(filterOf(new URLSearchParams("level=junior&dist=70"))).toEqual({ mode: "level", level: "Junior", distance: null });
+    expect(filterOf(new URLSearchParams("by=distance&level=junior&dist=60"))).toEqual({ mode: "distance", level: null, distance: 60 });
   });
 
   it("leaves the document alone with no filter", () => {
-    expect(filterSquad(doc, { level: null, distance: null })).toBe(doc);
+    expect(filterSquad(doc, { mode: "level", level: null, distance: null })).toBe(doc);
   });
 
   it("keeps only juniors in every section", () => {
-    const d = filterSquad(doc, { level: "Junior", distance: null });
+    const d = filterSquad(doc, { mode: "level", level: "Junior", distance: null });
     expect(d.members.map((x) => x.id)).toEqual(["J70", "J60"]);
     expect(d.events!.map((e) => e.rows.map((r) => r.id))).toEqual([["J70"], ["J60"], []]);
     expect(d.watch!.attention.map((w) => w.id)).toEqual(["J60"]);
@@ -52,7 +58,7 @@ describe("filtering the whole squad page", () => {
   });
 
   it("keeps only 70 m events and recomputes the line-up's team and overall ratings", () => {
-    const d = filterSquad(doc, { level: null, distance: 70 });
+    const d = filterSquad(doc, { mode: "distance", level: null, distance: 70 });
     expect(d.events!.map((e) => e.key)).toEqual(["RM70"]);
     expect(d.watch!.attention.map((w) => w.id)).toEqual(["S70"]); // a row with no event is dropped under a distance filter
     expect(d.lineup!.lanes.map((l) => l.key)).toEqual(["RM70"]);
@@ -61,10 +67,4 @@ describe("filtering the whole squad page", () => {
     expect(d.lineup!.on_line[2]).toBe(3);
   });
 
-  it("combines level and distance", () => {
-    const d = filterSquad(doc, { level: "Junior", distance: 70 });
-    expect(d.members.map((x) => x.id)).toEqual(["J70"]);
-    expect(d.lineup!.lanes[0].team_ratings[0]).toBe(80);
-    expect(d.lineup!.members).toBe(1);
-  });
 });

@@ -1,7 +1,7 @@
 import type { SquadMember } from "../types";
 import { distanceOf } from "./squadFilter";
 
-/** The ways the Members table can be split. Level is the default. */
+/** The ways the Members table can be split. By default it follows the page's mode, level or distance. */
 export const GROUPINGS = [
   { key: "level", label: "Level" },
   { key: "distance", label: "Distance" },
@@ -12,8 +12,9 @@ export const GROUPINGS = [
 ] as const;
 export type Grouping = (typeof GROUPINGS)[number]["key"];
 
-export function groupingOf(value: string | null): Grouping {
-  return GROUPINGS.some((g) => g.key === value) ? (value as Grouping) : "level";
+/** The grouping from the address; without one, the page's own mode (level or distance) decides. */
+export function groupingOf(value: string | null, fallback: Grouping = "level"): Grouping {
+  return GROUPINGS.some((g) => g.key === value) ? (value as Grouping) : fallback;
 }
 
 const LEVEL_ORDER = ["Senior", "Junior", "Sub Junior"];
