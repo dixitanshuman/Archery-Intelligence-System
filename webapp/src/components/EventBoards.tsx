@@ -17,7 +17,7 @@ function Board({ event }: { event: BoardData }) {
     <section className="evboard" aria-labelledby={`ev-${event.key}`}>
       <header>
         <h4 id={`ev-${event.key}`}>{event.link ? <Link to={event.link}>{event.label}</Link> : event.label}</h4>
-        <span>{event.rows.length === 0 ? "no squad archer rated" : `${event.rows.length} rated`}</span>
+        <span>{event.rows.length === 0 ? "no squad archer rated" : `${event.rows.filter((r) => r.rating !== null).length} rated`}</span>
       </header>
       {event.rows.length === 0 ? <p className="empty">No squad member is rated here yet.</p> : (
         <>

@@ -39,6 +39,13 @@ export function distanceOf(category: string | null | undefined): number | null {
   return d ? Number(d[1]) : null;
 }
 
+/** The distance an age level is rated at for a bow: recurve seniors and juniors at 70 m, recurve sub juniors at
+ *  60 m, compound at 50 m. A junior who also shoots 60 m is still rated at 70 m on the level views. */
+export function levelDistance(level: string | null | undefined, bowGender: string): number {
+  if (bowGender.startsWith("C")) return 50;
+  return level === "Sub Junior" ? 60 : 70;
+}
+
 const mean = (xs: number[]): number | null => (xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 10) / 10 : null);
 
 /** Team ratings, the overall squad rating and who stands on the line, for every team size, taken again over the
@@ -82,13 +89,21 @@ function merged(cards: PlayerCardRow[]): PlayerCardRow[] {
  *  their better card); a lane with nobody stays, as open spots. Team ratings, the overall squad rating and who
  *  stands on the line are taken again. `only` keeps one level (the page's filter). */
 export function levelLanes(lineup: Lineup, levelOf: Map<string, string | null>, only: string | null = null): Lineup {
-  const all = lineup.lanes.flatMap((l) => l.ranked);
+  const all = [...lineup.lanes.flatMap((l) => l.ranked), ...lineup.mains];
   const levels = only !== null ? LEVELS.filter((l) => l.value === only) : LEVELS;
   const lanes = levels.flatMap((lv) => BOW_GENDERS.map(([code, label]) => ({
     key: `${lv.key}-${code}`, label: `${label} ${lv.label}`, distance: 0, tag: label, level: lv.label, team_ratings: [],
-    ranked: merged(all.filter((c) => levelOf.get(c.id) === lv.value && c.category.startsWith(code))),
+    ranked: merged(all.filter((c) => levelOf.get(c.id) === lv.value && c.category === `${code}${levelDistance(lv.value, code)}`)),
   })));
-  return rebuild(lineup, lanes);
+  // Each archer once: their card at their level's distance. Anyone with a level but no rating there is named as
+  // not yet rated at it, rather than shown with a card from another distance.
+  const placed = new Set(lanes.flatMap((l) => l.ranked.map((c) => c.id)));
+  const mains = merged(lanes.flatMap((l) => l.ranked));
+  const keptLevel = (id: string) => levels.some((lv) => lv.value === levelOf.get(id));
+  const missing = merged(all).filter((c) => !placed.has(c.id) && keptLevel(c.id))
+    .map((c) => `${c.name} (not rated at ${levelDistance(levelOf.get(c.id), c.category)} m as a ${(levelOf.get(c.id) ?? "").toLowerCase()} yet)`);
+  const noLevel = merged(lineup.mains).filter((c) => !levelOf.get(c.id) && only === null);
+  return { ...rebuild(lineup, lanes), mains: [...mains, ...noLevel], unrated: [...lineup.unrated, ...missing.sort()] };
 }
 
 /** The squad document with only the archers the filter keeps, in every section. An archer's level is who they are
@@ -134,10 +149,20 @@ export function levelBoards(doc: SquadDoc, f: SquadFilter): { level: string; boa
   const levels = f.level !== null ? LEVELS.filter((l) => l.value === f.level) : LEVELS;
   return levels.map((l) => ({
     level: l.label,
-    boards: BOW_GENDERS.map(([code, label]) => ({
-      key: `level-${l.key}-${code}`, label,
-      rows: rows.filter((r) => levelOf.get(r.id) === l.value && r.category.startsWith(code))
-        .sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1) || a.name.localeCompare(b.name)),
-    })).filter((b) => b.rows.length > 0),
+    boards: BOW_GENDERS.map(([code, label]) => {
+      const want = `${code}${levelDistance(l.value, code)}`;
+      const mine = rows.filter((r) => levelOf.get(r.id) === l.value && r.category.startsWith(code));
+      const rated = mine.filter((r) => r.category === want);
+      const has = new Set(rated.map((r) => r.id));
+      // Rated only at another distance: listed once, unrated, so nobody drops off and no other distance's rating shows.
+      const other = [...new Map(mine.filter((r) => !has.has(r.id)).map((r) => [r.id, r])).values()].map((r) => ({
+        ...r, rating: null, rank: null, rise: null, provisional: false, band: "unrated" as const,
+        event: `not rated at ${levelDistance(l.value, code)} m as a ${l.value.toLowerCase()} yet`,
+      }));
+      return {
+        key: `level-${l.key}-${code}`, label,
+        rows: [...rated, ...other].sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1) || a.name.localeCompare(b.name)),
+      };
+    }).filter((b) => b.rows.length > 0),
   }));
 }
