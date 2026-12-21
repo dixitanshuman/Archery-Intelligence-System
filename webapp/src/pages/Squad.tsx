@@ -5,6 +5,7 @@ import { WatchList } from "../components/WatchList";
 import { VbfMark } from "../components/VbfMark";
 import { Link, useSearchParams } from "react-router";
 import { GROUPINGS, groupMembers, groupingOf } from "../lib/squadGroups";
+import { DISTANCES, LEVELS, filterLabel, filterOf, filterSquad, isFiltered } from "../lib/squadFilter";
 import { useDoc } from "../lib/api";
 import { DASH, fmtDate, fmtScore, ordinal } from "../lib/format";
 import type { SquadDoc } from "../types";
@@ -15,25 +16,47 @@ function Finish({ finish, medal }: { finish: number | null; medal: string | null
 }
 
 export function Squad() {
-  const { data, error, loading } = useDoc<SquadDoc>("page", "squad");
+  const { data: full, error, loading } = useDoc<SquadDoc>("page", "squad");
   const [params, setParams] = useSearchParams();
   const grouping = groupingOf(params.get("group"));
-  const setGrouping = (g: string) => {
+  const filter = filterOf(params);
+  const set = (key: string, value: string | null) => {
     const next = new URLSearchParams(params);
-    if (g === "level") next.delete("group"); else next.set("group", g);
+    if (value === null) next.delete(key); else next.set(key, value);
     setParams(next, { replace: true });
   };
+  const setGrouping = (g: string) => set("group", g === "level" ? null : g);
   if (loading) return <div className="loading">Loading the squad…</div>;
-  if (error || !data) return <div className="problem">The squad couldn't be loaded. Try again in a minute.</div>;
+  if (error || !full) return <div className="problem">The squad couldn't be loaded. Try again in a minute.</div>;
+  const data = filterSquad(full, filter);
+  const filtered = isFiltered(filter);
+  const levelKey = LEVELS.find((l) => l.value === filter.level)?.key ?? null;
   return (
     <>
       <section className="board-head">
         <h1 className="with-mark"><VbfMark size={56} decorative />VBF squad</h1>
-        <p>{data.roster ?? data.members.length} members, from the VBF profile workbook that Rita Reporter uses, matched on AAI id. Ratings are the BullsAi rating (Final Points).</p>
+        {filtered && <p className="filter-note">Showing <b>{filterLabel(filter)}</b>: {data.members.length} of {full.members.length} members with results, in every section below.</p>}
+        <p>{full.roster ?? full.members.length} members, from the VBF profile workbook that Rita Reporter uses, matched on AAI id. Ratings are the BullsAi rating (Final Points).</p>
         {(data.no_results?.length ?? 0) > 0 && (
           <p>No results on record yet: {data.no_results!.map((p) => `${p.name} (${p.id})`).join(", ")}.</p>
         )}
       </section>
+      <div className="filters squad-filter">
+        <label id="sf-level">Level</label>
+        <div className="switch" role="group" aria-labelledby="sf-level">
+          <button type="button" className="pill" aria-pressed={levelKey === null} onClick={() => set("level", null)}>All</button>
+          {LEVELS.map((l) => (
+            <button key={l.key} type="button" className="pill" aria-pressed={levelKey === l.key} onClick={() => set("level", l.key)}>{l.label}</button>
+          ))}
+        </div>
+        <label id="sf-dist">Distance</label>
+        <div className="switch" role="group" aria-labelledby="sf-dist">
+          <button type="button" className="pill" aria-pressed={filter.distance === null} onClick={() => set("dist", null)}>All</button>
+          {DISTANCES.map((d) => (
+            <button key={d} type="button" className="pill" aria-pressed={filter.distance === d} onClick={() => set("dist", String(d))}>{d} m</button>
+          ))}
+        </div>
+      </div>
       {data.watch && (
         <section className="row1">
           <div className="card">
@@ -57,6 +80,7 @@ export function Squad() {
           <div className="card">
             <h3>Latest squad competition<Info id="squad" /></h3>
             <p className="sub">{data.latest.competition} · {fmtDate(data.latest.day)}</p>
+            {data.latest.rows.length === 0 ? <p className="empty">No {filterLabel(filter)} squad archer shot this competition.</p> : (
             <div className="table-wrap">
               <table aria-label="Latest squad competition">
                 <thead><tr><th>Archer</th><th>Category</th><th className="n">Score</th><th>Rank → Finish</th></tr></thead>
@@ -72,6 +96,7 @@ export function Squad() {
                 </tbody>
               </table>
             </div>
+            )}
           </div>
         </section>
       )}
@@ -85,7 +110,7 @@ export function Squad() {
                 onClick={() => setGrouping(g.key)}>{g.label}</button>
             ))}
           </div>
-          {data.members.length === 0 ? <p className="empty">No squad member has a result on record.</p> : (
+          {data.members.length === 0 ? <p className="empty">{filtered ? `No ${filterLabel(filter)} squad member has a result on record.` : "No squad member has a result on record."}</p> : (
             <div className="table-wrap">
               <table aria-label="Squad members">
                 <thead><tr><th>Archer</th><th>Category</th><th className="n">Rating<Info id="rating" /></th><th className="n">Rank</th><th className="n">Form<Info id="rating" /></th><th>Latest result</th></tr></thead>

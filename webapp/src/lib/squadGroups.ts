@@ -1,4 +1,5 @@
 import type { SquadMember } from "../types";
+import { distanceOf } from "./squadFilter";
 
 /** The ways the Members table can be split. Level is the default. */
 export const GROUPINGS = [
@@ -22,11 +23,7 @@ const MISSING: Record<Exclude<Grouping, "none">, string> = {
   level: "Level not on record", distance: "Distance not on record", category: "No category", bow: "Bow not on record", state: "State not on record",
 };
 
-/** The distance a category is shot at, from its key: "RM70" -> 70, "CW50" -> 50; null when the key carries none. */
-export function distanceOf(category: string): number | null {
-  const d = /(\d+)$/.exec(category);
-  return d ? Number(d[1]) : null;
-}
+export { distanceOf };
 
 function keyOf(m: SquadMember, by: Exclude<Grouping, "none">): string | null {
   if (by === "level") return m.level ?? null;
