@@ -166,6 +166,29 @@ describe("the pages", () => {
   });
 });
 
+describe("the squad's event filter", () => {
+  const show = (search: string) => {
+    vi.useFakeTimers({ now: new Date("2025-06-10T06:00:00Z") });
+    docs.ranking = doc([event("1st NRT", 2, "2025-01-10", [["A", 1]]), event("1st NRT", 2, "2025-01-10", [["B", 1]], { category: "CW" })]);
+    docs.joined = { joined: {} };
+    const members = [{ id: "A", name: "Asha One", category: "RM70" }, { id: "B", name: "Bala Two", category: "CW50" }];
+    return strip(renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: [`/squad${search}`] }, createElement(SquadRanking, { members }))));
+  };
+
+  it("opens on the first event, shows one event's archers when chosen, and everyone on All", () => {
+    expect(show("")).toContain("Asha One");
+    expect(show("")).not.toContain("Bala Two");
+    expect(show("?event=cw")).toContain("Bala Two");
+    expect(show("?event=cw")).not.toContain("Asha One");
+    expect(show("?event=all")).toMatch(/Asha One.*Bala Two/);
+  });
+
+  it("offers only the events the squad shoots", () => {
+    expect(show("")).toContain("CW Compound Women · 1");
+    expect(show("")).not.toContain("Recurve Women");
+  });
+});
+
 describe("the archer page", () => {
   it("leaves the card out until the ranking is published", () => {
     docs.ranking = undefined;
