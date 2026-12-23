@@ -455,6 +455,38 @@ export function Method() {
               1; with neither it is the board's own rank. The competition filter loads a different board, with its own ranks.
             </p>
           </Section>
+          <Section id="national-ranking" target={target} where="National ranking, the archer page's National ranking over time chart and the Squad page">
+            <p>
+              The Archery Association of India's own rule (indianarchery.org/rules, point 3), applied to the results in this archive
+              for the first Monday of every month. For each competition an archer earns the base points of its group, times a share for
+              their final position, times a period multiplier. Their total is the best four, and archers level on points share a rank.
+            </p>
+            <ul>
+              <li>
+                <b>Base points</b>: 100 for the Senior Nationals and National Games; 80 for senior ranking tournaments (NRTs); 60 for the Junior
+                Nationals and Khelo India University Games; 40 for the Sub-Junior Nationals, Khelo India Youth Games and junior NRTs;
+                20 for sub-junior NRTs. The finals of the ranking series count as NRTs of their level.
+              </li>
+              <li>
+                <b>Position</b>: 100% for first, then 85, 70, 60, 50, 47.5, 45 and 42.5% down to eighth; 35% for losing in the last 16, 20% in
+                the last 32 and 10% in the last 64. Only archers who entered matchplay score.
+              </li>
+              <li><b>Period</b>: full value for 12 months after the event, 0.75 to 16 months, 0.5 to 20, 0.25 to 24, then nothing.</li>
+              <li>All age levels go into one list for each bow and gender, and one archer can score at two levels of the same event.</li>
+            </ul>
+            <p>
+              <b>Why it differs from the AAI's website.</b> The list the AAI publishes counts only events from July 2026 on. "2026-27 season,
+              as the AAI lists it" on the National ranking page counts the same events. It still differs where the AAI lists one archer twice
+              with their points split; here they appear once with all of them.
+            </p>
+            <p>
+              <b>What is missing.</b> The archive starts in August 2024, so editions before August 2026 count fewer than 24 months. The
+              brackets of the Khelo India University Games of November 2025 and of the sub-junior recurve men at the 4th NRT of March 2025
+              aren't in it, so nobody has points from those. At recurve national championships and games the results don't print who finished
+              5th to 8th; those four are put in order by set points in the quarter-final, then a shoot-off loss, then qualification, and marked
+              estimated. That can move one archer by at most 7.5 points.
+            </p>
+          </Section>
           <Section id="ages" target={target} where="the archer page and Leaderboards">
             <p>
               Age is completed years today, from the date of birth on the AAI roster, and the Age column and filter on

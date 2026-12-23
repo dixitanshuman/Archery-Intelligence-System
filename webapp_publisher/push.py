@@ -32,6 +32,11 @@ def row_for(row: tuple, *, run_id: int) -> tuple:
     return (kind, key, filter_, doc, run_id)
 
 
+#: Documents entered on the site by hand, which no publish builds: a push leaves them where they are.
+#: ``vbf-joined`` holds the day each squad member joined VBF, read from the Sportwise Roster. It is personal
+#: data in a public repository's reach, so it lives in the site database and nowhere in the code.
+KEPT = ("vbf-joined",)
+
 INSERT_RUN = ("insert into webapp.publish_runs (national_as_of, world_as_of, documents, bytes, notes) "
               "values (%s, %s, %s, %s, %s) returning run_id")
 
@@ -71,7 +76,9 @@ def push(*, dry_run: bool, target: str = "live") -> int:
         # so every check that must stop the push sits inside it.
         with psycopg.connect(url, row_factory=dict_row) as site:
             run_id = site.execute(INSERT_RUN, run_params(source)).fetchone()["run_id"]
-            site.execute("delete from webapp.documents")
+            site.execute("delete from webapp.documents where not (kind = 'page' and key = any(%s))", (list(KEPT),))
+            # A document belongs to the run that is live, so the ones kept move to this one.
+            site.execute("update webapp.documents set run_id = %s", (run_id,))
             with local.cursor() as read, site.cursor() as write:
                 read.execute("select kind, key, filter, doc::text as doc from webapp.documents "
                              "where run_id = %s", (source["run_id"],))
@@ -81,7 +88,8 @@ def push(*, dry_run: bool, target: str = "live") -> int:
                         copy.write_row(row_for((row["kind"], row["key"], row["filter"], row["doc"]),
                                                run_id=run_id))
             site.execute("update webapp.publish_runs set finished_at = now() where run_id = %s", (run_id,))
-            moved = site.execute("select count(*) as n from webapp.documents").fetchone()["n"]
+            moved = site.execute("select count(*) as n from webapp.documents "
+                                 "where not (kind = 'page' and key = any(%s))", (list(KEPT),)).fetchone()["n"]
             if moved != source["documents"]:
                 raise PushError(f"Pushed {moved} documents but the publish held {source['documents']}. "
                                 f"The push was rolled back and the site is unchanged.")

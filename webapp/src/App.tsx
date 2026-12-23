@@ -10,6 +10,7 @@ import { Home } from "./pages/Home";
 import { Leaderboards } from "./pages/Leaderboards";
 import { Fun } from "./pages/Fun";
 import { Method } from "./pages/Method";
+import { NationalRanking } from "./pages/NationalRanking";
 import { NotFound } from "./pages/NotFound";
 import { SignIn } from "./pages/SignIn";
 import { Squad } from "./pages/Squad";
@@ -38,6 +39,7 @@ export function App() {
           <Route index element={<Home />} />
           <Route path="archer/:aai" element={<Archer />} />
           <Route path="leaderboards" element={<Leaderboards />} />
+          <Route path="national-ranking" element={<NationalRanking />} />
           <Route path="compare" element={<Compare />} />
           <Route path="squad" element={<Squad />} />
           <Route path="talent" element={<Talent />} />

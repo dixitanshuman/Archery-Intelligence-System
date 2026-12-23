@@ -4,13 +4,14 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { Archer } from "../src/pages/Archer";
 import { RM70, age } from "./championFixtures";
-import type { ArcherCategory, ArcherDoc, ChampionsDoc, Stats } from "../src/types";
+import type { ArcherCategory, ArcherDoc, ChampionsDoc, NationalRankingDoc, Stats } from "../src/types";
 
 // The only stub is the fetch: the page and every chart on it are the real code.
-const store = vi.hoisted(() => ({ archer: undefined as unknown, champions: undefined as unknown }));
+const store = vi.hoisted(() => ({ archer: undefined as unknown, champions: undefined as unknown, ranking: undefined as unknown, joined: undefined as unknown }));
 vi.mock("../src/lib/api", () => ({
   useDoc: (kind: string, key: string | undefined) => ({
-    data: kind === "archer" ? store.archer : key === "champions" ? store.champions : key === "method" ? { constants: { rating_years: 2 }, anchors: [] } : {},
+    data: kind === "archer" ? store.archer : key === "champions" ? store.champions : key === "method" ? { constants: { rating_years: 2 }, anchors: [] }
+      : key === "national-ranking" ? store.ranking : key === "vbf-joined" ? store.joined : {},
     loading: false,
   }),
 }));
@@ -37,9 +38,12 @@ export function archer(category: Partial<ArcherCategory> = {}, over: Partial<Arc
 }
 
 /** The Archer page for one archer, as text with the tags removed, and the markup. */
-export function renderArcher(doc: ArcherDoc, champions: ChampionsDoc = {}, search = ""): { text: string; html: string } {
+export function renderArcher(doc: ArcherDoc, champions: ChampionsDoc = {}, search = "",
+  ranking?: NationalRankingDoc, joined?: Record<string, string>): { text: string; html: string } {
   store.archer = doc;
   store.champions = champions;
+  store.ranking = ranking;
+  store.joined = joined && { joined };
   const html = renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: [`/archer/AAI-1${search}`] },
     createElement(Routes, null, createElement(Route, { path: "/archer/:aai", element: createElement(Archer) }))));
   return { html, text: html.replace(/<[^>]*>/g, " ").replace(/&#x27;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ") };
