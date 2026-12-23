@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { RankHistory } from "../charts/RankHistory";
 import { useDoc } from "../lib/api";
 import { DASH, fmtDate } from "../lib/format";
@@ -27,6 +27,7 @@ export function SquadRanking({ members }: { members: Pick<SquadMember, "id" | "n
   const ranking = useDoc<NationalRankingDoc>("page", "national-ranking");
   const dates = useDoc<VbfJoinedDoc>("page", "vbf-joined");
   const [table, setTable] = useState(false);
+  const [params, setParams] = useSearchParams();
   if (ranking.loading || dates.loading) return <p className="empty">Loading the national ranking…</p>;
   if (!ranking.data) return <p className="empty">The national ranking hasn't been published yet.</p>;
   const doc = ranking.data;
@@ -34,7 +35,17 @@ export function SquadRanking({ members }: { members: Pick<SquadMember, "id" | "n
   const all = editions(doc, day);
   if (all.length === 0) return <p className="empty">No edition of the national ranking yet.</p>;
 
-  const lines: Line[] = members.map((m) => {
+  // One bow and gender at a time keeps the section short; the choice sits in the address, so a link shares it.
+  const groups = RANK_CATEGORIES.map((c) => ({ ...c, n: members.filter((m) => m.category.startsWith(c.key)).length })).filter((g) => g.n > 0);
+  const asked = params.get("event")?.toUpperCase();
+  const chosen = asked === "ALL" ? "ALL" : (groups.find((g) => g.key === asked) ?? groups[0])?.key;
+  const choose = (key: string) => {
+    const next = new URLSearchParams(params);
+    next.set("event", key.toLowerCase());
+    setParams(next, { replace: true, preventScrollReset: true });
+  };
+
+  const lines: Line[] = members.filter((m) => chosen === "ALL" || m.category.slice(0, 2) === chosen).map((m) => {
     const category = m.category.slice(0, 2);
     const history = rankHistory(doc, m.id, category, day);
     return { id: m.id, name: m.name, category, label: RANK_CATEGORIES.find((c) => c.key === category)?.label ?? category,
@@ -48,6 +59,13 @@ export function SquadRanking({ members }: { members: Pick<SquadMember, "id" | "n
 
   return (
     <>
+      <div className="switch" role="group" aria-label="National ranking event">
+        {groups.map((g) => (
+          <button key={g.key} type="button" className="pill" aria-pressed={chosen === g.key} title={g.label}
+            onClick={() => choose(g.key)}>{g.key}<span className="vh"> {g.label}</span> · {g.n}</button>
+        ))}
+        {groups.length > 1 && <button type="button" className="pill" aria-pressed={chosen === "ALL"} onClick={() => choose("all")}>All · {members.length}</button>}
+      </div>
       <div className="switch" role="group" aria-label="National ranking view">
         <button type="button" className="pill" aria-pressed={!table} onClick={() => setTable(false)}>Charts</button>
         <button type="button" className="pill" aria-pressed={table} onClick={() => setTable(true)}>Table</button>
