@@ -28,6 +28,7 @@ from webapp_publisher.documents.leaderboard import (active_filters, build_leader
 from webapp_publisher.documents.medal_race import build_races, load_medals
 from webapp_publisher.documents.lineup import build_lineup
 from webapp_publisher.documents.method import build_method
+from webapp_publisher.documents.national_ranking import load_national_ranking
 from webapp_publisher.documents.search import build_search_index
 from webapp_publisher.documents.squad import build_squad
 from webapp_publisher.documents.talent import build_talent
@@ -185,6 +186,8 @@ def build_documents(today: date, since: str | None = None,
         {a: {"name": p.name, "state": p.state, "vbf": a in vbf} for a, p in people.items()}, load_weather(competitions))
     documents.extend(Document("competition", key, "all", doc) for key, doc in competition_docs)
     documents.append(Document("page", "competitions", "all", competition_index))
+    national_ranking = load_national_ranking(vbf)
+    documents.append(Document("page", "national-ranking", "all", national_ranking))
     medals = load_medals()
     racers = {**people, **load_people({m.aai_id for m in medals} - set(people))}
     documents.extend(Document("page", key, "all", race) for key, race in build_races(
@@ -200,6 +203,7 @@ def build_documents(today: date, since: str | None = None,
         "photos": photos,
         "leaderboards": len(boards),
         "medals_raced": len(medals),
+        "ranking_events": f"{len(national_ranking['events'])} ({len(national_ranking['missing'])} without a bracket)",
         "competitions": len(competition_docs),
         "talent": len(talent["rows"]),
         "cards": len(cards["cards"]),

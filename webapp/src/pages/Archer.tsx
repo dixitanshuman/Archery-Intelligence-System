@@ -12,6 +12,7 @@ import { FilterBar } from "../components/FilterBar";
 import { Info } from "../components/Info";
 import { MatchesTable } from "../components/MatchesTable";
 import { MatchPlayCard } from "../components/MatchPlayCard";
+import { RankingCard } from "../components/RankingCard";
 import { RatingBlock } from "../components/RatingBlock";
 import { ResultsTable } from "../components/ResultsTable";
 import { StatTile } from "../components/StatTile";
@@ -253,6 +254,10 @@ export function Archer() {
           </>
         );
       })()}
+
+      <RankingCard id={data.aai_id} name={data.name} category={category.key}
+        measure={params.get("ranking") === "points" ? "points" : "rank"}
+        onMeasure={(m) => update({ ranking: m === "rank" ? null : m })} />
 
       <section className="row2 even">
         <div className="card">

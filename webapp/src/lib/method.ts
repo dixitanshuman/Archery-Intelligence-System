@@ -38,6 +38,7 @@ export const METHOD_GROUPS = [
   { title: "Pages, filters and people", sections: [
     { id: "competition-filter", title: "The competition filter" },
     { id: "leaderboards", title: "Leaderboards" },
+    { id: "national-ranking", title: "National ranking" },
     { id: "ages", title: "Age and age groups" },
     { id: "medals", title: "Medals" },
     { id: "medal-race", title: "Medal race" },

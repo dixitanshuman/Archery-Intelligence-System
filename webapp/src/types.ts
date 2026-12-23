@@ -316,3 +316,31 @@ export interface MethodDoc {
   constants: Record<string, number>;
   anchors: { label: string; lines: { label: string; score: number }[] }[];
 }
+
+/** One event the national ranking counts, with everyone who entered matchplay. */
+export interface RankingEvent {
+  competition_id: string; competition: string; short: string;
+  /** Bow and gender: "RM", "RW", "CM" or "CW". */
+  category: string;
+  level: string; group: number; ended: string;
+  /** Positions 5 to 8 put in order from quarter-final set scores, because the results don't print them. */
+  estimated: boolean;
+  /** [id, position]: 1 to 8, then 9, 17 or 33 for those who lost in the last 16, 32 or 64. */
+  places: [string, number][];
+}
+export interface NationalRankingDoc {
+  rule: {
+    base: Record<string, number>; pct: number[];
+    /** [months since the event ended, multiplier]. */
+    periods: [number, number][];
+    best_of: number; aai_since: string;
+  };
+  events: RankingEvent[];
+  /** Events the rule counts whose bracket isn't in the archive, so nobody has points from them. */
+  missing: Omit<RankingEvent, "estimated" | "places">[];
+  /** id -> [name, state association]. An id starting with "?" is an archer with no AAI id on record. */
+  people: Record<string, [string, string | null]>;
+  vbf: string[];
+}
+/** The day each squad member joined VBF. Kept in the site database only. */
+export interface VbfJoinedDoc { joined: Record<string, string> }

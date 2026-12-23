@@ -55,6 +55,13 @@ The 05:30 daily publish (`scripts/daily_publish.cmd`) still pushes to live, beca
 only rolls ages and windows forward. It now also refreshes staging, so the testing site
 never shows stale ages.
 
+## Joining dates
+
+The Squad and archer pages mark the day each member joined VBF. Those dates are personal, so they are not in
+this repository or the archive: they sit in the site database as the document `page / vbf-joined`, shaped
+`{"joined": {"<AAI id>": "YYYY-MM-DD"}}`. A push leaves that document alone (`KEPT` in `webapp_publisher/push.py`).
+When someone joins, edit it in the Neon console, on staging first. The pages work without it and show no marker.
+
 ## Rolling back
 
 * Code: in Vercel, *Deployments* → the previous production deployment → *Promote*.
