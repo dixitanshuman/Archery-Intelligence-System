@@ -12,7 +12,7 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const monthYear = (iso: string): string => `${MONTHS[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
 
 /** Every event behind one archer's total, the counted ones first. */
-function Working({ row }: { row: RankRow }) {
+export function Working({ row }: { row: RankRow }) {
   return (
     <table className="mini nr-working" aria-label={`Events behind ${row.name}'s points`}>
       <thead><tr><th>Event</th><th>Finished</th><th className="n">Points</th><th className="n">Period</th><th className="n">Worth</th><th /></tr></thead>
@@ -20,7 +20,7 @@ function Working({ row }: { row: RankRow }) {
         {row.events.map((e) => (
           <tr key={`${e.event.competition_id}:${e.event.level}`} className={e.counts ? undefined : "nr-dropped"}>
             <td title={e.event.competition}>
-              <Link to={`/competitions/${encodeURIComponent(e.event.competition_id)}`}>{e.event.short}</Link>
+              <Link to={`/competitions/${e.event.competition_id.replace("n:", "")}`}>{e.event.short}</Link>
               <span className="calc">{e.event.level} · {monthYear(e.event.ended)}</span>
             </td>
             <td>{positionLabel(e.position)}{e.event.estimated && e.position >= 5 && e.position <= 8 && <span className="calc">estimated</span>}</td>

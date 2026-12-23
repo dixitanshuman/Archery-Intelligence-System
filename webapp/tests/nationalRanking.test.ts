@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { rankTicks } from "../src/charts/RankHistory";
 import { SquadRanking } from "../src/components/SquadRanking";
 import { editionOn, editions, multiplierAt, rankHistory, rankingAt, sinceJoining } from "../src/lib/nationalRanking";
-import { NationalRanking } from "../src/pages/NationalRanking";
+import { NationalRanking, Working } from "../src/pages/NationalRanking";
 import type { NationalRankingDoc, RankingEvent } from "../src/types";
 import { archer, renderArcher } from "./archerPage.test";
 
@@ -109,6 +109,14 @@ describe("the rank axis", () => {
     expect(rankTicks(5)).toEqual([1, 2, 3, 4, 5]);
     expect(rankTicks(42)).toEqual([1, 10, 20, 30, 40]);
     expect(rankTicks(107, true)).toEqual([1, 50, 100]);
+  });
+});
+
+describe("the working behind a total", () => {
+  it("links each event to its competition page, whose address has no archive prefix", () => {
+    const row = rankingAt(doc([event("1st NRT", 2, "2026-07-30", [["A", 1]], { competition_id: "n:45" })]), "RM", "2026-08-03")[0];
+    const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(Working, { row })));
+    expect(html).toContain('href="/competitions/45"');
   });
 });
 
