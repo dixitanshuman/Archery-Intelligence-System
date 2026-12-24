@@ -50,6 +50,11 @@ def test_every_insert_parameter_is_one_psycopg_will_adapt():
     assert stored["world_as_of"] == date(2026, 8, 30)
 
 
-def test_a_document_under_review_goes_to_staging_and_not_to_the_live_site():
-    assert "national-ranking" in push.held_for("live")
+def test_a_document_under_review_goes_to_staging_and_not_to_the_live_site(monkeypatch):
+    monkeypatch.setattr(push, "HELD", ("under-review",))
+    assert push.held_for("live") == ["under-review"]
     assert push.held_for("staging") == []
+
+
+def test_the_national_ranking_is_released_to_the_live_site():
+    assert "national-ranking" not in push.held_for("live")
