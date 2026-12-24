@@ -62,6 +62,12 @@ this repository or the archive: they sit in the site database as the document `p
 `{"joined": {"<AAI id>": "YYYY-MM-DD"}}`. A push leaves that document alone (`KEPT` in `webapp_publisher/push.py`).
 When someone joins, edit it in the Neon console, on staging first. The pages work without it and show no marker.
 
+## Documents held back from live
+
+A new document can be on the testing site while the live site waits for its go-live. `HELD` in
+`webapp_publisher/push.py` names those documents: `push --to staging` sends them, `push` leaves them out. Remove the
+name from `HELD` as part of the go-live, then push the data.
+
 ## Rolling back
 
 * Code: in Vercel, *Deployments* → the previous production deployment → *Promote*.
