@@ -39,7 +39,7 @@ KEPT = ("vbf-joined",)
 
 #: Documents still being reviewed on the testing site: the daily push builds them but does not send them to the
 #: live site. Take a document off this list as part of its go-live.
-HELD = ("national-ranking",)
+HELD: tuple[str, ...] = ()
 
 
 def held_for(target: str) -> list[str]:
