@@ -48,3 +48,8 @@ def test_every_insert_parameter_is_one_psycopg_will_adapt():
     assert stored["documents"] == 2585 and stored["bytes"] == 45_300_000
     assert stored["notes"] == source["notes"]
     assert stored["world_as_of"] == date(2026, 8, 30)
+
+
+def test_a_document_under_review_goes_to_staging_and_not_to_the_live_site():
+    assert "national-ranking" in push.held_for("live")
+    assert push.held_for("staging") == []
