@@ -209,6 +209,13 @@ export interface Leaderboard {
   category: string; label: string; filter: string; ranked: LeaderRow[]; provisional: LeaderRow[]; states: string[];
   movement_since?: MovementSince | null;
 }
+/** One score in an archer's rating window, and which of the three measures it fed. */
+export interface CountedScore {
+  competition: string; day: string; level: string; score: number | null;
+  peak: boolean; consistency: boolean; form: boolean;
+}
+/** The scores behind every rating on a category's whole-field board, by AAI id. */
+export interface LeaderWorkings { category: string; label: string; archers: Record<string, CountedScore[]> }
 export interface LeaderIndex { categories: { key: string; label: string; filters: string[]; ranked: number; provisional: number }[] }
 export interface SquadMember {
   id: string; name: string; state: string | null; age: number | null; category: string; label: string;

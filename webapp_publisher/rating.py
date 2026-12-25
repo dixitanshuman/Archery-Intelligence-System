@@ -72,3 +72,23 @@ def ratings_from_pipeline(output: PipelineOutput) -> dict[tuple[str, str], dict]
                 "benchmark": row.benchmark_label,
             }
     return out
+
+
+def workings_from_pipeline(output: PipelineOutput) -> dict[tuple[str, str], list[dict]]:
+    """(AAI id, category) -> every score its rating was computed over, newest first.
+
+    Each score says which of Peak, Consistency and Form it fed, so the leaderboard can
+    show the competitions behind a rating rather than only the numbers they made."""
+    out: dict[tuple[str, str], list[dict]] = {}
+    for book in output.workbooks:
+        distance = int(book.group.distance.rstrip("m"))
+        for row in book.athletes:
+            key = category_key(book.group.event, row.gender, distance)
+            if key is None or not row.counted:
+                continue
+            out[(row.aai_id, key)] = [
+                {"competition": c.competition, "day": c.day.isoformat(), "level": c.level,
+                 "score": _r(c.score), "peak": c.peak, "consistency": c.consistency, "form": c.form}
+                for c in row.counted
+            ]
+    return out

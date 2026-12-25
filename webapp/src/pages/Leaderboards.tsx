@@ -5,7 +5,8 @@ import { useDoc } from "../lib/api";
 import { DASH, fmtArrow, fmtWhole } from "../lib/format";
 import type { MethodId } from "../lib/method";
 import { Move, NewMark, sinceText } from "../components/Move";
-import type { LeaderIndex, LeaderRow, Leaderboard, MovementSince } from "../types";
+import { BoardWorkings } from "../components/BoardWorkings";
+import type { LeaderIndex, LeaderRow, LeaderWorkings, Leaderboard, MovementSince } from "../types";
 
 type SortKey = "rank" | "name" | "age" | "rating" | "peak" | "consistency" | "form" | "competitions"
   | "peak_score" | "consistency_score" | "form_score" | "gap" | "win_pct" | "medals";
@@ -210,6 +211,10 @@ export function Leaderboards() {
   // per filter value and other pages still read them; the leaderboard simply always shows the whole field.
   const filter = "all";
   const board = useDoc<Leaderboard>("leaderboard", cat?.key, filter);
+  // The workings view: the rating and its three parts, with the scores behind them. Its document is
+  // fetched only once someone opens the view, so the ordinary board costs nothing more.
+  const workingsView = params.get("view") === "workings";
+  const workings = useDoc<LeaderWorkings>("leaderboard", workingsView && cat ? `workings-${cat.key}` : undefined);
   const age = AGES.find(([k]) => k === params.get("age"))?.[0] ?? "all";
   const rawState = params.get("state") ?? "";
   const state = board.data && rawState && board.data.states.includes(rawState) ? rawState : "";
@@ -260,6 +265,12 @@ export function Leaderboards() {
         ))}
       </div>
       <div className="filters">
+        <div className="switch" role="group" aria-label="View">
+          {([["board", "Full board"], ["workings", "Rating workings"]] as const).map(([key, label]) => (
+            <button key={key} type="button" className="pill" aria-pressed={(key === "workings") === workingsView}
+              onClick={() => update({ view: key === "board" ? null : key })}>{label}</button>
+          ))}
+        </div>
         <label htmlFor="lb-age">Age<Info id="ages" /></label>
         <select id="lb-age" value={age} onChange={(e) => update({ age: e.target.value === "all" ? null : e.target.value })}>
           {AGES.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
@@ -287,11 +298,32 @@ export function Leaderboards() {
                     how each number moved {sinceText(current.movement_since)}
                   </p>
                 )}
-                <BoardTable rows={ranked} cat={cat.key} filter={filter} sort={sort} sense={sense} onSort={onSort} label="Ranked" since={current?.movement_since} />
-                {provisional.length > 0 && (
+                {workingsView ? (
                   <>
-                    <h3 className="board-h">Provisional · fewer than 3 competitions in 2 years<Info id="provisional" /></h3>
-                    <BoardTable rows={provisional} cat={cat.key} filter={filter} sort={sort} sense={sense} onSort={onSort} label="Provisional" since={current?.movement_since} />
+                    <p className="sub wk-key">
+                      Each part shows its points and, below them, the score that earned them. Open an archer to see every
+                      score in their 2-year window and which ones Peak, Consistency and Form were computed from.
+                      {workings.loading ? " Loading the scores…"
+                        : workings.error === "not_found" ? " The scores appear here after the next data publish."
+                        : workings.error ? " The scores couldn't be loaded. Try again in a minute." : ""}
+                    </p>
+                    <BoardWorkings rows={ranked} scores={workings.data?.archers} cat={cat.key} label="Ranked" />
+                    {provisional.length > 0 && (
+                      <>
+                        <h3 className="board-h">Provisional · fewer than 3 competitions in 2 years<Info id="provisional" /></h3>
+                        <BoardWorkings rows={provisional} scores={workings.data?.archers} cat={cat.key} label="Provisional" />
+                      </>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <BoardTable rows={ranked} cat={cat.key} filter={filter} sort={sort} sense={sense} onSort={onSort} label="Ranked" since={current?.movement_since} />
+                    {provisional.length > 0 && (
+                      <>
+                        <h3 className="board-h">Provisional · fewer than 3 competitions in 2 years<Info id="provisional" /></h3>
+                        <BoardTable rows={provisional} cat={cat.key} filter={filter} sort={sort} sense={sense} onSort={onSort} label="Provisional" since={current?.movement_since} />
+                      </>
+                    )}
                   </>
                 )}
               </>
