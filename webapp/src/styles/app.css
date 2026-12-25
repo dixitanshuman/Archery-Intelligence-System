@@ -1092,3 +1092,8 @@ th[aria-sort="descending"] .sort::after { content: " ▼"; }
   .nr-working td, .nr-working th { padding-right: 8px !important; }
   .nr-working th:last-child, .nr-working td:last-child { display: none; }
 }
+
+/* The day a squad member joined VBF, on Rating over time. */
+.rh-join line { stroke: var(--accent); stroke-width: 1; stroke-dasharray: 3 3; opacity: .8; }
+.rh-join text { fill: var(--card-ink); font-size: 11px; font-weight: 600; paint-order: stroke; stroke: var(--card); stroke-width: 4px; stroke-linejoin: round; }
+.lg-join-vbf { height: 12px; border-left: 1px dashed var(--accent); }

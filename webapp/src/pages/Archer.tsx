@@ -20,7 +20,7 @@ import { TrendTile } from "../components/TrendTile";
 import { useDoc } from "../lib/api";
 import { DASH, fmtArrow, fmtDate, fmtGap, fmtPct, fmtScore, ordinal } from "../lib/format";
 import type { MethodId } from "../lib/method";
-import type { ArcherDoc, ArrowBenchmarksDoc, ChampionsDoc, MethodDoc } from "../types";
+import type { ArcherDoc, ArrowBenchmarksDoc, ChampionsDoc, MethodDoc, VbfJoinedDoc } from "../types";
 import { AgeChampions } from "../components/AgeChampions";
 import { NotFound } from "./NotFound";
 
@@ -42,6 +42,8 @@ export function Archer() {
   const arrowBench = useDoc<ArrowBenchmarksDoc>("page", "arrow-benchmarks");
   // The rating's look-back is published, so the Rated rounds tile names it rather than restating a literal.
   const method = useDoc<MethodDoc>("page", "method");
+  // Only a squad member's page asks for the joining dates (a private document kept on the site).
+  const joinedDoc = useDoc<VbfJoinedDoc>("page", data?.vbf ? "vbf-joined" : undefined);
 
   if (loading) return <div className="loading">Loading the archer…</div>;
   if (error === "not_found") return <NotFound />;
@@ -70,6 +72,7 @@ export function Archer() {
   const chartParam = params.get("chart");
   const view = chartParam === "leader" || chartParam === "top8" || chartParam === "field" ? chartParam : "score";
   const historyMeasure = params.get("history") === "score" ? "score" : "points";
+  const joinedVbf = data.vbf ? joinedDoc.data?.joined?.[data.aai_id] ?? null : null;
   // Lines switched off on Rating over time, kept in the address so a shared link shows the same chart.
   const hiddenLines = (params.get("hide") ?? "").split(",").filter(Boolean);
   const toggleLine = (key: string) => {
@@ -237,9 +240,13 @@ export function Archer() {
                   </button>
                 ))}
                 <span><i className="lg-dash" />{historyMeasure === "points" ? "World line points" : "World qualifying score"}</span>
+                {joinedVbf && <span><i className="lg-join-vbf" />Joined VBF</span>}
               </div>
               <RatingHistory history={category.rating_history ?? []} measure={historyMeasure}
-                worldLines={category.world_lines} hidden={hiddenLines} />
+                worldLines={category.world_lines} hidden={hiddenLines} joined={joinedVbf} />
+              {data.vbf && joinedVbf && category.rating_history?.length && joinedVbf < category.rating_history[0].day && (
+                <p className="dt">Joined VBF on {fmtDate(joinedVbf)}, before this history begins.</p>
+              )}
             </div>
             </section>
             )}
