@@ -94,6 +94,21 @@ describe("the archer page: Rating over time", () => {
     expect(text).toContain("Every line is switched off");
   });
 
+  it("marks the day a squad member joined VBF, for squad members only", () => {
+    const vbfDoc = archer({ rating_history: history }, { vbf: true });
+    const { html, text } = renderArcher(vbfDoc, {}, "", undefined, { "AAI-1": "2026-05-01" });
+    expect(html).toContain('class="rh-join"');
+    expect(text).toContain(`Joined VBF · ${fmtDate("2026-05-01")}`);
+    const notSquad = renderArcher(archer({ rating_history: history }), {}, "", undefined, { "AAI-1": "2026-05-01" });
+    expect(notSquad.html).not.toContain('class="rh-join"');
+  });
+
+  it("says when they joined before the history begins", () => {
+    const { html, text } = renderArcher(archer({ rating_history: history }, { vbf: true }), {}, "", undefined, { "AAI-1": "2020-01-15" });
+    expect(html).not.toContain('class="rh-join"');
+    expect(text).toContain(`Joined VBF on ${fmtDate("2020-01-15")}, before this history begins.`);
+  });
+
   it("leaves the card out for documents published before the history existed", () => {
     const { text } = renderArcher(archer());
     expect(text).not.toContain("Rating over time");

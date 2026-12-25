@@ -38,10 +38,12 @@ function utc(iso: string): Date {
 
 /** The rating and its parts as they stood at each quarter end, with today's rating as the last point.
  *  `measure` picks the scale: benchmark points (with the Rating itself), or the 720 score behind each part. */
-export function RatingHistory({ history, measure = "points", worldLines = [], hidden = [] }: {
+export function RatingHistory({ history, measure = "points", worldLines = [], hidden = [], joined = null }: {
   history: RatingHistoryPoint[]; measure?: HistoryMeasure; worldLines?: WorldLine[];
   /** Line keys switched off in the legend: rating, peak, consistency, form. */
   hidden?: string[];
+  /** VBF squad members only: the day they joined VBF, marked on the timeline when it falls inside it. */
+  joined?: string | null;
 }) {
   const [active, setActive] = useState<number | null>(null);
   useEffect(() => { setActive(null); }, [history, measure]);
@@ -130,6 +132,20 @@ export function RatingHistory({ history, measure = "points", worldLines = [], hi
           </g>
         );
       })}
+      {(() => {
+        if (!joined) return null;
+        const t = utc(joined).getTime();
+        const [d0, d1] = x.domain().map((d) => d.getTime());
+        if (t < d0 || t > d1) return null;
+        const jx = x(new Date(t));
+        const left = jx > (M.l + W - M.r) / 2;
+        return (
+          <g className="rh-join" pointerEvents="none">
+            <line x1={jx} x2={jx} y1={M.t} y2={H - M.b} />
+            <text x={jx + (left ? -6 : 6)} y={H - M.b - 8} textAnchor={left ? "end" : "start"}>Joined VBF · {fmtDate(joined)}</text>
+          </g>
+        );
+      })()}
       {active !== null && active < history.length && (
         <line className="rh-cursor" x1={xs[active]} x2={xs[active]} y1={M.t} y2={H - M.b} />
       )}
