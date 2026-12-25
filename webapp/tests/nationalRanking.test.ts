@@ -136,21 +136,29 @@ describe("the pages", () => {
   };
 
   it("show the list of the edition in force on the date asked for", () => {
-    const { text } = page("?date=2025-03-15");
+    const { text } = page("?rule=full&date=2025-03-15");
     expect(text).toContain("Ranking of 3 Mar 2025, in force until 7 Apr 2025 · 3 archers");
     expect(text.indexOf("Bala Two")).toBeLessThan(text.indexOf("Asha One"));
   });
 
   it("show the current list with no date, how it moved, and no link for a name without an AAI id", () => {
-    const { html, text } = page("");
+    const { html, text } = page("?rule=full");
     expect(text).toContain("Ranking of 2 Jun 2025, the current one · 4 archers");
     expect(text.indexOf("Asha One")).toBeLessThan(text.indexOf("Bala Two"));
     expect(html).toContain('href="/archer/A"');
     expect(html).not.toContain('href="/archer/?9"');
   });
 
+  it("open on the AAI's own list, under the heading AAI Ranking", () => {
+    const { html, text } = page("");
+    expect(text).toContain("AAI Ranking");
+    expect(text).not.toContain("National ranking");
+    expect(html).toMatch(/aria-pressed="true"[^>]*>AAI Ranking</);
+    expect(html).toMatch(/aria-pressed="false"[^>]*>Last 24 months</);
+  });
+
   it("say so before the first edition", () => {
-    expect(page("?date=2025-01-15").text).toContain("No ranking yet on 15 Jan 2025: the first is 3 Feb 2025");
+    expect(page("?rule=full&date=2025-01-15").text).toContain("No ranking yet on 15 Jan 2025: the first is 3 Feb 2025");
   });
 
   it("give each squad member a chart with the day they joined and the move since", () => {
@@ -192,6 +200,6 @@ describe("the squad's event filter", () => {
 describe("the archer page", () => {
   it("leaves the card out until the ranking is published", () => {
     docs.ranking = undefined;
-    expect(renderArcher(archer()).text).not.toContain("National ranking over time");
+    expect(renderArcher(archer()).text).not.toContain("AAI Ranking over time");
   });
 });

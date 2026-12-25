@@ -39,9 +39,9 @@ export function NationalRanking() {
   const { data, error, loading } = useDoc<NationalRankingDoc>("page", "national-ranking");
   const [params, setParams] = useSearchParams();
   const [open, setOpen] = useState<string | null>(null);
-  if (loading) return <div className="loading">Loading the national ranking…</div>;
+  if (loading) return <div className="loading">Loading the AAI Ranking…</div>;
   if (error || !data) {
-    return <div className="problem">{error === "not_found" ? "The national ranking hasn't been published yet." : "The national ranking couldn't be loaded. Try again in a minute."}</div>;
+    return <div className="problem">{error === "not_found" ? "The AAI Ranking hasn't been published yet." : "The AAI Ranking couldn't be loaded. Try again in a minute."}</div>;
   }
 
   const set = (changes: Record<string, string | null>) => {
@@ -51,7 +51,8 @@ export function NationalRanking() {
   };
   const now = today();
   const category = RANK_CATEGORIES.find((c) => c.key === params.get("cat")) ?? RANK_CATEGORIES[0];
-  const scope: Scope = params.get("rule") === "aai" ? "aai" : "full";
+  // The AAI's own list is the default; "Last 24 months" applies the rule across the whole archive.
+  const scope: Scope = params.get("rule") === "full" ? "full" : "aai";
   const all = editions(data, now, scope);
   const asked = params.get("date");
   const day = asked && DAY.test(asked) && asked <= now ? asked : now;
@@ -69,7 +70,7 @@ export function NationalRanking() {
   return (
     <>
       <section className="board-head">
-        <h1>National ranking</h1>
+        <h1>AAI Ranking</h1>
         <p>
           The Indian Archery ranking rule applied to every month since September 2024: the best four results of the last two
           years, all age levels together. Pick a date to see the list as it stood that day.
@@ -91,8 +92,8 @@ export function NationalRanking() {
         <span className="sf-sep" aria-hidden="true" />
         <label id="nr-rule">Counting</label>
         <div className="switch nr-inline" role="group" aria-labelledby="nr-rule">
-          <button type="button" className="pill" aria-pressed={scope === "full"} onClick={() => set({ rule: null })}>Last 24 months</button>
-          <button type="button" className="pill" aria-pressed={scope === "aai"} onClick={() => set({ rule: "aai" })}>2026-27 season, as the AAI lists it</button>
+          <button type="button" className="pill" aria-pressed={scope === "aai"} onClick={() => set({ rule: null })}>AAI Ranking</button>
+          <button type="button" className="pill" aria-pressed={scope === "full"} onClick={() => set({ rule: "full" })}>Last 24 months</button>
         </div>
       </div>
       <section className="row1">
@@ -110,7 +111,7 @@ export function NationalRanking() {
           </div>
           {shown.length === 0 ? <p className="empty">Nobody on this list matches.</p> : (
             <div className="table-wrap">
-              <table className="nr-table" aria-label={`${category.label} national ranking`}>
+              <table className="nr-table" aria-label={`${category.label} AAI Ranking`}>
                 <thead><tr><th className="n">Rank</th><th className="n">Change</th><th>Archer</th><th className="n">Points</th><th>Best four results</th></tr></thead>
                 <tbody>
                   {shown.map((r) => {
