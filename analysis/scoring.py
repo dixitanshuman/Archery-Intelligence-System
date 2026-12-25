@@ -91,6 +91,8 @@ __all__ = [
     "PerformanceMetrics",
     "score_to_points",
     "compute_metrics",
+    "ScoreSelection",
+    "select_scores",
     "RECENT_YEARS",
     "MEASURES",
     "RatingModel",
@@ -462,6 +464,61 @@ def compute_metrics(
         competition_count=len(scores_newest_first),
         model=model,
     )
+
+
+@dataclass(frozen=True, slots=True)
+class ScoreSelection:
+    """Which of an athlete's scores each measure was computed from.
+
+    Each set holds positions in the newest-first list that was given to
+    :func:`select_scores`, so a page can show the scores behind a rating and mark
+    the ones that fed Peak, Consistency and Form. An empty set means the measure
+    could not be computed (too few scores for Consistency, none in Form's window).
+    """
+
+    peak: frozenset[int]
+    consistency: frozenset[int]
+    form: frozenset[int]
+
+
+def select_scores(
+    scores_newest_first: Sequence[float],
+    *,
+    days_newest_first: Sequence[date] | None = None,
+    category: str | None = None,
+    today: date | None = None,
+    model: RatingModel | None = None,
+) -> ScoreSelection:
+    """The scores :func:`compute_metrics` averages for each measure, by position.
+
+    Follows the same rules, with the same inputs: Peak the best N, Consistency what
+    survives the trim, Form the best (or latest) N inside its window. Where two
+    scores are level, the newer one is taken first, which leaves every mean exactly
+    as compute_metrics has it.
+    """
+    model = model or current_model()
+    n = len(scores_newest_first)
+    if not n:
+        return ScoreSelection(frozenset(), frozenset(), frozenset())
+    if days_newest_first is not None and len(days_newest_first) != n:
+        raise ValueError(f"{n} scores but {len(days_newest_first)} competition days")
+    best_first = sorted(range(n), key=lambda i: (-scores_newest_first[i], i))
+    peak = frozenset(best_first[: model.peak_for(category)])
+
+    cut = int(n * model.trim_fraction)
+    kept = sorted(range(n), key=lambda i: (scores_newest_first[i], i))[cut : n - cut]
+    consistency = frozenset(kept) if len(kept) >= model.min_kept_for(category) else frozenset()
+
+    if model.form_window_days is None or days_newest_first is None or today is None:
+        window = list(range(n))
+    else:
+        cutoff = today - timedelta(days=model.form_window_days)
+        window = [i for i in range(n) if days_newest_first[i] >= cutoff]
+    form_n = model.form_for(category)
+    if model.form_selects == "best":
+        window = sorted(window, key=lambda i: (-scores_newest_first[i], i))
+    form = frozenset(window[:form_n])
+    return ScoreSelection(peak, consistency, form)
 
 
 def resolve_tail(

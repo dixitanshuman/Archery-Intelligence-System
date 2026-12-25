@@ -118,3 +118,24 @@ def leaderboard_index(boards: list[tuple[str, str, dict]],
          "ranked": len(by_key[key]["all"]["ranked"]), "provisional": len(by_key[key]["all"]["provisional"])}
         for key in categories if "all" in by_key.get(key, {})
     ]}
+
+
+def workings_key(category: str) -> str:
+    """The key of a category's workings document, beside its boards under the same kind."""
+    return f"workings-{category}"
+
+
+def build_workings(boards: list[tuple[str, str, dict]],
+                   workings: dict[tuple[str, str], list[dict]]) -> list[tuple[str, dict]]:
+    """(key, document) per category: the scores behind each rating on its whole-field board.
+
+    Kept out of the boards themselves, which are read on every visit, so the scores are
+    fetched only when someone opens the workings view."""
+    out = []
+    for key, value, board in boards:
+        if value != "all":
+            continue
+        archers = {r["id"]: workings[(r["id"], key)]
+                   for r in (*board["ranked"], *board["provisional"]) if (r["id"], key) in workings}
+        out.append((workings_key(key), {"category": key, "label": board["label"], "archers": archers}))
+    return out

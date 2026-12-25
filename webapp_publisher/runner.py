@@ -24,7 +24,7 @@ from webapp_publisher.documents.champions import load_arrow_benchmarks, load_cha
 from webapp_publisher.documents.competition import build_competitions, load_competitions, load_weather
 from webapp_publisher.documents.home import build_home, load_latest
 from webapp_publisher.documents.leaderboard import (active_filters, build_leaderboards,
-                                                     leaderboard_index)
+                                                     build_workings, leaderboard_index)
 from webapp_publisher.documents.medal_race import build_races, load_medals
 from webapp_publisher.documents.lineup import build_lineup
 from webapp_publisher.documents.method import build_method
@@ -35,7 +35,7 @@ from webapp_publisher.documents.talent import build_talent
 from webapp_publisher.documents.watchlist import build_watchlist
 from webapp_publisher.facts import load_facts
 from webapp_publisher import history as rating_history, movement
-from webapp_publisher.rating import ratings_from_pipeline, run_pipeline
+from webapp_publisher.rating import ratings_from_pipeline, run_pipeline, workings_from_pipeline
 from webapp_publisher.standing import build_standings
 
 SITE_LIMIT_BYTES = 512 * 1024 * 1024
@@ -125,6 +125,7 @@ def build_documents(today: date, since: str | None = None,
     people = load_people(facts.archers())
     output = run_pipeline(today)
     ratings = ratings_from_pipeline(output)
+    workings = workings_from_pipeline(output)
     # The movement (+/-/=) since the latest competition, or the one named by --since.
     reference = movement.reference_competition(output, since)
     moved = 0
@@ -166,6 +167,7 @@ def build_documents(today: date, since: str | None = None,
         board["movement_since"] = since_doc
     documents.extend(Document("leaderboard", key, value, board) for key, value, board in boards)
     documents.append(Document("leaderboard", "index", "all", leaderboard_index(boards)))
+    documents.extend(Document("leaderboard", key, "all", doc) for key, doc in build_workings(boards, workings))
     latest, podium_rows = load_latest()
     documents.append(Document("page", "home", "all", build_home(latest, podium_rows, boards, ratings, vbf)))
     unrecorded = load_people(vbf - set(people))

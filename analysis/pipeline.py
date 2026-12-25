@@ -32,12 +32,26 @@ from analysis.scoring import (
     PerformanceMetrics,
     compute_metrics,
     score_to_points,
+    select_scores,
 )
 from utils.logger import get_logger
 
 logger = get_logger(__name__)
 
-__all__ = ["AthleteRow", "PipelineOutput", "PerformancePipeline"]
+__all__ = ["AthleteRow", "CountedScore", "PipelineOutput", "PerformancePipeline"]
+
+
+@dataclass(frozen=True, slots=True)
+class CountedScore:
+    """One score in an athlete's rating window, and the measures it fed."""
+
+    competition: str
+    day: date
+    level: str
+    score: float
+    peak: bool
+    consistency: bool
+    form: bool
 
 
 @dataclass(slots=True)
@@ -59,6 +73,8 @@ class AthleteRow:
     scores_by_competition: dict[Any, float]
     #: How category and profile were arrived at, for the report sheet.
     notes: tuple[str, ...] = ()
+    #: Every score the rating was computed over, newest first, with the measures it fed.
+    counted: tuple[CountedScore, ...] = ()
 
 
 @dataclass(slots=True)
@@ -274,6 +290,32 @@ class PerformancePipeline:
             benchmark_label=label,
             scores_by_competition={s.competition: s.score for s in ordered},
             notes=tuple(notes),
+            counted=self._counted(ordered, category, output),
+        )
+
+    def _counted(
+        self, ordered: Sequence[AthleteScore], category: str | None, output: PipelineOutput
+    ) -> tuple[CountedScore, ...]:
+        """The scores behind the metrics, each marked with the measures that used it."""
+        picked = select_scores(
+            [s.score for s in ordered],
+            days_newest_first=[s.competition.day for s in ordered],
+            category=category,
+            today=self._today,
+        )
+        known = output.merge.competitions if output.merge else {}
+        return tuple(
+            CountedScore(
+                competition=(known[s.competition].display_name if s.competition in known
+                             else s.competition.name),
+                day=s.competition.day,
+                level=s.competition.level,
+                score=s.score,
+                peak=i in picked.peak,
+                consistency=i in picked.consistency,
+                form=i in picked.form,
+            )
+            for i, s in enumerate(ordered)
         )
 
     def _benchmark_rows(self, label: str | None) -> dict[str, BenchmarkRow] | None:
