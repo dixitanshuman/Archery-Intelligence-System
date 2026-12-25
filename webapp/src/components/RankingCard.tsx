@@ -23,8 +23,8 @@ export function RankingCard({ id, name, category, measure, onMeasure }: {
   return (
     <section className="row1">
       <div className="card">
-        <h3>National ranking over time<Info id="national-ranking" /></h3>
-        <div className="switch" role="group" aria-label="National ranking scale">
+        <h3>AAI Ranking over time<Info id="national-ranking" /></h3>
+        <div className="switch" role="group" aria-label="AAI Ranking scale">
           {([["rank", "Rank"], ["points", "Points"]] as const).map(([key, text]) => (
             <button key={key} type="button" className="pill" aria-pressed={measure === key} onClick={() => onMeasure(key)}>{text}</button>
           ))}

@@ -105,7 +105,7 @@ export function Squad() {
       {data.members.length > 0 && (
         <section className="row1">
           <div className="card">
-            <h3>National ranking since joining VBF<Info id="national-ranking" /></h3>
+            <h3>AAI Ranking since joining VBF<Info id="national-ranking" /></h3>
             <p className="sub">Each member's place in the Indian Archery ranking, month by month, first place at the top · all age levels together</p>
             <SquadRanking members={data.members} />
           </div>

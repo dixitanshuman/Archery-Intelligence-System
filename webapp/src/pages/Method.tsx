@@ -455,7 +455,7 @@ export function Method() {
               1; with neither it is the board's own rank. The competition filter loads a different board, with its own ranks.
             </p>
           </Section>
-          <Section id="national-ranking" target={target} where="National ranking, the archer page's National ranking over time chart and the Squad page">
+          <Section id="national-ranking" target={target} where="AAI Ranking, the archer page's AAI Ranking over time chart and the Squad page">
             <p>
               The Archery Association of India's own rule (indianarchery.org/rules, point 3), applied to the results in this archive
               for the first Monday of every month. For each competition an archer earns the base points of its group, times a share for
@@ -475,8 +475,8 @@ export function Method() {
               <li>All age levels go into one list for each bow and gender, and one archer can score at two levels of the same event.</li>
             </ul>
             <p>
-              <b>Why it differs from the AAI's website.</b> The list the AAI publishes counts only events from July 2026 on. "2026-27 season,
-              as the AAI lists it" on the National ranking page counts the same events. It still differs where the AAI lists one archer twice
+              <b>Why it differs from the AAI's website.</b> The list the AAI publishes counts only events from July 2026 on. "AAI Ranking",
+              the default view on the AAI Ranking page, counts the same events; "Last 24 months" applies the rule across the whole archive. It still differs where the AAI lists one archer twice
               with their points split; here they appear once with all of them.
             </p>
             <p>

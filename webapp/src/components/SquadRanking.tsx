@@ -59,14 +59,14 @@ export function SquadRanking({ members }: { members: Pick<SquadMember, "id" | "n
 
   return (
     <>
-      <div className="switch" role="group" aria-label="National ranking event">
+      <div className="switch" role="group" aria-label="AAI Ranking event">
         {groups.map((g) => (
           <button key={g.key} type="button" className="pill" aria-pressed={chosen === g.key} title={g.label}
             onClick={() => choose(g.key)}>{g.key}<span className="vh"> {g.label}</span> · {g.n}</button>
         ))}
         {groups.length > 1 && <button type="button" className="pill" aria-pressed={chosen === "ALL"} onClick={() => choose("all")}>All · {members.length}</button>}
       </div>
-      <div className="switch" role="group" aria-label="National ranking view">
+      <div className="switch" role="group" aria-label="AAI Ranking view">
         <button type="button" className="pill" aria-pressed={!table} onClick={() => setTable(false)}>Charts</button>
         <button type="button" className="pill" aria-pressed={table} onClick={() => setTable(true)}>Table</button>
       </div>
@@ -79,7 +79,7 @@ export function SquadRanking({ members }: { members: Pick<SquadMember, "id" | "n
       )}
       {table ? (
         <div className="table-wrap">
-          <table aria-label="National ranking since joining VBF">
+          <table aria-label="AAI Ranking since joining VBF">
             <thead><tr><th>Archer</th><th>Event</th><th>Joined VBF</th><th className="n">On joining</th><th className="n">Best since</th><th className="n">Now</th><th className="n">Change</th></tr></thead>
             <tbody>
               {on.map((l) => (
