@@ -78,6 +78,26 @@ describe("the scores behind one rating", () => {
     expect(html).toContain("not counted");
   });
 
+  it("shows only the scores a measure used once its card is picked, and says how to see them all", () => {
+    const scores = [...SCORES, s("Asia Cup", 660, { consistency: true })];
+    const html = renderToStaticMarkup(createElement(ScoreList, { scores, row: row(), initial: "peak" }));
+    const body = html.match(/<tbody>[\s\S]*<\/tbody>/)?.[0] ?? "";
+    expect(body).toContain("Nationals");
+    expect(body).toContain("Trials");
+    expect(body).not.toContain("State meet");
+    expect(body).not.toContain("Asia Cup");
+    expect(html).toContain('aria-pressed="true"');
+    expect(html).toContain("Showing only the 2 scores Peak was computed from.");
+    expect(html).toContain("Show all 4 scores");
+  });
+
+  it("shows every score until a card is picked", () => {
+    const html = renderToStaticMarkup(createElement(ScoreList, { scores: SCORES, row: row() }));
+    expect(html).toContain("State meet");
+    expect(html).not.toContain("Showing only");
+    expect(html).not.toContain('aria-pressed="true"');
+  });
+
   it("says so when no scores were published", () => {
     const html = renderToStaticMarkup(createElement(ScoreList, { scores: undefined, row: row() }));
     expect(html).toContain("No scores were published");
