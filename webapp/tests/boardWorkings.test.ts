@@ -60,8 +60,8 @@ describe("the leaderboard's rating workings view", () => {
     expect(head.slice(0, 7)).toEqual(["Rank", "Archer", "Overall", "Peak", "Consistency", "Form", "Rated rounds"]);
     expect(table).not.toContain("Win %");
     expect(table).not.toContain("Medals");
-    expect(table).toContain("<b>81</b>");
-    expect(table).toMatch(/<b>89<\/b><span class="wk-score">671<\/span>/);
+    expect(table).toContain('aria-label="Overall 81"');
+    expect(table).toMatch(/<b class="wk-pts">89<\/b><span class="wk-bar"[^>]*><i style="width:88.7%"><\/i><\/span><span class="wk-score">671<\/span>/);
     expect(table).toContain("Show scores");
   });
 });
@@ -73,7 +73,9 @@ describe("the scores behind one rating", () => {
     expect(html).toContain("2 Nov 2026");
     expect((html.match(/counted in Peak/g) ?? []).length).toBe(2);
     expect(html).toContain('class="wk-unused"');
-    expect(html).toContain("671<span class=\"wk-n\"> of 2</span>");
+    // Each measure's summary: the mean of the marked scores, how many there were, and the points they earned.
+    expect(html).toMatch(/Peak<\/span><span class="wk-sum-v">671<\/span><span class="wk-sum-d">mean of <span class="wk-n">2<\/span> of 3 scores · <b>89<\/b> pts/);
+    expect(html).toContain("not counted");
   });
 
   it("says so when no scores were published", () => {

@@ -4,13 +4,16 @@ import { VbfMark } from "./VbfMark";
 import { DASH, fmtDate, fmtScore, fmtWhole } from "../lib/format";
 import type { CountedScore, LeaderRow } from "../types";
 
-/** The three measures, in the order the board shows them. */
+/** The three measures, in the order the board shows them, with the rule each is computed by. */
 export const MEASURES = [
-  { key: "peak", label: "Peak", rule: "the mean of their best rounds" },
-  { key: "consistency", label: "Consistency", rule: "the mean once the highest and lowest rounds are trimmed" },
-  { key: "form", label: "Form", rule: "the mean of their best rounds in the last 12 months" },
+  { key: "peak", label: "Peak", short: "Peak", rule: "the mean of their best rounds" },
+  { key: "consistency", label: "Consistency", short: "Cons.", rule: "the mean once the highest and lowest rounds are trimmed" },
+  { key: "form", label: "Form", short: "Form", rule: "the mean of their best rounds in the last 12 months" },
 ] as const;
 type Measure = (typeof MEASURES)[number]["key"];
+
+const pointsOf = (r: LeaderRow, m: Measure) => r[m];
+const scoreOf = (r: LeaderRow, m: Measure) => r[`${m}_score`];
 
 /** How many scores fed a measure, and their mean: the number a reader can check against the board. */
 export function used(scores: CountedScore[], measure: Measure): { n: number; mean: number | null } {
@@ -18,54 +21,90 @@ export function used(scores: CountedScore[], measure: Measure): { n: number; mea
   return { n: picked.length, mean: picked.length ? picked.reduce((a, b) => a + b, 0) / picked.length : null };
 }
 
-function Part({ points, score }: { points: number | null; score: number | null }) {
+/** A share of 100 for a bar or ring, kept inside 0-100 so a stray number never draws past its track. */
+const pct = (v: number | null) => (v === null ? 0 : Math.max(0, Math.min(100, v)));
+
+/** The overall rating inside a thin ring that fills to it, out of 100. */
+function Ring({ value }: { value: number | null }) {
+  const r = 17, c = 2 * Math.PI * r;
   return (
-    <span className="wk-part">
-      <b>{fmtWhole(points)}</b>
+    <span className="wk-ring" aria-label={`Overall ${fmtWhole(value)}`}>
+      <svg viewBox="0 0 40 40" aria-hidden="true">
+        <circle className="wk-ring-track" cx="20" cy="20" r={r} />
+        <circle className="wk-ring-fill" cx="20" cy="20" r={r} strokeDasharray={`${(pct(value) / 100) * c} ${c}`} transform="rotate(-90 20 20)" />
+      </svg>
+      <b>{fmtWhole(value)}</b>
+    </span>
+  );
+}
+
+/** One measure on the board: its points, a bar of them out of 100, and the score that earned them. */
+function Part({ measure, points, score }: { measure: Measure; points: number | null; score: number | null }) {
+  return (
+    <span className={`wk-part wk-${measure}`}>
+      <b className="wk-pts">{fmtWhole(points)}</b>
+      <span className="wk-bar" aria-hidden="true"><i style={{ width: `${pct(points)}%` }} /></span>
       <span className="wk-score">{fmtScore(score)}</span>
     </span>
   );
 }
 
-/** The scores behind one archer's rating, newest first, each marked with the measures it fed. */
+/** The scores behind one archer's rating: a summary of each measure, then every score newest first,
+ *  each with a bar placing it among their own scores and a chip for every measure it fed. */
 export function ScoreList({ scores, row }: { scores: CountedScore[] | undefined; row: LeaderRow }) {
   if (!scores || scores.length === 0) return <p className="empty">No scores were published for this archer.</p>;
+  const values = scores.flatMap((s) => (s.score === null ? [] : [s.score]));
+  const hi = Math.max(...values), lo = Math.min(...values);
+  // The bars start a little below the lowest score, so the lowest still shows as a sliver and not as nothing.
+  const floor = lo - Math.max(4, (hi - lo) * 0.25);
+  const width = (s: number | null) => (s === null || hi === floor ? 0 : ((s - floor) / (hi - floor)) * 100);
   return (
-    <table className="wk-scores" aria-label={`Scores behind ${row.name}'s rating`}>
-      <thead>
-        <tr>
-          <th className="dt">Date</th><th className="nm">Competition</th><th className="n">Score</th>
-          {MEASURES.map((m) => <th key={m.key} className="n mk">{m.label}</th>)}
-        </tr>
-      </thead>
-      <tbody>
-        {scores.map((s, i) => (
-          <tr key={i} className={s.peak || s.consistency || s.form ? "" : "wk-unused"}>
-            <td className="dt">{fmtDate(s.day)}</td>
-            <td className="nm">{s.competition}<span className="wk-level">{s.level}</span></td>
-            <td className="n">{fmtScore(s.score)}</td>
-            {MEASURES.map((m) => (
-              <td key={m.key} className="n mk">
-                {s[m.key] ? <span className={`wk-dot wk-${m.key}`} aria-label={`counted in ${m.label}`}>●</span> : <span className="vh">not counted</span>}
-              </td>
-            ))}
+    <div className="wk-panel">
+      <div className="wk-sum">
+        {MEASURES.map((m) => {
+          const u = used(scores, m.key);
+          return (
+            <div key={m.key} className={`wk-sum-card wk-${m.key}`} title={`${m.label}: ${m.rule}`}>
+              <span className="wk-sum-l">{m.label}</span>
+              <span className="wk-sum-v">{u.mean === null ? DASH : fmtScore(Math.round(u.mean * 10) / 10)}</span>
+              <span className="wk-sum-d">
+                {u.mean === null ? "not enough scores" : <>mean of <span className="wk-n">{u.n}</span> of {scores.length} scores</>}
+                {pointsOf(row, m.key) !== null && <> · <b>{fmtWhole(pointsOf(row, m.key))}</b> pts</>}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+      <table className="wk-scores" aria-label={`Scores behind ${row.name}'s rating`}>
+        <thead>
+          <tr>
+            <th className="dt">Date</th><th className="nm">Competition</th><th className="sc">Score</th><th className="mk">Counted in</th>
           </tr>
-        ))}
-      </tbody>
-      <tfoot>
-        <tr>
-          <td colSpan={3} className="nm">Mean of the marked scores</td>
-          {MEASURES.map((m) => {
-            const u = used(scores, m.key);
+        </thead>
+        <tbody>
+          {scores.map((s, i) => {
+            const counted = s.peak || s.consistency || s.form;
             return (
-              <td key={m.key} className="n mk" title={`${m.label}: ${m.rule}`}>
-                {u.mean === null ? DASH : <>{fmtScore(Math.round(u.mean * 10) / 10)}<span className="wk-n"> of {u.n}</span></>}
-              </td>
+              <tr key={i} className={counted ? "" : "wk-unused"}>
+                <td className="dt">{fmtDate(s.day)}</td>
+                <td className="nm">{s.competition}<span className="wk-level">{s.level}</span></td>
+                <td className="sc">
+                  <span className="wk-sc">
+                    <span className="wk-sbar" aria-hidden="true"><i style={{ width: `${width(s.score)}%` }} /></span>
+                    <span className="wk-sv">{fmtScore(s.score)}</span>
+                  </span>
+                </td>
+                <td className="mk">
+                  {counted ? MEASURES.map((m) => s[m.key] && (
+                    <span key={m.key} className={`wk-chip wk-${m.key}`} aria-label={`counted in ${m.label}`}>{m.short}</span>
+                  )) : <span className="wk-none">not counted</span>}
+                </td>
+              </tr>
             );
           })}
-        </tr>
-      </tfoot>
-    </table>
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -83,14 +122,20 @@ export function BoardWorkings({ rows, scores, cat, label }: {
   const allOpen = rows.every((r) => open.has(r.id));
   return (
     <div className="table-wrap">
-      <button type="button" className="lg-toggle wk-all" onClick={() => setOpen(allOpen ? new Set() : new Set(rows.map((r) => r.id)))}>
-        {allOpen ? "Hide every archer's scores" : "Show every archer's scores"}
-      </button>
+      <div className="wk-tools">
+        <span className="wk-legend">
+          {MEASURES.map((m) => <span key={m.key} className={`wk-key wk-${m.key}`}>{m.label}</span>)}
+          <span className="wk-key-note">points out of 100, and the score that earned them</span>
+        </span>
+        <button type="button" className="wk-all" onClick={() => setOpen(allOpen ? new Set() : new Set(rows.map((r) => r.id)))}>
+          {allOpen ? "Hide every archer's scores" : "Show every archer's scores"}
+        </button>
+      </div>
       <table className="board wk" aria-label={label}>
         <thead>
           <tr>
             <th className="n">Rank</th><th className="nm">Archer</th><th className="n">Overall</th>
-            {MEASURES.map((m) => <th key={m.key} className="n" title={`${m.label}: points, and below them the score that earned them, ${m.rule}`}>{m.label}</th>)}
+            {MEASURES.map((m) => <th key={m.key} className={`n wk-h wk-${m.key}`} title={`${m.label}: points, and below them the score that earned them, ${m.rule}`}>{m.label}</th>)}
             <th className="n">Rated rounds</th><th className="n"><span className="vh">Scores</span></th>
           </tr>
         </thead>
@@ -99,21 +144,21 @@ export function BoardWorkings({ rows, scores, cat, label }: {
             const isOpen = open.has(r.id);
             return (
               <Fragment key={r.id}>
-                <tr className={isOpen ? "wk-open" : ""}>
-                  <td className="n">{r.rank ?? DASH}</td>
+                <tr className={isOpen ? "wk-row wk-open" : "wk-row"}>
+                  <td className="n wk-rank">{r.rank ?? DASH}</td>
                   <td className="nm">
                     <Link to={`/archer/${r.id}?cat=${cat}`}>{r.name}</Link>
                     {r.vbf && <VbfMark />}
                     <div className="dt">{r.state ?? DASH}</div>
                   </td>
-                  <td className="n"><b>{fmtWhole(r.rating)}</b></td>
-                  <td className="n"><Part points={r.peak} score={r.peak_score} /></td>
-                  <td className="n"><Part points={r.consistency} score={r.consistency_score} /></td>
-                  <td className="n"><Part points={r.form} score={r.form_score} /></td>
+                  <td className="n"><Ring value={r.rating} /></td>
+                  {MEASURES.map((m) => (
+                    <td key={m.key} className="n"><Part measure={m.key} points={pointsOf(r, m.key)} score={scoreOf(r, m.key)} /></td>
+                  ))}
                   <td className="n">{r.competitions}</td>
                   <td className="n">
-                    <button type="button" className="lg-toggle" aria-expanded={isOpen} onClick={() => toggle(r.id)}>
-                      {isOpen ? "Hide scores" : "Show scores"}
+                    <button type="button" className="wk-open-btn" aria-expanded={isOpen} onClick={() => toggle(r.id)}>
+                      {isOpen ? "Hide scores" : "Show scores"}<span className="wk-chev" aria-hidden="true" />
                     </button>
                   </td>
                 </tr>

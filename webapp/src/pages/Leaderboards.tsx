@@ -300,7 +300,7 @@ export function Leaderboards() {
                 )}
                 {workingsView ? (
                   <>
-                    <p className="sub wk-key">
+                    <p className="sub wk-intro">
                       Each part shows its points and, below them, the score that earned them. Open an archer to see every
                       score in their 2-year window and which ones Peak, Consistency and Form were computed from.
                       {workings.loading ? " Loading the scores…"
