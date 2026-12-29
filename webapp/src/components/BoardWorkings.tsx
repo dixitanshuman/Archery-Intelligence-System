@@ -51,7 +51,11 @@ function Part({ measure, points, score }: { measure: Measure; points: number | n
 
 /** The scores behind one archer's rating: a summary of each measure, then every score newest first,
  *  each with a bar placing it among their own scores and a chip for every measure it fed. */
-export function ScoreList({ scores, row }: { scores: CountedScore[] | undefined; row: LeaderRow }) {
+export function ScoreList({ scores, row, initial = null }: {
+  scores: CountedScore[] | undefined; row: LeaderRow; initial?: Measure | null;
+}) {
+  // A measure picked on its card narrows the list to the scores it was computed from; picked again, all return.
+  const [focus, setFocus] = useState<Measure | null>(initial);
   if (!scores || scores.length === 0) return <p className="empty">No scores were published for this archer.</p>;
   const values = scores.flatMap((s) => (s.score === null ? [] : [s.score]));
   const hi = Math.max(...values), lo = Math.min(...values);
@@ -60,21 +64,29 @@ export function ScoreList({ scores, row }: { scores: CountedScore[] | undefined;
   const width = (s: number | null) => (s === null || hi === floor ? 0 : ((s - floor) / (hi - floor)) * 100);
   return (
     <div className="wk-panel">
-      <div className="wk-sum">
+      <div className={"wk-sum" + (focus ? " wk-focused" : "")}>
         {MEASURES.map((m) => {
           const u = used(scores, m.key);
           return (
-            <div key={m.key} className={`wk-sum-card wk-${m.key}`} title={`${m.label}: ${m.rule}`}>
+            <button key={m.key} type="button" className={`wk-sum-card wk-${m.key}`} aria-pressed={focus === m.key}
+              title={focus === m.key ? "Show every score again" : `Show only the scores ${m.label} used: ${m.rule}`}
+              onClick={() => setFocus(focus === m.key ? null : m.key)}>
               <span className="wk-sum-l">{m.label}</span>
               <span className="wk-sum-v">{u.mean === null ? DASH : fmtScore(Math.round(u.mean * 10) / 10)}</span>
               <span className="wk-sum-d">
                 {u.mean === null ? "not enough scores" : <>mean of <span className="wk-n">{u.n}</span> of {scores.length} scores</>}
                 {pointsOf(row, m.key) !== null && <> · <b>{fmtWhole(pointsOf(row, m.key))}</b> pts</>}
               </span>
-            </div>
+            </button>
           );
         })}
       </div>
+      {focus && (
+        <p className="wk-focus">
+          Showing only the {used(scores, focus).n} scores {MEASURES.find((m) => m.key === focus)?.label} was computed from.{" "}
+          <button type="button" className="wk-link" onClick={() => setFocus(null)}>Show all {scores.length} scores</button>
+        </p>
+      )}
       <table className="wk-scores" aria-label={`Scores behind ${row.name}'s rating`}>
         <thead>
           <tr>
@@ -82,7 +94,7 @@ export function ScoreList({ scores, row }: { scores: CountedScore[] | undefined;
           </tr>
         </thead>
         <tbody>
-          {scores.map((s, i) => {
+          {scores.filter((s) => !focus || s[focus]).map((s, i) => {
             const counted = s.peak || s.consistency || s.form;
             return (
               <tr key={i} className={counted ? "" : "wk-unused"}>
