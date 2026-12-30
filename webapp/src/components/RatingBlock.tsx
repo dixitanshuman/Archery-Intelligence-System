@@ -22,6 +22,8 @@ export interface LevelChoice {
   current: string | null; options: string[]; value: string | null; onChange: (level: string | null) => void;
   /** The distance the chosen level's scores come from, when not the card's own (a recurve sub-junior's 70 m). */
   from?: string | null;
+  /** The archer's own age level today, when it differs from the level the card rates them at (a sub-junior on 70 m). */
+  ageNow?: string | null;
 }
 
 /** A segmented switch on the right of the card's head: today's level, then each older level as a what-if. */
@@ -37,7 +39,7 @@ function LevelSelect({ levels }: { levels: LevelChoice }) {
             <button type="button" key={label} className={on ? "on" : ""} aria-pressed={on}
               title={value ? `What-if: rated as a ${value}` : "Their rating today"}
               onClick={() => levels.onChange(value)}>
-              {label}{value === null && <small>today</small>}
+              {label}{value === null && !(levels.ageNow && levels.ageNow !== levels.current) && <small>today</small>}
             </button>
           );
         })}
@@ -122,6 +124,11 @@ export function RatingBlock({ rating, ageCategory, since, levels }: {
       <div className={"ticks" + (showMoves ? " withmv" : "")}>{ANCHORS.map((a) => <span key={a.at} style={{ left: `${a.at}%` }}>{a.label}</span>)}</div>
       {showMoves && since && <div className="note mv-note">▲ ▼ = change {sinceText(since)}</div>}
       {since && rating.change === null && <div className="note mv-note">New rating {sinceText(since)}</div>}
+      {levels?.ageNow && levels.current && levels.ageNow !== levels.current && (
+        <div className="note age-note">
+          {levels.ageNow} today, rated as a {levels.current}: this distance has no {levels.ageNow} benchmark.
+        </div>
+      )}
       {projected && (
         <div className="note proj-note">
           A what-if, not their rating: {from ? `their ${from} scores` : "today's scores"} measured by the {levels?.value} rules and the {levels?.value} world benchmark.

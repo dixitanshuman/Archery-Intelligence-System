@@ -133,7 +133,7 @@ export function Archer() {
         </div>
         <RatingBlock rating={shownRating} ageCategory={data.age_category} since={asLevel ? null : data.movement_since}
           levels={projections.length ? {
-            current: benchLevel(category.rating?.benchmark) ?? data.age_category, options: projections.map((p) => p.level), value: asLevel?.level ?? null,
+            current: benchLevel(category.rating?.benchmark) ?? data.age_category, ageNow: data.age_category, options: projections.map((p) => p.level), value: asLevel?.level ?? null,
             from: asLevel?.distance ?? null,
             onChange: (level) => update({ as: level ? level.toLowerCase().replace(/\s+/g, "-") : null }),
           } : undefined} />
