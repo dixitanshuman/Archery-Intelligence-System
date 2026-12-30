@@ -14,7 +14,7 @@ describe("the archer page: Rating over time", () => {
   const history = [pt("2026-03-31", 60, 55, 52), pt("2026-06-30", 66, null, 61), pt("2026-12-17", 72, 68, 74)];
 
   it("draws one line each for Peak, Consistency and Form, with the world line marks", () => {
-    const { html, text } = renderArcher(archer({ rating_history: history }));
+    const { html, text } = renderArcher(archer({ rating_history: history }), {}, "?history=points");
     expect(text).toContain("Rating over time");
     expect(html).toContain('class="rh-peak"');
     expect(html).toContain('class="rh-consistency"');
@@ -25,9 +25,17 @@ describe("the archer page: Rating over time", () => {
   });
 
   it("draws the Rating itself as a line in the points view", () => {
-    const { html, text } = renderArcher(archer({ rating_history: history }));
+    const { html, text } = renderArcher(archer({ rating_history: history }), {}, "?history=points");
     expect(html).toContain('class="rh-rating"');
     expect(text).toContain("Rating & points");
+  });
+
+  it("opens on the Score view, with Score as the first button", () => {
+    const { html } = renderArcher(archer({ rating_history: history }));
+    expect(html).not.toContain('class="rh-rating"');
+    const group = html.match(/aria-label="Rating over time scale">([\s\S]*?)<\/div>/)?.[1] ?? "";
+    const buttons = [...group.matchAll(/<button[^>]*aria-pressed="(true|false)"[^>]*>([^<]*)</g)].map((m) => [m[2], m[1]]);
+    expect(buttons).toEqual([["Score", "true"], ["Rating &amp; points", "false"]]);
   });
 
   it("switches to the 720 score behind each part, against the world qualifying scores", () => {
@@ -49,13 +57,13 @@ describe("the archer page: Rating over time", () => {
   });
 
   it("runs the points scale to exactly 100", () => {
-    const { html } = renderArcher(archer({ rating_history: history }));
+    const { html } = renderArcher(archer({ rating_history: history }), {}, "?history=points");
     const ticks = [...html.matchAll(/<text class="ax"[^>]*text-anchor="end"[^>]*>([^<]*)</g)].map((m) => Number(m[1]));
     expect(Math.max(...ticks)).toBe(100);
   });
 
   it("names every quarter's three numbers for a screen reader, a missing one as a dash", () => {
-    const { html } = renderArcher(archer({ rating_history: history }));
+    const { html } = renderArcher(archer({ rating_history: history }), {}, "?history=points");
     expect(html).toContain(`aria-label="${fmtDate("2026-06-30")} (Junior): Rating 64, Peak 66, Consistency ${DASH}, Form 61"`);
   });
 

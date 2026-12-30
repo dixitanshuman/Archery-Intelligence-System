@@ -71,7 +71,7 @@ export function Archer() {
     : "rounds, not events";
   const chartParam = params.get("chart");
   const view = chartParam === "leader" || chartParam === "top8" || chartParam === "field" ? chartParam : "score";
-  const historyMeasure = params.get("history") === "score" ? "score" : "points";
+  const historyMeasure = params.get("history") === "points" ? "points" : "score";
   const joinedVbf = data.vbf ? joinedDoc.data?.joined?.[data.aai_id] ?? null : null;
   // Lines switched off on Rating over time, kept in the address so a shared link shows the same chart.
   const hiddenLines = (params.get("hide") ?? "").split(",").filter(Boolean);
@@ -243,9 +243,9 @@ export function Archer() {
             <div className="card">
               <h3>Rating over time<Info id="rating-history" /></h3>
               <div className="switch" role="group" aria-label="Rating over time scale">
-                {([["points", "Rating & points"], ["score", "Score"]] as const).map(([key, label]) => (
+                {([["score", "Score"], ["points", "Rating & points"]] as const).map(([key, label]) => (
                   <button key={key} type="button" className="pill" aria-pressed={historyMeasure === key}
-                    onClick={() => update({ history: key === "points" ? null : key })}>{label}</button>
+                    onClick={() => update({ history: key === "score" ? null : key })}>{label}</button>
                 ))}
               </div>
               <p className="sub">{historyMeasure === "points"
