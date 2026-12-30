@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from webapp_publisher.runner import Document, add_photos, guard
+import subprocess
+
+from webapp_publisher.runner import Document, add_photos, guard, tracked_photos
 
 GOOD = {"aai_id": "A", "name": "A", "categories": [{"key": "RM70", "rating": {"final_points": 1}}]}
 
@@ -72,3 +74,22 @@ def test_a_cut_out_is_preferred_to_a_plain_photo(tmp_path):
     docs = [{"aai_id": "AAI-1"}, {"aai_id": "AAI-2"}, {"aai_id": "AAI-3"}]
     assert add_photos(docs, tmp_path) == 2
     assert [d["photo"] for d in docs] == ["/photos/AAI-1.webp", "/photos/AAI-2.png", None]
+
+def test_a_photo_not_committed_to_git_is_not_linked(tmp_path):
+    for name in ("AAI-1.webp", "AAI-2.webp"):
+        (tmp_path / name).write_bytes(b"x")
+    docs = [{"aai_id": "AAI-1"}, {"aai_id": "AAI-2"}]
+    assert add_photos(docs, tmp_path, tracked={"AAI-1.webp"}) == 1
+    assert [d["photo"] for d in docs] == ["/photos/AAI-1.webp", None]
+
+
+def test_tracked_photos_lists_only_the_committed_files(tmp_path):
+    git = lambda *a: subprocess.run(["git", *a], cwd=tmp_path, check=True, capture_output=True)
+    git("init", "-q")
+    photos = tmp_path / "photos"
+    photos.mkdir()
+    (photos / "AAI-1.webp").write_bytes(b"x")
+    (photos / "AAI-2.webp").write_bytes(b"x")
+    git("add", "photos/AAI-1.webp")
+    assert tracked_photos(photos) == {"AAI-1.webp"}
+    assert tracked_photos(tmp_path / "not-a-dir") is None

@@ -6,6 +6,7 @@ Plan 2 adds `push` to the site project; until then a publish is local only.
 from __future__ import annotations
 
 import json
+import subprocess
 import time
 from collections import defaultdict
 from dataclasses import dataclass
@@ -51,11 +52,32 @@ PHOTOS_DIR = Path(__file__).resolve().parents[1] / "webapp" / "public" / "photos
 PHOTO_FORMATS = (".webp", ".png", ".jpg")
 
 
-def add_photos(archer_docs: list[dict], photos_dir: Path = PHOTOS_DIR) -> int:
-    """Point each archer document at its portrait when the file exists; None otherwise."""
+def tracked_photos(photos_dir: Path = PHOTOS_DIR) -> set[str] | None:
+    """The portrait file names committed to git, or None when git can't say.
+
+    The site is built from the repository, so a portrait that sits only on this
+    machine is never served: linking to it would show a broken image.
+    """
+    try:
+        out = subprocess.run(["git", "ls-files", "-z", "--", "."], cwd=photos_dir,
+                             capture_output=True, check=True, timeout=30).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return {Path(name).name for name in out.decode().split("\0") if name}
+
+
+def add_photos(archer_docs: list[dict], photos_dir: Path = PHOTOS_DIR,
+               tracked: set[str] | None = None) -> int:
+    """Point each archer document at its portrait when the file exists; None otherwise.
+
+    With ``tracked``, only those file names count: a portrait not committed to git
+    is not on the site.
+    """
     found: dict[str, str] = {}
     if photos_dir.is_dir():
         for p in photos_dir.iterdir():
+            if tracked is not None and p.name not in tracked:
+                continue
             ext = p.suffix.lower()
             if ext in PHOTO_FORMATS and (p.stem not in found or PHOTO_FORMATS.index(ext) < PHOTO_FORMATS.index(found[p.stem])):
                 found[p.stem] = ext
@@ -157,7 +179,7 @@ def build_documents(today: date, since: str | None = None,
                               histories=histories)
         for aai, person in sorted(people.items())
     ]
-    photos = add_photos(archer_docs)
+    photos = add_photos(archer_docs, tracked=tracked_photos())
     for d in archer_docs:
         d["movement_since"] = since_doc
     documents = [Document("archer", d["aai_id"], "all", d) for d in archer_docs]
