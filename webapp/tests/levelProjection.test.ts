@@ -15,8 +15,8 @@ describe("the rating card's age-level switch (forward only)", () => {
   it("offers the archer's own level and each older level, and shows today's rating by default", () => {
     const { html, text } = renderArcher(junior);
     expect(html).toContain('aria-label="Rate as age level"');
-    expect(text).toContain("Junior (today)");
-    expect(text).toContain("As a Senior");
+    expect(html).toMatch(/aria-pressed="true"[^>]*>Junior<small>today<\/small>/);
+    expect(html).toMatch(/aria-pressed="false"[^>]*>Senior</);
     expect(text).toContain("Rating · Final Points");
     expect(text).not.toContain("A what-if");
     expect(html).toMatch(/class="rv">72/);
@@ -28,6 +28,7 @@ describe("the rating card's age-level switch (forward only)", () => {
     expect(html).toMatch(/class="rv">58/);
     expect(text).toContain("A what-if, not their rating");
     expect(html).toContain('class="rating projected"');
+    expect(html).toMatch(/aria-pressed="true"[^>]*>Senior</);
   });
 
   it("has no switch when there is no older level (a senior, a 60 m archer, an older publish)", () => {

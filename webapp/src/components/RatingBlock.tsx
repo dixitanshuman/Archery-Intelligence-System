@@ -20,16 +20,25 @@ function Pill({ d, since, label }: { d: number | null | undefined; since?: Movem
 /** The age-level switch: the archer's own level, then each older level their distance has. */
 export interface LevelChoice { current: string | null; options: string[]; value: string | null; onChange: (level: string | null) => void }
 
+/** A segmented switch on the right of the card's head: today's level, then each older level as a what-if. */
 function LevelSelect({ levels }: { levels: LevelChoice }) {
+  const choices: [string | null, string][] = [[null, levels.current ?? "Today"], ...levels.options.map((o): [string, string] => [o, o])];
   return (
-    <label className="rlv">
-      <span>Rated as</span>
-      <select value={levels.value ?? ""} aria-label="Rate as age level"
-        onChange={(e) => levels.onChange(e.target.value || null)}>
-        <option value="">{levels.current ? `${levels.current} (today)` : "Today"}</option>
-        {levels.options.map((o) => <option key={o} value={o}>As a {o}</option>)}
-      </select>
-    </label>
+    <div className="rlv">
+      <span className="rlv-k">Rated as</span>
+      <div className="rlv-seg" role="group" aria-label="Rate as age level">
+        {choices.map(([value, label]) => {
+          const on = (levels.value ?? null) === value;
+          return (
+            <button type="button" key={label} className={on ? "on" : ""} aria-pressed={on}
+              title={value ? `What-if: rated as a ${value}` : "Their rating today"}
+              onClick={() => levels.onChange(value)}>
+              {label}{value === null && <small>today</small>}
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
@@ -57,8 +66,10 @@ export function RatingBlock({ rating, ageCategory, since, levels }: {
   const projected = Boolean(levels?.value);
   return (
     <div className={"rating" + (projected ? " projected" : "")}>
-      <div className="rl">{projected ? `As a ${levels?.value} · Final Points` : "Rating · Final Points"}{rating.provisional ? " · provisional" : ""}<Info id="rating" /></div>
-      {levels && levels.options.length > 0 && <LevelSelect levels={levels} />}
+      <div className="rhead">
+        <div className="rl">{projected ? `As a ${levels?.value} · Final Points` : "Rating · Final Points"}{rating.provisional ? " · provisional" : ""}<Info id="rating" /></div>
+        {levels && levels.options.length > 0 && <LevelSelect levels={levels} />}
+      </div>
       <div className="rv">{fmtWhole(rating.final_points)}
         {rating.change === null ? <NewMark since={since} /> : <Move d={rating.change?.final_points} since={since} label="Final Points" />}</div>
       <div className="rs">
