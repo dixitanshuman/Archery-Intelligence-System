@@ -963,6 +963,15 @@ class DatabaseLoader:
                     loaded += 1
                 else:
                     skipped += 1
+                    # A placing the database already holds for this archer. Said
+                    # out loud, because a silent skip is how a same-name archer's
+                    # placing went missing at the 41st Sub-Junior Nationals.
+                    self._report.issue(
+                        "warning", "final_rank_duplicate",
+                        f"{comp_name} - {bow} {gender} {level}: '{athlete_name}' "
+                        f"at {position} not loaded; this event already holds a "
+                        "placing for that archer.",
+                    )
         self._report.record("final ranks", read=read, loaded=loaded, skipped=skipped)
 
     # -- round robin --------------------------------------------------------
