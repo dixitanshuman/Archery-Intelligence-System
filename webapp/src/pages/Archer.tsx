@@ -90,6 +90,10 @@ export function Archer() {
   };
 
   // Forward only: the archer's scores rated as an older age level, picked in the rating card and kept in the address.
+  // The level the rating is actually measured at: a sub-junior on 70 m is benchmarked as a junior (70 m has no
+  // sub-junior row), so the switch's "today" button says Junior, not Sub Junior.
+  const benchLevel = (b: string | null | undefined) =>
+    !b ? null : b.includes("(U-18)") ? "Sub Junior" : b.includes("(U-21)") ? "Junior" : b.includes("21 or above") ? "Senior" : null;
   // Never across distances: a 60 m recurve card has no switch, even if an older publish carries one.
   const projections = (category.rating?.projections ?? []).filter((p) => !p.distance);
   const asLevel = projections.find((p) => p.level.toLowerCase().replace(/\s+/g, "-") === params.get("as")) ?? null;
@@ -129,7 +133,7 @@ export function Archer() {
         </div>
         <RatingBlock rating={shownRating} ageCategory={data.age_category} since={asLevel ? null : data.movement_since}
           levels={projections.length ? {
-            current: data.age_category, options: projections.map((p) => p.level), value: asLevel?.level ?? null,
+            current: benchLevel(category.rating?.benchmark) ?? data.age_category, options: projections.map((p) => p.level), value: asLevel?.level ?? null,
             from: asLevel?.distance ?? null,
             onChange: (level) => update({ as: level ? level.toLowerCase().replace(/\s+/g, "-") : null }),
           } : undefined} />
