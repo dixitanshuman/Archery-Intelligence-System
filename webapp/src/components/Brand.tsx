@@ -100,7 +100,8 @@ export function Wordmark({ height = 44 }: { height?: number }) {
 export function Brand() {
   return (
     <Link to="/" className="brand" aria-label={`${APP_TITLE}, home`}>
-      <BullsMark />
+      {/* The Vijayi Bharat logo leads the bar on every page (asked 2026-12-30), in place of the monogram. */}
+      <img className="brand-vbf" src="/brand/vbf-logo.jpg" width={40} height={40} alt="" />
       <Wordmark />
     </Link>
   );
