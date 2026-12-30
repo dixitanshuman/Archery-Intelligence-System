@@ -89,6 +89,14 @@ export function Archer() {
     setParams(next, { replace: true });
   };
 
+  // Forward only: the archer's scores rated as an older age level, picked in the rating card and kept in the address.
+  const projections = category.rating?.projections ?? [];
+  const asLevel = projections.find((p) => p.level.toLowerCase().replace(/\s+/g, "-") === params.get("as")) ?? null;
+  const shownRating = asLevel && category.rating
+    ? { ...category.rating, final_points: asLevel.final_points, peak: asLevel.peak, consistency: asLevel.consistency,
+        form: asLevel.form, coverage: asLevel.coverage, benchmark: asLevel.benchmark, change: undefined }
+    : category.rating;
+
   const words = data.name.split(" ");
   const last = words.pop() ?? data.name;
   const lead = words.join(" ");
@@ -116,14 +124,18 @@ export function Archer() {
           </div>
           </div>
         </div>
-        <RatingBlock rating={category.rating} ageCategory={data.age_category} since={data.movement_since} />
+        <RatingBlock rating={shownRating} ageCategory={data.age_category} since={asLevel ? null : data.movement_since}
+          levels={projections.length ? {
+            current: data.age_category, options: projections.map((p) => p.level), value: asLevel?.level ?? null,
+            onChange: (level) => update({ as: level ? level.toLowerCase().replace(/\s+/g, "-") : null }),
+          } : undefined} />
       </section>
 
       {data.categories.length > 1 && (
         <div className="tabs" role="group" aria-label="Categories">
           {data.categories.map((c) => (
             <button key={c.key} type="button" className="pill" aria-pressed={c.key === category.key}
-              onClick={() => update({ cat: c.key, filter: null })}>{c.label}</button>
+              onClick={() => update({ cat: c.key, filter: null, as: null })}>{c.label}</button>
           ))}
         </div>
       )}

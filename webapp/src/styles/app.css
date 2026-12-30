@@ -1179,3 +1179,11 @@ table.wk-scores tr.wk-unused td { opacity: .45; }
   table.wk-scores .dt { width: auto; }
   table.wk-scores .sc { width: auto; }
 }
+
+/* The rating card's age-level switch: the archer's level today, or forward to an older level as a what-if. */
+.rating .rlv { display: flex; align-items: center; gap: 8px; margin: 2px 0 6px; font-size: 11px; letter-spacing: .08em;
+  text-transform: uppercase; color: var(--ink2); }
+.rating .rlv select { font: inherit; font-size: 12.5px; letter-spacing: 0; text-transform: none; color: inherit;
+  background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; cursor: pointer; }
+.rating.projected .rv { color: var(--series); }
+.rating .proj-note { font-style: italic; }

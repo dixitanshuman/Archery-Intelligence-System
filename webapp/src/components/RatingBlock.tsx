@@ -17,8 +17,24 @@ function Pill({ d, since, label }: { d: number | null | undefined; since?: Movem
   return <span className="pill-slot"><Move d={d} since={since} label={label} /></span>;
 }
 
-export function RatingBlock({ rating, ageCategory, since }: {
-  rating: Rating | null; ageCategory: string | null; since?: MovementSince | null;
+/** The age-level switch: the archer's own level, then each older level their distance has. */
+export interface LevelChoice { current: string | null; options: string[]; value: string | null; onChange: (level: string | null) => void }
+
+function LevelSelect({ levels }: { levels: LevelChoice }) {
+  return (
+    <label className="rlv">
+      <span>Rated as</span>
+      <select value={levels.value ?? ""} aria-label="Rate as age level"
+        onChange={(e) => levels.onChange(e.target.value || null)}>
+        <option value="">{levels.current ? `${levels.current} (today)` : "Today"}</option>
+        {levels.options.map((o) => <option key={o} value={o}>As a {o}</option>)}
+      </select>
+    </label>
+  );
+}
+
+export function RatingBlock({ rating, ageCategory, since, levels }: {
+  rating: Rating | null; ageCategory: string | null; since?: MovementSince | null; levels?: LevelChoice;
 }) {
   // The Form window is the model's, so the note names it from the published constants (cached after the first read).
   const method = useDoc<MethodDoc>("page", "method");
@@ -38,9 +54,11 @@ export function RatingBlock({ rating, ageCategory, since }: {
     ["Peak", rating.peak, rating.change?.peak], ["Consistency", rating.consistency, rating.change?.consistency],
     ["Form", rating.form, rating.change?.form]];
   const showMoves = Boolean(since && rating.change);
+  const projected = Boolean(levels?.value);
   return (
-    <div className="rating">
-      <div className="rl">Rating · Final Points{rating.provisional ? " · provisional" : ""}<Info id="rating" /></div>
+    <div className={"rating" + (projected ? " projected" : "")}>
+      <div className="rl">{projected ? `As a ${levels?.value} · Final Points` : "Rating · Final Points"}{rating.provisional ? " · provisional" : ""}<Info id="rating" /></div>
+      {levels && levels.options.length > 0 && <LevelSelect levels={levels} />}
       <div className="rv">{fmtWhole(rating.final_points)}
         {rating.change === null ? <NewMark since={since} /> : <Move d={rating.change?.final_points} since={since} label="Final Points" />}</div>
       <div className="rs">
@@ -78,6 +96,11 @@ export function RatingBlock({ rating, ageCategory, since }: {
       <div className={"ticks" + (showMoves ? " withmv" : "")}>{ANCHORS.map((a) => <span key={a.at} style={{ left: `${a.at}%` }}>{a.label}</span>)}</div>
       {showMoves && since && <div className="note mv-note">▲ ▼ = change {sinceText(since)}</div>}
       {since && rating.change === null && <div className="note mv-note">New rating {sinceText(since)}</div>}
+      {projected && (
+        <div className="note proj-note">
+          A what-if, not their rating: today's scores measured by the {levels?.value} rules and the {levels?.value} world benchmark.
+        </div>
+      )}
       {rating.provisional && <div className="note">Provisional: fewer than 3 competitions.</div>}
       {coverageNote(rating, windowDays) && <div className="note">{coverageNote(rating, windowDays)}</div>}
     </div>

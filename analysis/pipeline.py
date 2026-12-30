@@ -75,6 +75,9 @@ class AthleteRow:
     notes: tuple[str, ...] = ()
     #: Every score the rating was computed over, newest first, with the measures it fed.
     counted: tuple[CountedScore, ...] = ()
+    #: The same scores rated as each older age category this distance has, youngest first:
+    #: what the athlete's rating would be today against that category's rules and benchmarks.
+    projections: tuple[tuple[str, PerformanceMetrics, str | None], ...] = ()
 
 
 @dataclass(slots=True)
@@ -291,7 +294,32 @@ class PerformancePipeline:
             scores_by_competition={s.competition: s.score for s in ordered},
             notes=tuple(notes),
             counted=self._counted(ordered, category, output),
+            projections=self._projections(ordered, bench_category, group, gender),
         )
+
+    def _projections(
+        self, ordered: Sequence[AthleteScore], bench_category: str | None,
+        group: DistanceGroup, gender: str,
+    ) -> tuple[tuple[str, PerformanceMetrics, str | None], ...]:
+        """The athlete's scores rated as every older category their distance has, forward only.
+
+        Each uses that category's own counts (how many scores Peak and Form take) and its own
+        benchmark rows, so a junior's "as a senior" rating is exactly what the senior rule would
+        give them today. Recurve's 60 m and 70 m are separate distances, so a 60 m archer has no
+        older category here; compound's 50 m runs from U-18 to senior.
+        """
+        if bench_category is None or not display_gender(gender):
+            return ()
+        supported = group.supported_categories
+        if bench_category not in supported:
+            return ()
+        out = []
+        for older in supported[supported.index(bench_category) + 1:]:
+            label = benchmark_label(group.event, gender, older)
+            rows = self._benchmark_rows(label)
+            out.append((older, _metrics_for(ordered, rows, category=older, today=self._today),
+                        label if rows else None))
+        return tuple(out)
 
     def _counted(
         self, ordered: Sequence[AthleteScore], category: str | None, output: PipelineOutput
