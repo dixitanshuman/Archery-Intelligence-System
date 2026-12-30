@@ -18,6 +18,15 @@ export interface Rating {
   benchmark: string | null;
   /** Absent in a publish from before movement existed; null when the latest competition made this rating new. */
   change?: RatingChange | null;
+  /** The same scores rated as each older age level this distance has, youngest first (forward only).
+   *  Absent in a publish from before projections existed; empty for a senior or a recurve 60 m archer. */
+  projections?: RatingProjection[];
+}
+/** What the rating would be today if the archer were rated as an older age level: its rules and its benchmarks. */
+export interface RatingProjection {
+  level: string; final_points: number | null;
+  peak: RatingPart; consistency: RatingPart; form: RatingPart;
+  coverage: number; benchmark: string | null;
 }
 export interface BestScore { score: number; day: string; competition: string }
 export interface Elimination {

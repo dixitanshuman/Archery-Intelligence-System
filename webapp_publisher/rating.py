@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from datetime import date
 
+from analysis.categories import SENIOR_CATEGORY, U18, U21
 from analysis.pipeline import PerformancePipeline, PipelineOutput
 from analysis.profiles import ProfileIndex
 from analysis.scoring import load_benchmark_rows
@@ -20,6 +21,9 @@ from analysis.sources import (CONFIRMED_ALIASES_FILE, EXCLUDED_NAMES_FILE, SOURC
 from config import Settings
 from rita_reporter.history import international_rows
 from webapp_publisher.categories import category_key
+
+#: The age levels as the site names them (the same names as the champions bands).
+LEVEL_LABELS = {U18: "Sub Junior", U21: "Junior", SENIOR_CATEGORY: "Senior"}
 
 #: Ranked on a leaderboard from this many competitions in the window.
 MIN_COMPETITIONS_RANKED = 3
@@ -70,8 +74,23 @@ def ratings_from_pipeline(output: PipelineOutput) -> dict[tuple[str, str], dict]
                 "competitions": m.competition_count,
                 "provisional": m.competition_count < MIN_COMPETITIONS_RANKED,
                 "benchmark": row.benchmark_label,
+                # Forward only: the same scores rated as each older age level this distance has.
+                "projections": [_projection(older, pm, label) for older, pm, label in row.projections],
             }
     return out
+
+
+def _projection(category: str, m, label: str | None) -> dict:
+    """One "what if they were rated as an older level today" rating, shaped like the rating itself."""
+    return {
+        "level": LEVEL_LABELS.get(category, category),
+        "final_points": _r(m.final_points),
+        "peak": {"score": _r(m.peak), "points": _r(m.peak_points)},
+        "consistency": {"score": _r(m.consistency), "points": _r(m.consistency_points)},
+        "form": {"score": _r(m.form), "points": _r(m.form_points)},
+        "coverage": round(m.coverage, 2),
+        "benchmark": label,
+    }
 
 
 def workings_from_pipeline(output: PipelineOutput) -> dict[tuple[str, str], list[dict]]:
