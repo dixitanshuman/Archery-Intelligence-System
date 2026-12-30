@@ -44,37 +44,11 @@ describe("the rating card's age-level switch (forward only)", () => {
   });
 });
 
-describe("a recurve sub-junior's 60 m card offers Junior and Senior from their 70 m scores", () => {
-  const SUB: Rating = {
-    ...RATING, benchmark: "Recurve Men(U-18)",
-    projections: [
-      { level: "Junior", final_points: 61.2, peak: part(650.0, 66.0), consistency: part(640.0, 58.0), form: part(645.0, 60.0),
-        coverage: 1, benchmark: "Recurve Men(U-21)", competitions: 4, distance: "70m" },
-      { level: "Senior", final_points: 48.9, peak: part(650.0, 52.0), consistency: part(640.0, 45.0), form: part(645.0, 49.0),
-        coverage: 1, benchmark: "Recurve Men(21 or above)", competitions: 4, distance: "70m" },
-    ],
-  };
-  const sub = archer({ rating: SUB }, { age_category: "Sub Junior", age: 16, date_of_birth: "2010-05-01" });
-
-  it("lists all three levels, today's first", () => {
-    const { html } = renderArcher(sub);
-    expect(html).toMatch(/aria-pressed="true"[^>]*>Sub Junior<small>today<\/small>/);
-    expect(html).toMatch(/aria-pressed="false"[^>]*>Junior</);
-    expect(html).toMatch(/aria-pressed="false"[^>]*>Senior</);
-  });
-
-  it("says the what-if is measured from their 70 m scores", () => {
-    const { html, text } = renderArcher(sub, {}, "?as=junior");
-    expect(html).toMatch(/class="rv">61/);
-    expect(text).toContain("their 70 m scores measured by the Junior rules");
-    expect(text).toContain("4 competitions");
-  });
-
-  it("keeps the switch and says why when they have no 70 m score", () => {
-    const none = archer({ rating: { ...SUB, projections: SUB.projections!.map((p) => ({ ...p, final_points: null, competitions: 0 })) } },
-      { age_category: "Sub Junior" });
-    const { html, text } = renderArcher(none, {}, "?as=senior");
-    expect(html).toContain('aria-label="Rate as age level"');
-    expect(text).toMatch(/No 70 m scores.* to rate them as a Senior/);
+describe("a recurve sub-junior's 60 m card has no switch", () => {
+  it("ignores cross-distance projections from an older publish", () => {
+    const SUB: Rating = { ...RATING, projections: [{ level: "Junior", final_points: 61.2, peak: part(650, 66),
+      consistency: part(640, 58), form: part(645, 60), coverage: 1, benchmark: "Recurve Men(U-21)", competitions: 4, distance: "70m" }] };
+    const { html } = renderArcher(archer({ rating: SUB }, { age_category: "Sub Junior" }));
+    expect(html).not.toContain("Rate as age level");
   });
 });
