@@ -94,7 +94,9 @@ export function Archer() {
   const asLevel = projections.find((p) => p.level.toLowerCase().replace(/\s+/g, "-") === params.get("as")) ?? null;
   const shownRating = asLevel && category.rating
     ? { ...category.rating, final_points: asLevel.final_points, peak: asLevel.peak, consistency: asLevel.consistency,
-        form: asLevel.form, coverage: asLevel.coverage, benchmark: asLevel.benchmark, change: undefined }
+        form: asLevel.form, coverage: asLevel.coverage, benchmark: asLevel.benchmark, change: undefined,
+        competitions: asLevel.competitions ?? category.rating.competitions,
+        provisional: asLevel.competitions !== undefined ? asLevel.competitions < 3 : category.rating.provisional }
     : category.rating;
 
   const words = data.name.split(" ");
@@ -127,6 +129,7 @@ export function Archer() {
         <RatingBlock rating={shownRating} ageCategory={data.age_category} since={asLevel ? null : data.movement_since}
           levels={projections.length ? {
             current: data.age_category, options: projections.map((p) => p.level), value: asLevel?.level ?? null,
+            from: asLevel?.distance ?? null,
             onChange: (level) => update({ as: level ? level.toLowerCase().replace(/\s+/g, "-") : null }),
           } : undefined} />
       </section>

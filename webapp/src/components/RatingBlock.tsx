@@ -18,7 +18,11 @@ function Pill({ d, since, label }: { d: number | null | undefined; since?: Movem
 }
 
 /** The age-level switch: the archer's own level, then each older level their distance has. */
-export interface LevelChoice { current: string | null; options: string[]; value: string | null; onChange: (level: string | null) => void }
+export interface LevelChoice {
+  current: string | null; options: string[]; value: string | null; onChange: (level: string | null) => void;
+  /** The distance the chosen level's scores come from, when not the card's own (a recurve sub-junior's 70 m). */
+  from?: string | null;
+}
 
 /** A segmented switch on the right of the card's head: today's level, then each older level as a what-if. */
 function LevelSelect({ levels }: { levels: LevelChoice }) {
@@ -50,12 +54,24 @@ export function RatingBlock({ rating, ageCategory, since, levels }: {
   const windowDays = formWindowOf(method.data?.constants);
   // The look-back is published too, so the card does not restate it; until the document loads the span is left unsaid.
   const years = method.data?.constants.rating_years;
+  const projected = Boolean(levels?.value);
+  const from = levels?.from ? levels.from.replace(/m$/, " m") : null;
+  const switcher = levels && levels.options.length > 0 ? <LevelSelect levels={levels} /> : null;
   if (!rating || rating.final_points === null) {
     return (
-      <div className="rating">
-        <div className="rl">Rating · Final Points<Info id="rating" /></div>
+      <div className={"rating" + (projected ? " projected" : "")}>
+        <div className="rhead">
+          <div className="rl">{projected ? `As a ${levels?.value} · Final Points` : "Rating · Final Points"}<Info id="rating" /></div>
+          {switcher}
+        </div>
         <div className="rv">{DASH}</div>
-        <div className="rs">{unratedReason(rating, ageCategory)}{rating && ageCategory === null && <Info id="ages" />}</div>
+        <div className="rs">
+          {projected
+            ? (from && !rating?.competitions
+              ? `No ${from} scores${years ? ` in the last ${years} year${years === 1 ? "" : "s"}` : ""} to rate them as a ${levels?.value}.`
+              : `Not enough scores to rate them as a ${levels?.value}.`)
+            : <>{unratedReason(rating, ageCategory)}{rating && ageCategory === null && <Info id="ages" />}</>}
+        </div>
       </div>
     );
   }
@@ -63,12 +79,11 @@ export function RatingBlock({ rating, ageCategory, since, levels }: {
     ["Peak", rating.peak, rating.change?.peak], ["Consistency", rating.consistency, rating.change?.consistency],
     ["Form", rating.form, rating.change?.form]];
   const showMoves = Boolean(since && rating.change);
-  const projected = Boolean(levels?.value);
   return (
     <div className={"rating" + (projected ? " projected" : "")}>
       <div className="rhead">
         <div className="rl">{projected ? `As a ${levels?.value} · Final Points` : "Rating · Final Points"}{rating.provisional ? " · provisional" : ""}<Info id="rating" /></div>
-        {levels && levels.options.length > 0 && <LevelSelect levels={levels} />}
+        {switcher}
       </div>
       <div className="rv">{fmtWhole(rating.final_points)}
         {rating.change === null ? <NewMark since={since} /> : <Move d={rating.change?.final_points} since={since} label="Final Points" />}</div>
@@ -109,7 +124,7 @@ export function RatingBlock({ rating, ageCategory, since, levels }: {
       {since && rating.change === null && <div className="note mv-note">New rating {sinceText(since)}</div>}
       {projected && (
         <div className="note proj-note">
-          A what-if, not their rating: today's scores measured by the {levels?.value} rules and the {levels?.value} world benchmark.
+          A what-if, not their rating: {from ? `their ${from} scores` : "today's scores"} measured by the {levels?.value} rules and the {levels?.value} world benchmark.
         </div>
       )}
       {rating.provisional && <div className="note">Provisional: fewer than 3 competitions.</div>}

@@ -75,14 +75,17 @@ def ratings_from_pipeline(output: PipelineOutput) -> dict[tuple[str, str], dict]
                 "provisional": m.competition_count < MIN_COMPETITIONS_RANKED,
                 "benchmark": row.benchmark_label,
                 # Forward only: the same scores rated as each older age level this distance has.
-                "projections": [_projection(older, pm, label) for older, pm, label in row.projections],
+                "projections": [_projection(older, pm, label, dist) for older, pm, label, dist in row.projections],
             }
     return out
 
 
-def _projection(category: str, m, label: str | None) -> dict:
-    """One "what if they were rated as an older level today" rating, shaped like the rating itself."""
-    return {
+def _projection(category: str, m, label: str | None, distance: str | None = None) -> dict:
+    """One "what if they were rated as an older level today" rating, shaped like the rating itself.
+
+    *distance* is set when the scores are from another distance than the card's own - a 60 m
+    recurve sub-junior rated as a junior from their 70 m scores - so the page can say so."""
+    doc = {
         "level": LEVEL_LABELS.get(category, category),
         "final_points": _r(m.final_points),
         "peak": {"score": _r(m.peak), "points": _r(m.peak_points)},
@@ -90,7 +93,11 @@ def _projection(category: str, m, label: str | None) -> dict:
         "form": {"score": _r(m.form), "points": _r(m.form_points)},
         "coverage": round(m.coverage, 2),
         "benchmark": label,
+        "competitions": m.competition_count,
     }
+    if distance:
+        doc["distance"] = distance
+    return doc
 
 
 def workings_from_pipeline(output: PipelineOutput) -> dict[tuple[str, str], list[dict]]:
