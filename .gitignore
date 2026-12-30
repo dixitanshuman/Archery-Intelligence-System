@@ -88,3 +88,4 @@ Videos/
 # tracked. The finished BullsAi marks belong to the webapp, which carries them
 # under "webapp logo/" in its own worktree.
 webapp logo.png
+reports/
