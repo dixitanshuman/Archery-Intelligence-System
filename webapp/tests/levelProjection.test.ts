@@ -52,3 +52,13 @@ describe("a recurve sub-junior's 60 m card has no switch", () => {
     expect(html).not.toContain("Rate as age level");
   });
 });
+
+describe("a sub-junior on 70 m is rated as a junior today", () => {
+  it("labels today's button Junior, then Senior", () => {
+    const sub70 = archer({ rating: RATING }, { age_category: "Sub Junior", age: 16 });
+    const { html } = renderArcher(sub70);
+    expect(html).toMatch(/aria-pressed="true"[^>]*>Junior<small>today<\/small>/);
+    expect(html).toMatch(/aria-pressed="false"[^>]*>Senior</);
+    expect(html).not.toContain(">Sub Junior<");
+  });
+});
