@@ -136,7 +136,8 @@ def audit_event(event: dict, entrants: int, matches: list[dict], finals: list[di
         if podium_dupes:
             out.problems["duplicate_positions"] = ", ".join(f"{p} ×{positions[p]}" for p in sorted(podium_dupes))
 
-    wrong_medals = [f for f in finals if f["medal"] and MEDAL_PLACE.get(f["medal"]) != f["position"]]
+    # The medal enum is spelled "Gold"/"Silver"/"Bronze" in the database; compare case-blind.
+    wrong_medals = [f for f in finals if f["medal"] and MEDAL_PLACE.get(f["medal"].strip().casefold()) != f["position"]]
     if wrong_medals:
         out.problems["medal_mismatch"] = ", ".join(f"{f['athlete_name']} {f['medal']} at {f['position']}"
                                                     for f in wrong_medals[:5])

@@ -77,3 +77,10 @@ def test_events_are_reported_worst_first_and_the_summary_names_them():
     text = summary(audit([EVENT], {1: 12}, BRACKET, []), [{"code": "final_rank_duplicate", "n": 3}])
     assert "1 have at least one problem" in text and "no_final_ranks" in text
     assert "final_rank_duplicate: 3" in text
+
+
+def test_medals_are_compared_case_blind_as_the_database_spells_them():
+    rows = [f("Asha", 1, "Gold"), f("Chitra", 2, "Silver"), f("Dev", 3, "Bronze"), f("Bala", 4)]
+    assert "medal_mismatch" not in audit_event(EVENT, 12, BRACKET, rows).problems
+    wrong = [f("Asha", 1, "Gold"), f("Chitra", 2, "Bronze"), f("Dev", 3, "Bronze"), f("Bala", 4)]
+    assert "Chitra Bronze at 2" in audit_event(EVENT, 12, BRACKET, wrong).problems["medal_mismatch"]
