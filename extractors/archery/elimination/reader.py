@@ -33,6 +33,7 @@ from typing import Final, Iterable, Sequence
 from config import ExtractionConfig
 from extractors.archery.elimination.bracket import Match, Placing, read_section
 from extractors.archery.elimination.columns import find_sections
+from extractors.archery.elimination.rank_list import find_rank_list_header, read_rank_list
 from extractors.archery.elimination.tokens import MAX_SET_POINTS
 from extractors.archery.headings import (
     COMPOUND,
@@ -147,6 +148,8 @@ def read_eliminations(
     document_age = age_from_text(document.display_name)
     current: EventHeading | None = None
     seen_by_category: dict[str, set[tuple[str, str, str]]] = {}
+    # The printed final ranking of each category, from its own rank-list pages.
+    rank_lists: dict[str, list[Placing]] = {}
 
     for page in document.iter_pages():
         words = document.words(page.number)
@@ -158,6 +161,7 @@ def read_eliminations(
         lines = group_lines(words)
         sections = find_sections(page.number, lines)
         if not sections:
+            _read_rank_list_page(data, page.number, lines, document_age, rank_lists)
             continue
 
         for section in sections:
@@ -217,6 +221,9 @@ def read_eliminations(
 
             for detail in read.problems:
                 data.problems.append(PageProblem(page.number, label, detail))
+
+    for label, printed in rank_lists.items():
+        _apply_rank_list(data.categories[label], printed)
 
     units = _units_seen(data)
     for bracket in data.categories.values():
@@ -435,6 +442,75 @@ def category_label(heading: EventHeading) -> str:
     """The name a bracket is filed under: ``Recurve Men Senior``."""
     gender = "Men" if heading.gender.casefold().startswith("m") else "Women"
     return f"{heading.event_name} {gender} {heading.event_level}"
+
+
+def _read_rank_list_page(
+    data: EliminationData,
+    page: int,
+    lines: Sequence[Line],
+    document_age: str | None,
+    rank_lists: dict[str, list[Placing]],
+) -> None:
+    """Collect a printed final ranking, if this page is one.
+
+    See :mod:`.rank_list`. The category is read from the lines above the
+    header the same way a bracket's is, but never inherited: a ranking that
+    names no event is reported and left out rather than filed under whichever
+    bracket came before it.
+    """
+    header = find_rank_list_header(lines)
+    if header is None:
+        return
+    placings = read_rank_list(lines, header)
+    if not placings:
+        return
+    above = list(lines[: header.index])
+    joined = [_joined_line(above[i], above[i + 1]) for i in range(len(above) - 1)]
+    heading, note = _heading_for(_interleave(above, joined), document_age, None)
+    if note is not None:
+        data.unreadable_headings.append((page, note))
+    if isinstance(heading, SkippedSection):
+        data.skipped.setdefault(heading.raw, heading.reason)
+        return
+    if heading is None:
+        data.problems.append(
+            PageProblem(page, "", f"final ranking of {len(placings)} archer(s) names no event")
+        )
+        return
+    label = category_label(heading)
+    bracket = data.categories.setdefault(label, CategoryBracket(label=label, heading=heading))
+    if page not in bracket.pages:
+        bracket.pages.append(page)
+    if page not in data.pages_read:
+        data.pages_read.append(page)
+    printed = rank_lists.setdefault(label, [])
+    known = {(p.position, p.name.casefold()) for p in printed}
+    printed.extend(p for p in placings if (p.position, p.name.casefold()) not in known)
+    logger.info(
+        "%s page %d: %d place(s) read from the printed final ranking",
+        label, page, len(placings), extra={"event": "elimination.rank_list"},
+    )
+
+
+def _apply_rank_list(bracket: CategoryBracket, printed: Sequence[Placing]) -> None:
+    """Make the printed final ranking the category's placings.
+
+    The rank list is the document's own statement of every place, so it wins
+    over the ranking column read beside the bracket. A place it does not cover
+    keeps what the bracket gave. An AAI id the bracket printed for an archer is
+    carried onto the same archer's rank-list row, which prints none.
+    """
+    ids = {p.name.casefold(): p.aai_id for p in bracket.placings if p.aai_id}
+    covered = {p.position for p in printed}
+    names = {p.name.casefold() for p in printed}
+    kept = [
+        p for p in bracket.placings
+        if p.position not in covered and p.name.casefold() not in names
+    ]
+    bracket.placings = kept + [
+        p if p.aai_id else replace(p, aai_id=ids.get(p.name.casefold(), ""))
+        for p in printed
+    ]
 
 
 def _merge_placings(bracket: CategoryBracket, placings: Iterable[Placing]) -> None:
