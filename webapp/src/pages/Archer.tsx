@@ -90,7 +90,8 @@ export function Archer() {
   };
 
   // Forward only: the archer's scores rated as an older age level, picked in the rating card and kept in the address.
-  const projections = category.rating?.projections ?? [];
+  // Never across distances: a 60 m recurve card has no switch, even if an older publish carries one.
+  const projections = (category.rating?.projections ?? []).filter((p) => !p.distance);
   const asLevel = projections.find((p) => p.level.toLowerCase().replace(/\s+/g, "-") === params.get("as")) ?? null;
   const shownRating = asLevel && category.rating
     ? { ...category.rating, final_points: asLevel.final_points, peak: asLevel.peak, consistency: asLevel.consistency,

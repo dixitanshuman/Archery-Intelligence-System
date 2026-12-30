@@ -54,30 +54,9 @@ def test_a_senior_has_nothing_forward():
     assert _pipeline(bench)._projections(_scores(SCORES), SENIOR_CATEGORY, GROUP["70m"], "Male") == ()
 
 
-def test_a_recurve_sub_junior_is_rated_as_junior_and_senior_from_their_70m_scores():
+def test_recurve_60m_has_no_switch():
     bench = {**_rows("Recurve", "Male", U21, 0), **_rows("Recurve", "Male", SENIOR_CATEGORY, 8)}
-    out = _pipeline(bench)._projections(_scores(SCORES, "60m"), U18, GROUP["60m"], "Male",
-                                        elsewhere=_scores(SCORES[:5], "70m"))
-    assert [(level, dist) for level, _, _, dist in out] == [(U21, "70m"), (SENIOR_CATEGORY, "70m")]
-    junior, senior = out[0][1], out[1][1]
-    assert junior.final_points is not None and senior.final_points is not None
-    assert senior.final_points < junior.final_points   # the senior benchmark is higher
-    assert junior.competition_count == 5               # 70 m scores only, never the 60 m ones
-
-
-def test_a_recurve_sub_junior_with_no_70m_score_is_offered_but_has_no_points():
-    bench = {**_rows("Recurve", "Male", U21, 0), **_rows("Recurve", "Male", SENIOR_CATEGORY, 8)}
-    out = _pipeline(bench)._projections(_scores(SCORES, "60m"), U18, GROUP["60m"], "Male")
-    assert [level for level, *_ in out] == [U21, SENIOR_CATEGORY]
-    assert all(m.final_points is None and m.competition_count == 0 for _, m, *_ in out)
-
-
-def test_the_published_cross_distance_projection_names_its_distance():
-    bench = {**_rows("Recurve", "Male", U21, 0)}
-    [(level, metrics, label, dist), _] = _pipeline(bench)._projections(
-        _scores(SCORES, "60m"), U18, GROUP["60m"], "Male", elsewhere=_scores(SCORES, "70m"))
-    doc = _projection(level, metrics, label, dist)
-    assert doc["level"] == "Junior" and doc["distance"] == "70m" and doc["competitions"] == len(SCORES)
+    assert _pipeline(bench)._projections(_scores(SCORES, "60m"), U18, GROUP["60m"], "Male") == ()
 
 
 def test_a_compound_sub_junior_is_projected_as_junior_then_senior():

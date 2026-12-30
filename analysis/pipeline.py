@@ -22,7 +22,6 @@ from analysis.categories import (
     benchmark_label,
     compute_age,
     display_gender,
-    U18,
 )
 from analysis.merge import MergeResult, merge_qualifications
 from analysis.profiles import PlayerProfile, ProfileIndex
@@ -39,9 +38,6 @@ from utils.logger import get_logger
 
 logger = get_logger(__name__)
 
-#: Recurve's two distances: sub-juniors shoot 60 m, juniors and seniors 70 m.
-_SUB_JUNIOR_RECURVE: DistanceGroup = next(g for g in DISTANCE_GROUPS if g.event == "Recurve" and U18 in g.supported_categories)
-_OLDER_RECURVE: DistanceGroup = next(g for g in DISTANCE_GROUPS if g.event == "Recurve" and U18 not in g.supported_categories)
 
 __all__ = ["AthleteRow", "CountedScore", "PipelineOutput", "PerformancePipeline"]
 
@@ -153,11 +149,6 @@ class PerformancePipeline:
         output.merge = merge_qualifications(national, international, **kwargs)
 
         scores = self._recent(output.merge.scores, output)
-        # Each athlete's scores at every distance, so a 60 m recurve sub-junior's card can rate
-        # their 70 m scores as a junior and a senior.
-        self._by_athlete_distance: dict[tuple[str, str], list[AthleteScore]] = defaultdict(list)
-        for score in scores:
-            self._by_athlete_distance[(score.aai_id, score.distance)].append(score)
 
         by_distance: dict[str, list[AthleteScore]] = defaultdict(list)
         for score in scores:
@@ -305,26 +296,20 @@ class PerformancePipeline:
             scores_by_competition={s.competition: s.score for s in ordered},
             notes=tuple(notes),
             counted=self._counted(ordered, category, output),
-            projections=self._projections(
-                ordered, bench_category, group, gender,
-                elsewhere=getattr(self, "_by_athlete_distance", {}).get((aai_id, _OLDER_RECURVE.distance), ())
-                if group.distance == _SUB_JUNIOR_RECURVE.distance else (),
-            ),
+            projections=self._projections(ordered, bench_category, group, gender),
         )
 
     def _projections(
         self, ordered: Sequence[AthleteScore], bench_category: str | None,
-        group: DistanceGroup, gender: str, *, elsewhere: Sequence[AthleteScore] = (),
+        group: DistanceGroup, gender: str,
     ) -> tuple[tuple[str, PerformanceMetrics, str | None, str | None], ...]:
         """The athlete's scores rated as every older category, forward only.
 
         Each uses that category's own counts (how many scores Peak and Form take) and its own
         benchmark rows, so a junior's "as a senior" rating is exactly what the senior rule would
-        give them today. Compound's 50 m runs from U-18 to senior, so its older levels use the same
-        scores. Recurve changes distance: a sub-junior shoots 60 m, juniors and seniors 70 m. A 60 m
-        score cannot be measured against a 70 m benchmark, so a recurve sub-junior is rated as a
-        junior and a senior from their own 70 m scores (*elsewhere*), and the projection names that
-        distance. With no 70 m score it is still offered, with no points, so the card can say why.
+        give them today. Compound's 50 m runs from U-18 to senior, so a compound sub-junior gets
+        Junior and Senior. Recurve 60 m is the sub-juniors' own distance and has no older level, so
+        a 60 m card offers no switch (decided 30 Dec 2026).
         """
         if bench_category is None or not display_gender(gender):
             return ()
@@ -337,13 +322,6 @@ class PerformancePipeline:
             rows = self._benchmark_rows(label)
             out.append((older, _metrics_for(ordered, rows, category=older, today=self._today),
                         label if rows else None, None))
-        if group.distance == _SUB_JUNIOR_RECURVE.distance and bench_category == U18:
-            theirs = sorted(elsewhere, key=lambda s: s.competition, reverse=True)
-            for older in _OLDER_RECURVE.supported_categories:
-                label = benchmark_label(_OLDER_RECURVE.event, gender, older)
-                rows = self._benchmark_rows(label)
-                out.append((older, _metrics_for(theirs, rows, category=older, today=self._today),
-                            label if rows else None, _OLDER_RECURVE.distance))
         return tuple(out)
 
     def _counted(
